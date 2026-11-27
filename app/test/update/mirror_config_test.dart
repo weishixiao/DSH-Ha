@@ -24,7 +24,7 @@ const _mirrorApk = '$_mirror/download/0.9.0/$_apk';
 
 void main() {
   group('defaults', () {
-    final sources = buildUpdateSources();
+    final sources = buildUpdateSources(mirror: 'https://dl.dshtui.com');
 
     test('dl.dshtui.com and GitHub first; nothing on go.dshtui.com', () {
       expect(sources.channel, isNull);
@@ -46,12 +46,14 @@ void main() {
       expect([for (final e in endpoints) e.url.host], isNot(contains('go.dshtui.com')));
     });
 
-    test('the shipped configuration (no token in tests) is the same', () {
+    test('the shipped configuration uses only this fork and public accelerators', () {
       final shipped = defaultUpdateSources();
       expect(shipped.channel, isNull);
-      expect(shipped.feed.toString(), _dlFeed);
-      expect(shipped.metadataEndpoints().map((e) => e.id), sources.metadataEndpoints().map((e) => e.id));
-      expect(shipped.mirrors.map((m) => m.id), sources.mirrors.map((m) => m.id));
+      expect(shipped.feed, isNull);
+      expect(shipped.metadataEndpoints().map((e) => e.id), ['manifest:github', 'api', 'manifest:ghfast', 'manifest:gh-proxy']);
+      expect(shipped.metadataEndpoints().every((e) => !e.url.host.endsWith('dshtui.com')), isTrue);
+      expect(buildUpdateSources(channelToken: 'test-token').channel, isNull);
+      expect(shipped.mirrors.map((m) => m.id), ['github', 'ghfast', 'gh-proxy']);
     });
 
     test('preference cannot move an accelerator ahead of official sources', () {
@@ -196,7 +198,7 @@ void main() {
 
   group('overrides', () {
     test('another feed; downloads still try our copy first', () {
-      final sources = buildUpdateSources(feed: 'https://update.example.com/dsh/update.json');
+      final sources = buildUpdateSources(mirror: _mirror, feed: 'https://update.example.com/dsh/update.json');
       expect(sources.feed.toString(), 'https://update.example.com/dsh/update.json');
       expect(sources.metadataEndpoints().first.id, 'feed');
       expect(sources.mirrors.first.id, 'dshgo');
@@ -218,11 +220,10 @@ void main() {
 
     test('accelerators replaced or dropped', () {
       expect(buildUpdateSources(accelerators: 'https://a.example/').mirrors.map((m) => m.id), [
-        'dshgo',
         'github',
         'custom0',
       ]);
-      expect(buildUpdateSources(accelerators: '').mirrors.map((m) => m.id), ['dshgo', 'github']);
+      expect(buildUpdateSources(accelerators: '').mirrors.map((m) => m.id), ['github']);
     });
   });
 }

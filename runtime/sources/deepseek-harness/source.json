@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "project": "DeepSeek Harness",
+  "upstream": "https://github.com/deepseek-ai/deepseek-harness",
+  "version": "0.2.3-alpha.2",
+  "revision": null,
+  "origin": "User-supplied upstream source archive; no Git metadata supplied",
+  "license": "MIT",
+  "archive": "deepseek-harness-0.2.3-alpha.2.tar.gz",
+  "sha256": "502aef27d684159e33a7c8c75a7815942a26ab64f375d0d164e6a28a01c2496f",
+  "pnpmLockSha256": "dbe5dc43a686cad2e2c6d20c94a7d56abbfad8dd62213a7a8a7c91662b3537d1",
+  "nodeRange": "^24.22.3 || >=26.13.1",
+  "pnpmVersion": "11.28.5",
+  "parts": [
+    {
+      "file": "deepseek-harness-0.2.3-alpha.2.tar.gz.part01",
+      "size": 8388608,
+      "sha256": "ca4d1aea802de0df18476dc0301c70aaba69eaa26a1a41539db55824e24654c0"
+    },
+    {
+      "file": "deepseek-harness-0.2.3-alpha.2.tar.gz.part02",
+      "size": 8388608,
+      "sha256": "5123bfcff76cabcbbf0c85bf41e76b0ee08460cfa2d0d06b69d0ffc616b021c8"
+    },
+    {
+      "file": "deepseek-harness-0.2.3-alpha.2.tar.gz.part03",
+      "size": 8388608,
+      "sha256": "b7686bda8be73d05ad27ce9ab420afdd3923e6407620d4dea5dd7b8021053ae3"
+    },
+    {
+      "file": "deepseek-harness-0.2.3-alpha.2.tar.gz.part04",
+      "size": 8388608,
+      "sha256": "2cf71c3f37c5bc43f706664f7cffb9021d439e15810cbe247dbd322defb4c9d9"
+    },
+    {
+      "file": "deepseek-harness-0.2.3-alpha.2.tar.gz.part05",
+      "size": 8388608,
+      "sha256": "9a2e74149bae26d3c610b3e99279e4d69f2d4f2e988f31b002d9ef38aa87c4ca"
+    },
+    {
+      "file": "deepseek-harness-0.2.3-alpha.2.tar.gz.part06",
+      "size": 4444475,
+      "sha256": "65102c38bfc0878f59ce3852891c315f1e5221a798b7abcad227966933ca061f"
+    }
+  ]
+}

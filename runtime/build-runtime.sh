@@ -43,6 +43,9 @@ PY=(python3 -I "$HERE/lib/rtbuild.py")
 # ---- pinned inputs (override via environment; pinned hashes then must be updated too) ----
 RUNTIME_REVISION="${RUNTIME_REVISION:-r15}"  # r14 + per-family DNS under PRoot, input recovery, session deletion and upload resolver fixes, title and boot cache work; DSH as r12
 DSH_VERSION="${DSH_VERSION:-0.2.2-rc.1}"
+# Optional immutable npm-layout prefix produced by lib/engine_source.py build.
+# Still passes the same per-version patch pins; a source build alone is not a mobile upgrade.
+DSH_SOURCE_PREFIX="${DSH_SOURCE_PREFIX:-}"
 NODE_VERSION="${NODE_VERSION:-24.22.1}"
 # pnpm runs DSH's plugin installs (pluginManager / `dsh plugin`); the version the DSH repo pins.
 PNPM_VERSION="${PNPM_VERSION:-11.28.5}"
@@ -302,7 +305,11 @@ install_dsh() {  # $1 = npm cpu, $2 = prefix dir
   local lockdir="$LOCKS/dsh-$DSH_VERSION"
   rm -rf "$prefix"; mkdir -p "$prefix"
   local -a npm_flags=(); npm_prefix_flags "$cpu" "$prefix"
-  if [[ -f "$lockdir/package-lock.json" ]]; then
+  if [[ -n "$DSH_SOURCE_PREFIX" ]]; then
+    python3 -I -B "$HERE/lib/engine_source.py" verify-prefix \
+      --prefix "$DSH_SOURCE_PREFIX" --version "$DSH_VERSION" --cpu "$cpu" --node-version "$NODE_VERSION"
+    cp -R "$DSH_SOURCE_PREFIX/." "$prefix/"
+  elif [[ -f "$lockdir/package-lock.json" ]]; then
     log "npm ci @deepseek-ai/dsh@$DSH_VERSION (cpu=$cpu, pinned lock)"
     cp "$lockdir/package.json" "$lockdir/package-lock.json" "$prefix/"
     warm_npm_cache "$bin" "$lockdir/package-lock.json"
@@ -472,6 +479,7 @@ PYEOF
 
   # -- runtimeVersion: hash of every input + the recipe itself --
   local lockfile="$LOCKS/dsh-$DSH_VERSION/package-lock.json"
+  if [[ -n "$DSH_SOURCE_PREFIX" ]]; then lockfile="$DSH_SOURCE_PREFIX/source-build.json"; fi
   local pnpm_lockfile="$LOCKS/pnpm-$PNPM_VERSION/package-lock.json"
   local inputs_sha
   inputs_sha="$( {
