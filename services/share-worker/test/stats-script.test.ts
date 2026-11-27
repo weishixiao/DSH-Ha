@@ -1,7 +1,7 @@
 // scripts/stats.sh and scripts/github-downloads.sh against fakes: a local
 // stand-in for the Analytics Engine SQL API with made-up rows, and the fake gh.
 import { execFile } from 'node:child_process';
-import { mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -88,7 +88,7 @@ afterAll(() => new Promise<void>((r) => server.close(() => r())));
 describe('stats.sh', () => {
   it('--dry-run prints the SQL and runs nothing', async () => {
     const trapped = mkdtempSync(join(tmpdir(), 'dshgo-trap-'));
-    symlinkSync(join(fakes, 'forbidden'), join(trapped, 'curl'));
+    writeFileSync(join(trapped, 'curl'), readFileSync(join(fakes, 'forbidden')), { mode: 0o755 });
     const log = join(trapped, 'log');
     writeFileSync(log, '');
     const { code, out } = await sh('stats.sh', ['--dry-run', '--days', '7'], { PATH: `${trapped}:${process.env.PATH}`, FAKE_LOG: log });
@@ -155,9 +155,14 @@ describe('github-downloads.sh', () => {
     ]) + JSON.stringify([
       { tag_name: 'v0.9.0', published_at: '2026-10-25T02:00:00Z', draft: false, prerelease: false, assets: [asset('dsh-go-0.9.0-arm64.apk', 300)] },
     ]));
+    // ZIP checkouts may lose executable bits on extensionless fixture commands.
+    // Install our fake explicitly so PATH never skips it for the real GitHub CLI.
+    const bin = join(dir, 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'gh'), readFileSync(join(fakes, 'gh')), { mode: 0o755 });
     const log = join(dir, 'gh.log');
     writeFileSync(log, '');
-    const { code, out } = await sh('github-downloads.sh', [], { PATH: `${fakes}:${process.env.PATH}`, FAKE_GH_API: pages, FAKE_LOG: log });
+    const { code, out } = await sh('github-downloads.sh', [], { PATH: `${bin}:${process.env.PATH}`, FAKE_GH_API: pages, FAKE_LOG: log });
     expect(code, out).toBe(0);
     const text = squash(out);
     expect(text).toContain('v0.9.8 2026-10-30 dsh-go-0.9.8-arm64.apk 1234');
@@ -166,7 +171,7 @@ describe('github-downloads.sh', () => {
     expect(text).not.toContain('v0.9.9');
     expect(text).toContain('APKs in all 1546');
     expect(readFileSync(log, 'utf8')).toBe('gh api --paginate repos/ccch1mneyyy/dsh-go/releases?per_page=100\n');
-    const dry = await sh('github-downloads.sh', ['--dry-run'], { PATH: `${fakes}:${process.env.PATH}`, FAKE_LOG: log });
+    const dry = await sh('github-downloads.sh', ['--dry-run'], { PATH: `${bin}:${process.env.PATH}`, FAKE_LOG: log });
     expect(dry.out).toContain('dry run: gh api --paginate repos/ccch1mneyyy/dsh-go/releases?per_page=100');
   });
 });
