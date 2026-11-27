@@ -144,6 +144,20 @@ def verify_prefix(prefix, version, cpu, node_version=None):
     return receipt
 
 
+def write_import_smoke(output):
+    """Generate the exact module-import script executed by the source build."""
+    smoke = output / 'source-import-smoke.mjs'
+    smoke.write_text("for (const name of " + json.dumps([
+        '@deepseek-ai/cordis', '@deepseek-ai/dsh-fs', '@deepseek-ai/dsh-fs-local',
+        '@deepseek-ai/dsh-session', '@deepseek-ai/dsh-session-query',
+        '@deepseek-ai/dsh-session-persistence-jsonl', '@deepseek-ai/dsh-app-boot',
+        '@deepseek-ai/dsh-cmdline', '@deepseek-ai/dsh-tools/pipeline',
+        '@deepseek-ai/dsh-tool-executor-ptc', '@deepseek-ai/dsh-mcp-client'])
+        + ") { await import(name); console.log('IMPORTED', name); }\n",
+        encoding='utf-8', newline='\n')
+    return smoke
+
+
 def build(args):
     output = args.out.resolve()
     work = args.work.resolve()
@@ -196,14 +210,7 @@ def build(args):
     if not (cli / 'lib/bin.js').is_file():
         raise ValueError('Source deploy omitted the built CLI entrypoint')
     write_json(output / 'package.json', {'private': True, 'dependencies': {'@deepseek-ai/dsh': manifest['version']}})
-    smoke = output / 'source-import-smoke.mjs'
-    smoke.write_text("for (const name of " + json.dumps([
-        '@deepseek-ai/cordis', '@deepseek-ai/dsh-fs', '@deepseek-ai/dsh-fs-local',
-        '@deepseek-ai/dsh-session', '@deepseek-ai/dsh-session-query',
-        '@deepseek-ai/dsh-session-persistence-jsonl', '@deepseek-ai/dsh-app-boot',
-        '@deepseek-ai/dsh-cmdline', '@deepseek-ai/dsh-tools/pipeline',
-        '@deepseek-ai/dsh-tool-executor-ptc', '@deepseek-ai/dsh-mcp-client'])
-        + ") { await import(name); console.log('IMPORTED', name); }\\n", encoding='utf-8')
+    smoke = write_import_smoke(output)
     run([args.node, smoke])
     (output / 'UPSTREAM-LICENSE').write_bytes((work / 'LICENSE').read_bytes())
     receipt = {'schema': 1, 'version': manifest['version'], 'sourceSha256': manifest['sha256'],

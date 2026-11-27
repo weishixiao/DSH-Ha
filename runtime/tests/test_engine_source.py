@@ -3,6 +3,8 @@
 import importlib.util
 import json
 from pathlib import Path
+import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -13,6 +15,16 @@ SPEC.loader.exec_module(engine)
 
 
 class SourceInputs(unittest.TestCase):
+    def test_build_generated_import_smoke_passes_node_syntax_check(self):
+        node = shutil.which('node')
+        self.assertIsNotNone(node, 'Node is required to check the generated build script')
+        with tempfile.TemporaryDirectory() as directory:
+            script = engine.write_import_smoke(Path(directory))
+            result = subprocess.run([node, '--check', str(script)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertTrue(script.read_bytes().endswith(b'\n'))
+            self.assertFalse(script.read_bytes().endswith(b'\\n'))
+
     def test_vendored_snapshot_and_package_migrations(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory)
