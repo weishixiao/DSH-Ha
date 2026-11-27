@@ -18,7 +18,7 @@ on:
   workflow_call:
     inputs:
       source_sha:
-        description: dsh-Go commit to compile in the private HAP build
+        description: DSH-Ha commit to compile in the private HAP build
         required: true
         type: string
 
@@ -49,7 +49,7 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: ${{ inputs.source_sha && 'ccch1mneyyy/dsh-Go' || github.repository }}
+          repository: ${{ inputs.source_sha && 'weishixiao/DSH-Ha' || github.repository }}
           ref: ${{ inputs.source_sha || '' }}
           persist-credentials: false
 

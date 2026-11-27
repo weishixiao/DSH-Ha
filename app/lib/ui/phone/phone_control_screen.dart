@@ -12,6 +12,7 @@ import '../../state/connection_state.dart';
 import '../../state/android_features.dart';
 import '../../state/hosts_state.dart';
 import '../../state/ios_phone_link_state.dart';
+import '../../state/ios_root_tools_state.dart';
 import '../../state/phone_overlay_prefs.dart';
 import '../../state/phone_skills_state.dart';
 import '../../state/phone_state.dart';
@@ -39,6 +40,7 @@ import 'app_rules_page.dart';
 import 'dnd_mode_page.dart';
 import 'ios_pet_pip_section.dart';
 import 'ios_phone_link_section.dart';
+import 'ios_root_tools_section.dart';
 import 'phone_disclosure_sheet.dart';
 import 'phone_background_guide.dart';
 import 'phone_unlock_page.dart';
@@ -109,6 +111,9 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       await _phone.refresh();
+      if (mounted && ref.read(operatingSystemProvider) == 'ios') {
+        await ref.read(iosRootToolsProvider.notifier).refresh();
+      }
     });
   }
 
@@ -119,6 +124,9 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
   }
 
   Future<void> _onResume() async {
+    if (ref.read(operatingSystemProvider) == 'ios') {
+      unawaited(ref.read(iosRootToolsProvider.notifier).refresh());
+    }
     unawaited(ref.read(phoneLinkProvider.notifier).refresh());
     // Notifications, 实时活动 or the vendor's permission may have changed in the system settings.
     ref.invalidate(phoneSystemIslandProvider);
@@ -579,6 +587,8 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
     final state = ref.watch(phoneProvider);
     final status = state.status;
     final link = ref.watch(phoneLinkProvider).status;
+    final rootTools = ref.watch(iosRootToolsProvider);
+    final localHost = ref.watch(activeHostProvider).isLocal;
     final returnAfterDone = ref.watch(phoneReturnPrefProvider);
     Future<void> setEnabled(bool value) async {
       if (await ref.read(phoneChannelProvider).setEnabled(value)) {
@@ -627,7 +637,9 @@ class _PhoneControlScreenState extends ConsumerState<PhoneControlScreen> {
             onChanged: state.loaded ? (value) => unawaited(setEnabled(value)) : null,
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 12),
+        IosRootToolsSection(view: rootTools, localHost: localHost),
+        const SizedBox(height: 12),
         if (link == null) ...[
           // A build without the on-device connection: the runner alone.
           ListPageCard(

@@ -1496,6 +1496,11 @@ final class EngineChannel: NSObject, FlutterStreamHandler {
       if let system = Bundle.main.url(forResource: "system", withExtension: nil, subdirectory: "dsh-runtime") {
         try FileManager.default.copyItem(at: system, to: systemTarget)
       }
+      let rootTarget = installer.root.appendingPathComponent("runtime/ios/root", isDirectory: true)
+      try? FileManager.default.removeItem(at: rootTarget)
+      if let root = Bundle.main.url(forResource: "root", withExtension: nil, subdirectory: "dsh-runtime") {
+        try FileManager.default.copyItem(at: root, to: rootTarget)
+      }
       let cache = self.cache
       let prepared: (directory: URL, runId: String)? = DispatchQueue.main.sync {
         MainActor.assumeIsolated {

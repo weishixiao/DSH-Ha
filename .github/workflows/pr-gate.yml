@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   check-contributor:
-    if: github.repository == 'ccch1mneyyy/dsh-Go'
+    if: github.repository == 'weishixiao/DSH-Ha'
     runs-on: ubuntu-latest
     permissions:
       contents: read

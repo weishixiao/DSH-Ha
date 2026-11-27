@@ -87,6 +87,16 @@ if [ -d "$ROOT/runtime/ios/system" ]; then
     cp "$ROOT/runtime/ios/system/$file" "$RESOURCES/dsh-runtime/system/"
   done
 fi
+if [ -d "$ROOT/runtime/ios/root" ]; then
+  mkdir -p "$RESOURCES/dsh-runtime/root"
+  for file in actions.mjs catalog.json; do
+    [ -s "$ROOT/runtime/ios/root/$file" ] || {
+      echo "error: iOS root-tools resource is missing: runtime/ios/root/$file" >&2
+      exit 1
+    }
+    cp "$ROOT/runtime/ios/root/$file" "$RESOURCES/dsh-runtime/root/"
+  done
+fi
 
 if [ "${CODE_SIGNING_ALLOWED:-YES}" = "NO" ] || [ -z "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]; then
   exit 0

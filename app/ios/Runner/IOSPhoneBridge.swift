@@ -16,6 +16,7 @@ final class IOSPhoneBridge: NSObject, URLSessionTaskDelegate {
   private let browser: IOSBrowser
   private let runner: IOSPhoneRunner
   private let system: IOSSystemTools
+  private let root = IOSRootTools()
   private let runtimeCurrent: () -> Bool
   private var directory: URL?
   private var runId: String?
@@ -159,6 +160,7 @@ final class IOSPhoneBridge: NSObject, URLSessionTaskDelegate {
   func enteredBackground() {
     browser.enteredBackground()
     guard let request = active else { return }
+    if request.action.kind.hasPrefix("root-") { operation?.cancel() }
     actions.cancel(request.id)
   }
   private func current(_ request: IOSPhoneRequest) -> Bool {
@@ -187,7 +189,7 @@ final class IOSPhoneBridge: NSObject, URLSessionTaskDelegate {
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.httpBody = try JSONSerialization.data(withJSONObject: body)
     let (bytes, response) = try await session.data(for: request)
-    guard bytes.count <= 32768, let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+    guard bytes.count <= (route == "claim" ? 512 * 1024 : 32768), let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
     return (http.statusCode, bytes)
   }
   private func poll(_ generation: String) async {
@@ -222,6 +224,19 @@ final class IOSPhoneBridge: NSObject, URLSessionTaskDelegate {
       operation = Task { [weak self] in
         guard let self else { return }
         let kind = request.action.kind
+        if kind.hasPrefix("root-") {
+          let result = await self.root.run(request, authorize: { [weak self] in
+            guard let self, self.current(request) else { return false }
+            return (try? await self.post("begin", ["id": request.id]))?.0 == 200
+          }, current: { [weak self] in
+            self?.current(request) == true && request.expiresAt > Date().timeIntervalSince1970 * 1000
+          })
+          guard self.current(request) else { return }
+          _ = try? await self.post("result", ["id": request.id, "text": result.text, "isError": result.isError])
+          guard self.active?.id == request.id else { return }
+          self.active = nil; self.operation = nil
+          return
+        }
         if kind.hasPrefix("system-") {
           let current = { [weak self] in
             self?.current(request) == true && request.expiresAt > Date().timeIntervalSince1970 * 1000
@@ -370,6 +385,28 @@ final class IOSPhoneControl: NSObject, FlutterStreamHandler {
       guard let self else { return result(FlutterMethodNotImplemented) }
       let args = call.arguments as? [String: Any] ?? [:]
       switch call.method {
+      case "getRootState":
+        Task { @MainActor in result(await IOSRootAccess.shared.state()) }
+      case "setRootPairingToken":
+        guard let token = args["token"] as? String else {
+          result(FlutterError(code: "ERR_IOS_ROOT_INPUT", message: "Expected a pairing token string.", details: nil)); return
+        }
+        guard UIApplication.shared.applicationState == .active, UIApplication.shared.isProtectedDataAvailable else {
+          result(FlutterError(code: "ERR_IOS_ROOT_FOREGROUND", message: "请解锁并打开 DSH-Ha 后配置本机配对。", details: nil)); return
+        }
+        do { try IOSRootPairing.replace(token) }
+        catch let failure as IOSRootFailure { result(FlutterError(code: failure.code, message: failure.message, details: nil)); return }
+        catch { result(FlutterError(code: "ios_root_pairing_unavailable", message: "Keychain pairing operation failed.", details: nil)); return }
+        Task { @MainActor in result(await IOSRootAccess.shared.state()) }
+      case "setRootEnabled":
+        guard let enabled = args["enabled"] as? Bool else {
+          result(FlutterError(code: "ERR_IOS_ROOT_INPUT", message: "Expected enabled boolean.", details: nil)); return
+        }
+        guard UIApplication.shared.applicationState == .active, UIApplication.shared.isProtectedDataAvailable else {
+          result(FlutterError(code: "ERR_IOS_ROOT_FOREGROUND", message: "请解锁并打开 DSH-Ha 后更改本机特权设置。", details: nil)); return
+        }
+        IOSRootAccess.shared.setEnabled(enabled)
+        Task { @MainActor in result(await IOSRootAccess.shared.state()) }
       case "status": result(self.status())
       case "setEnabled":
         guard let value = args["enabled"] as? Bool else { return result(false) }

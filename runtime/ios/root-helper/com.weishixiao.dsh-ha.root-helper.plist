@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.weishixiao.dsh-ha.root-helper</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__DSH_HA_HELPER_PATH__</string>
+    <string>--allow-app</string><string>__DSH_HA_APP_BUNDLE__</string>
+    <string>--socket</string><string>__DSH_HA_SOCKET_PATH__</string>
+    <string>--client-secret-file</string><string>__DSH_HA_CLIENT_SECRET_FILE__</string>
+  </array>
+  <key>UserName</key><string>root</string>
+  <key>GroupName</key><string>wheel</string>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+</dict>
+</plist>

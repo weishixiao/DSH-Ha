@@ -30,6 +30,7 @@ class _StarStore implements StarPromptStore {
 }
 
 const _profiles = [
+  ('about-maintainer-github', 'https://github.com/weishixiao'),
   ('about-author-bilibili', 'https://b23.tv/9WBns6Y'),
   ('about-author-x', 'https://x.com/cccch1mneyyyy'),
   ('about-author-github', 'https://github.com/ccch1mneyyy'),
@@ -100,7 +101,9 @@ void main() {
       testWidgets('author profiles fit 360dp at 1.3x in $locale $brightness', (tester) async {
         await pump(tester, locale: locale, brightness: brightness, scale: 1.3);
         final english = locale == AppLocale.en;
-        expect(find.text(english ? 'Original author of DSH Go' : 'DSH Go 原作者'), findsOneWidget);
+        expect(find.text(english ? 'DSH-Ha maintainer' : 'DSH-Ha 项目维护者'), findsOneWidget);
+        expect(find.text(english ? 'Original DSH Go author' : 'DSH Go 上游作者'), findsOneWidget);
+        expect(find.text('weishixiao'), findsOneWidget);
         expect(find.text('ccch1mneyyy'), findsOneWidget);
         expect(find.text('ccchimneyyy'), findsOneWidget);
         expect(find.text('@cccch1mneyyyy'), findsOneWidget);
@@ -120,7 +123,7 @@ void main() {
           expect(tester.takeException(), isNull, reason: 'No overflow at $key');
         }
         final disclaimer = find.text(
-          english ? 'Built on DeepSeek Harness · Unofficial DeepSeek app' : '基于 DeepSeek Harness 构建 · 非 DeepSeek 官方应用',
+          english ? 'DSH-Ha · DeepSeek Harness client maintained by weishixiao · derived from DSH Go' : 'DSH-Ha · weishixiao 维护的 DeepSeek Harness 客户端 · 基于 DSH Go 二次开发',
         );
         await tester.ensureVisible(disclaimer);
         await tester.pumpAndSettle();
@@ -142,7 +145,7 @@ void main() {
   testWidgets('the separate project star still opens the repository', (tester) async {
     await pump(tester);
     await tap(tester, 'settings-star');
-    expect(opened.map((uri) => uri.toString()), ['https://github.com/ccch1mneyyy/dsh-go']);
+    expect(opened.map((uri) => uri.toString()), ['https://github.com/weishixiao/DSH-Ha']);
     expect(store.writes.last.finished, isTrue);
   });
 

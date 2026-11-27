@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		D55400000000000000000002 /* IOSRootAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = D55400000000000000000001 /* IOSRootAccess.swift */; };
+		D55400000000000000000004 /* IOSRootTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = D55400000000000000000003 /* IOSRootTools.swift */; };
+		D55400000000000000000006 /* IOSRootAccessTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D55400000000000000000005 /* IOSRootAccessTests.swift */; };
 		E4C7A1D9085B4F23A671C202 /* IOSBackgroundProtection.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4C7A1D9085B4F23A671C201 /* IOSBackgroundProtection.swift */; };
 		A08400000000000000000002 /* UnicodeData-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = A08400000000000000000001 /* UnicodeData-LICENSE.txt */; };
 		D55000000000000000000601 /* IOSAudioSessionCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D55000000000000000000600 /* IOSAudioSessionCoordinator.swift */; };
@@ -177,6 +180,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		D55400000000000000000001 /* IOSRootAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSRootAccess.swift; sourceTree = "<group>"; };
+		D55400000000000000000003 /* IOSRootTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSRootTools.swift; sourceTree = "<group>"; };
+		D55400000000000000000005 /* IOSRootAccessTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSRootAccessTests.swift; sourceTree = "<group>"; };
 		E4C7A1D9085B4F23A671C201 /* IOSBackgroundProtection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSBackgroundProtection.swift; sourceTree = "<group>"; };
 		A08400000000000000000001 /* UnicodeData-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "UnicodeData-LICENSE.txt"; sourceTree = "<group>"; };
 		D55000000000000000000600 /* IOSAudioSessionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSAudioSessionCoordinator.swift; sourceTree = "<group>"; };
@@ -366,6 +372,7 @@
 			isa = PBXGroup;
 			children = (
 				331C807B294A618700263BE5 /* RunnerTests.swift */,
+				D55400000000000000000005 /* IOSRootAccessTests.swift */,
 				D55000000000000000000602 /* IOSAudioSessionCoordinatorTests.swift */,
 				D55000000000000000000502 /* IOSCompanionVoiceTests.swift */,
 				D5480000000000000000F106 /* IOSPhoneSelfRunnerTests.swift */,
@@ -453,6 +460,8 @@
 				D5480000000000000000F009 /* libsqlite3.tbd */,
 				D5480000000000000000F00B /* libz.tbd */,
 				D5480000000000000000A002 /* DshPlugin.swift */,
+				D55400000000000000000001 /* IOSRootAccess.swift */,
+				D55400000000000000000003 /* IOSRootTools.swift */,
 				D5480000000000000000A004 /* VoiceChannel.swift */,
 				D55000000000000000000600 /* IOSAudioSessionCoordinator.swift */,
 				E4C7A1D9085B4F23A671C201 /* IOSBackgroundProtection.swift */,
@@ -776,6 +785,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */,
+				D55400000000000000000006 /* IOSRootAccessTests.swift in Sources */,
 				D55000000000000000000603 /* IOSAudioSessionCoordinatorTests.swift in Sources */,
 				D55000000000000000000503 /* IOSCompanionVoiceTests.swift in Sources */,
 				D5480000000000000000F107 /* IOSPhoneSelfRunnerTests.swift in Sources */,
@@ -822,6 +832,8 @@
 				D5480000000000000000F006 /* GuestChannel.swift in Sources */,
 				D5480000000000000000F008 /* GuestKernelAccess.swift in Sources */,
 				D5480000000000000000A001 /* DshPlugin.swift in Sources */,
+				D55400000000000000000002 /* IOSRootAccess.swift in Sources */,
+				D55400000000000000000004 /* IOSRootTools.swift in Sources */,
 				D5480000000000000000A003 /* VoiceChannel.swift in Sources */,
 				D55000000000000000000601 /* IOSAudioSessionCoordinator.swift in Sources */,
 				E4C7A1D9085B4F23A671C202 /* IOSBackgroundProtection.swift in Sources */,
@@ -955,7 +967,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.ccch1mneyyy.dshgo.PhoneRunner;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.weishixiao.dshha.PhoneRunner;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -979,7 +991,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.ccch1mneyyy.dshgo.PhoneRunner;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.weishixiao.dshha.PhoneRunner;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -1002,7 +1014,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.ccch1mneyyy.dshgo.PhoneRunner;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.weishixiao.dshha.PhoneRunner;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -1082,7 +1094,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.ccch1mneyyy.dshgo;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.weishixiao.dshha;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
@@ -1098,7 +1110,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.ccch1mneyyy.dshgo.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.weishixiao.dshha.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -1115,7 +1127,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.ccch1mneyyy.dshgo.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.weishixiao.dshha.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Runner.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Runner";
@@ -1130,7 +1142,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.ccch1mneyyy.dshgo.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.weishixiao.dshha.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Runner.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Runner";
@@ -1265,7 +1277,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.ccch1mneyyy.dshgo;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.weishixiao.dshha;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -1289,7 +1301,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.ccch1mneyyy.dshgo;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.weishixiao.dshha;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
@@ -1313,7 +1325,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.ccch1mneyyy.dshgo.ShareExtension;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.weishixiao.dshha.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
@@ -1337,7 +1349,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.ccch1mneyyy.dshgo.ShareExtension;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.weishixiao.dshha.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
@@ -1361,7 +1373,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.ccch1mneyyy.dshgo.ShareExtension;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.weishixiao.dshha.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
@@ -1388,7 +1400,7 @@
 				SWIFT_VERSION = 5.0;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.ccch1mneyyy.dshgo.CompanionWidget;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.weishixiao.dshha.CompanionWidget;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 			};
 			name = Debug;
@@ -1412,7 +1424,7 @@
 				SWIFT_VERSION = 5.0;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.ccch1mneyyy.dshgo.CompanionWidget;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.weishixiao.dshha.CompanionWidget;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 			};
 			name = Release;
@@ -1436,7 +1448,7 @@
 				SWIFT_VERSION = 5.0;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
-				PRODUCT_BUNDLE_IDENTIFIER = io.github.ccch1mneyyy.dshgo.CompanionWidget;
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.weishixiao.dshha.CompanionWidget;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 			};
 			name = Profile;

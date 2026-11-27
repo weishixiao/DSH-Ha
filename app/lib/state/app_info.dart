@@ -16,11 +16,18 @@ abstract final class AppInfo {
 
   /// The app's name as the phone shows it: launcher, Recents, notifications, system
   /// settings, the licence page. Matches `android:label` in AndroidManifest.xml.
-  static const name = 'DSH Go';
+  static const name = 'DSH-Ha';
 
   /// The in-app wordmark: the drawer's lockup, the welcome page and the brand mark's
   /// spoken label.
-  static const wordmark = 'DSH';
+  static const wordmark = 'DSH-Ha';
+
+  /// Maintainer of this DSH-Ha derivative project.
+  static const maintainer = 'weishixiao';
+  static const maintainerGithubUrl = 'https://github.com/weishixiao';
+
+  /// Original author of the upstream DSH Go project; retained for attribution.
+  static const upstreamAuthor = 'ccch1mneyyy';
 
   /// Required wording: the app is built on DSH but is not an official DeepSeek product.
   /// Shown on the About and licence pages.

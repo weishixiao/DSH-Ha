@@ -40,7 +40,11 @@ export async function apply(ctx, config) {
     ? { ...(await import('../system/actions.mjs')), ...(await import('../system/results.mjs')) }
     : undefined;
   const systemAction = (name, args) => ({ kind: `system-${name}`, params: JSON.stringify(system.actionFor(name, args).args) });
-  const bridge = await createPhoneBridge({ token, runId: config.runId, browserAction, systemAction });
+  const rootCatalog = await readFile(new URL('../root/catalog.json', import.meta.url))
+    .then(JSON.parse, () => []);
+  const root = rootCatalog.length ? await import('../root/actions.mjs') : undefined;
+  const rootAction = root?.actionFor;
+  const bridge = await createPhoneBridge({ token, runId: config.runId, browserAction, systemAction, rootAction });
   const disposers = [];
   const endpoint = join(config.directory, 'endpoint.json');
   const temporary = `${endpoint}.${randomUUID()}.tmp`;
@@ -67,6 +71,23 @@ export async function apply(ctx, config) {
           const answer = await bridge.call(`system:${tool.name}`, args, execution);
           if (answer.isError) return answer;
           return systemAnswer(system, tool.name, args, answer);
+        },
+      })));
+    }
+    for (const tool of rootCatalog) {
+      disposers.push(ctx.tools.register(createMcpToolDefinition(ctx, {
+        name: `mcp__root__${tool.name}`, rawName: tool.name,
+        description: tool.description, inputSchema: tool.inputSchema,
+        call: async (args, execution) => {
+          const answer = await bridge.call(`root:${tool.name}`, args, execution);
+          if (answer.isError) return answer;
+          try {
+            const result = root.resultFor(answer.content[0].text);
+            const failed = tool.name === 'exec' && (result.data.exitCode !== 0 || result.data.timedOut === true || result.data.signal !== 0);
+            return { content: [{ type: 'text', text: JSON.stringify(result) }], isError: failed };
+          } catch {
+            return { content: [{ type: 'text', text: 'ERR_IOS_ROOT_RESULT: Invalid native result; the operation may have completed. Do not replay.' }], isError: true };
+          }
         },
       })));
     }

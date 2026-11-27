@@ -9,7 +9,7 @@ permissions: {}
 
 jobs:
   dispatch:
-    if: github.repository == 'ccch1mneyyy/dsh-Go'
+    if: github.repository == 'weishixiao/DSH-Ha' && vars.OHOS_BUILD_REPOSITORY != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -17,7 +17,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.OHOS_BUILD_DISPATCH_TOKEN }}
           SOURCE_SHA: ${{ github.sha }}
+          BUILD_REPOSITORY: ${{ vars.OHOS_BUILD_REPOSITORY }}
         run: |
           : "${GH_TOKEN:?Set OHOS_BUILD_DISPATCH_TOKEN for the private build repository}"
-          gh workflow run harmony-hap.yml --repo ccch1mneyyy/dsh-go-ohos-build --ref main \
+          gh workflow run harmony-hap.yml --repo "$BUILD_REPOSITORY" --ref main \
             -f "source_sha=$SOURCE_SHA"

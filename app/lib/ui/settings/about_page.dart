@@ -65,9 +65,23 @@ class AboutPage extends ConsumerWidget {
           ],
         ),
         SettingsSection(
+          title: l10n.hubAboutMaintainer,
+          children: [
+            const SettingsTile(title: AppInfo.maintainer),
+            _authorLink(
+              context,
+              ref,
+              'about-maintainer-github',
+              l10n.hubAboutGithubProject,
+              '@${AppInfo.maintainer}',
+              AppInfo.maintainerGithubUrl,
+            ),
+          ],
+        ),
+        SettingsSection(
           title: l10n.hubAboutAuthor,
           children: [
-            const SettingsTile(title: AppInfo.author),
+            const SettingsTile(title: AppInfo.upstreamAuthor),
             _authorLink(
               context,
               ref,
@@ -82,7 +96,7 @@ class AboutPage extends ConsumerWidget {
               ref,
               'about-author-github',
               l10n.hubAboutGithub,
-              '@${AppInfo.author}',
+              '@${AppInfo.upstreamAuthor}',
               AppInfo.authorGithubUrl,
             ),
           ],

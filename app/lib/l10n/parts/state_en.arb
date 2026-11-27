@@ -1,5 +1,5 @@
 {
-  "stateDiagnosticsSubject": "DSH Go diagnostics bundle",
+  "stateDiagnosticsSubject": "DSH-Ha diagnostics bundle",
   "stateStoragePermission": "No storage permission to save to Downloads",
   "stateDiagnosticsStorageFull": "Not enough storage to create the diagnostics bundle",
   "stateDiagnosticsExportFailed": "Couldn’t export diagnostics bundle",
@@ -76,7 +76,7 @@
   "stateIconNight": "Nightfall",
   "stateIconFrost": "Frost white",
   "stateIconInk": "Ink",
-  "stateAppDisclaimer": "Built on DeepSeek Harness · Unofficial DeepSeek app",
+  "stateAppDisclaimer": "DSH-Ha · DeepSeek Harness client maintained by weishixiao · derived from DSH Go",
   "stateWallpaper": "Wallpaper",
   "stateFileMissing": "File not found. It may have been deleted or moved.",
   "stateFileNoApp": "No app on this phone can open this file type",

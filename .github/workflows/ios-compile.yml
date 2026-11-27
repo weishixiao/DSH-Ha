@@ -6,13 +6,9 @@ name: iOS compile
 
 on:
   push:
+    # Compile on every main push, including the first push to a new fork and
+    # commits that only adjust CI/build configuration.
     branches: [main, 'feat/ios-**', 'ios/**']
-    paths:
-      - 'app/**'
-      - 'packages/**'
-      - 'tooling/ios/**'
-      - 'runtime/**'
-      - '.github/workflows/ios-compile.yml'
   workflow_dispatch:
     inputs:
       regression_only:
@@ -46,6 +42,30 @@ jobs:
           bash tooling/ios/build-phone-self-runner.sh --check
           python3 tooling/ios/tests/phone-self-runner.test.py -v
           python3 -B tooling/ios/test-channel-contract.py -v
+
+  root-helper:
+    if: ${{ !inputs.regression_only }}
+    runs-on: macos-26
+    timeout-minutes: 10
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check local root-tool routing and request limits
+        run: node --test runtime/ios/root/root.test.mjs runtime/ios/phone/bridge.test.mjs runtime/ios/phone/bridge-system.test.mjs
+      - name: Check the unsigned Debian package format
+        run: python3 tooling/ios/test-package-root-helper.py -v
+      - name: Compile and package the optional rootless helper without signing
+        run: bash tooling/ios/package-root-helper.sh "$RUNNER_TEMP/ios-root-helper"
+      - name: Keep the unsigned rootless helper package
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-rootless-helper-deb
+          path: ${{ runner.temp }}/ios-root-helper/*.deb
+          if-no-files-found: error
+          retention-days: 14
 
   compile:
     if: ${{ !inputs.regression_only }}
@@ -554,7 +574,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ios-unsigned-ipa
-          path: ${{ runner.temp }}/DSH-Go-unsigned.ipa
+          path: ${{ runner.temp }}/DSH-Ha-unsigned.ipa
           if-no-files-found: ignore
           compression-level: 0
           retention-days: 14
