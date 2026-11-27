@@ -225,7 +225,7 @@ abstract final class BrandGlyph {{
   static final Shader bubbleDark = {dart_gradient(gd['bubble'])};
 }}
 '''
-    open(OUT, 'w', encoding='utf-8').write(out)
+    open(OUT, 'w', encoding='utf-8', newline='\n').write(out)
     print(f'wrote {os.path.relpath(OUT, APP)}: box {box}, aspect {w / h:.4f}, '
           f'centroid ({cx:.3f}, {cy:.3f}) = ({(cx - box[0]) / w:.4f}, {(cy - box[1]) / h:.4f}) of the box')
 

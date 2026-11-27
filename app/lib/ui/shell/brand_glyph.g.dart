@@ -11,13 +11,13 @@ import 'dart:ui' show Color, Offset, Path, Rect, Shader;
 /// Paths, gradients and measurements of the brand glyph (see `brand_mark.dart`).
 abstract final class BrandGlyph {
   /// The glyph's ink box (tail, body and bubble).
-  static const box = Rect.fromLTRB(29, 34, 84, 74);
+  static const box = Rect.fromLTRB(29, 34, 84, 78);
 
   /// Width / height of [box].
-  static const aspect = 1.375000;
+  static const aspect = 1.250000;
 
   /// Visual centre: the area centroid of the ink, in the grid.
-  static const centroid = Offset(54.8238, 54.7557);
+  static const centroid = Offset(54.8238, 56.8313);
 
   /// The tile: the 72-unit visible square of the launcher icon.
   static const tileBox = Rect.fromLTWH(18, 18, 72, 72);
@@ -26,16 +26,16 @@ abstract final class BrandGlyph {
   static final Path body = Path()
     ..moveTo(29, 34)
     ..cubicTo(37, 34, 37, 34, 37, 34)
-    ..cubicTo(37, 49, 37, 49, 37, 49)
-    ..cubicTo(47, 49, 47, 49, 47, 49)
+    ..cubicTo(37, 50.5, 37, 50.5, 37, 50.5)
+    ..cubicTo(47, 50.5, 47, 50.5, 47, 50.5)
     ..cubicTo(47, 34, 47, 34, 47, 34)
     ..cubicTo(55, 34, 55, 34, 55, 34)
-    ..cubicTo(55, 74, 55, 74, 55, 74)
-    ..cubicTo(47, 74, 47, 74, 47, 74)
-    ..cubicTo(47, 57, 47, 57, 47, 57)
-    ..cubicTo(37, 57, 37, 57, 37, 57)
-    ..cubicTo(37, 74, 37, 74, 37, 74)
-    ..cubicTo(29, 74, 29, 74, 29, 74)
+    ..cubicTo(55, 78, 55, 78, 55, 78)
+    ..cubicTo(47, 78, 47, 78, 47, 78)
+    ..cubicTo(47, 59.3, 47, 59.3, 47, 59.3)
+    ..cubicTo(37, 59.3, 37, 59.3, 37, 59.3)
+    ..cubicTo(37, 78, 37, 78, 37, 78)
+    ..cubicTo(29, 78, 29, 78, 29, 78)
     ..cubicTo(29, 34, 29, 34, 29, 34)
     ..close();
 
@@ -43,8 +43,8 @@ abstract final class BrandGlyph {
   static final Path fin = Path()
     ..moveTo(29, 34)
     ..cubicTo(37, 34, 37, 34, 37, 34)
-    ..cubicTo(37, 74, 37, 74, 37, 74)
-    ..cubicTo(29, 74, 29, 74, 29, 74)
+    ..cubicTo(37, 78, 37, 78, 37, 78)
+    ..cubicTo(29, 78, 29, 78, 29, 78)
     ..cubicTo(29, 34, 29, 34, 29, 34)
     ..close();
 
@@ -52,27 +52,27 @@ abstract final class BrandGlyph {
   static final Path belly = Path()
     ..moveTo(47, 34)
     ..cubicTo(55, 34, 55, 34, 55, 34)
-    ..cubicTo(55, 74, 55, 74, 55, 74)
-    ..cubicTo(47, 74, 47, 74, 47, 74)
+    ..cubicTo(55, 78, 55, 78, 55, 78)
+    ..cubicTo(47, 78, 47, 78, 47, 78)
     ..cubicTo(47, 34, 47, 34, 47, 34)
     ..close();
 
   /// The bubble.
   static final Path bubble = Path()
-    ..moveTo(58, 74)
+    ..moveTo(58, 78)
     ..cubicTo(67, 34, 67, 34, 67, 34)
     ..cubicTo(75, 34, 75, 34, 75, 34)
-    ..cubicTo(84, 74, 84, 74, 84, 74)
-    ..cubicTo(76, 74, 76, 74, 76, 74)
-    ..cubicTo(74, 64, 74, 64, 74, 64)
-    ..cubicTo(67, 64, 67, 64, 67, 64)
-    ..cubicTo(65, 74, 65, 74, 65, 74)
-    ..cubicTo(58, 74, 58, 74, 58, 74)
+    ..cubicTo(84, 78, 84, 78, 84, 78)
+    ..cubicTo(76, 78, 76, 78, 76, 78)
+    ..cubicTo(74, 67, 74, 67, 74, 67)
+    ..cubicTo(67, 67, 67, 67, 67, 67)
+    ..cubicTo(65, 78, 65, 78, 65, 78)
+    ..cubicTo(58, 78, 58, 78, 58, 78)
     ..close()
-    ..moveTo(69, 56)
-    ..cubicTo(73, 56, 73, 56, 73, 56)
-    ..cubicTo(71, 45, 71, 45, 71, 45)
-    ..cubicTo(69, 56, 69, 56, 69, 56)
+    ..moveTo(69, 58.2)
+    ..cubicTo(73, 58.2, 73, 58.2, 73, 58.2)
+    ..cubicTo(71, 46.1, 71, 46.1, 71, 46.1)
+    ..cubicTo(69, 58.2, 69, 58.2, 69, 58.2)
     ..close();
 
   /// The tile's rounded square (the app icon's outline).
@@ -87,12 +87,12 @@ abstract final class BrandGlyph {
   static final Shader tileFill = ui.Gradient.linear(Offset(18, 18), Offset(90, 90), const [Color(0xFF123E67), Color(0xFF087E83)], const [0, 1]);
 
   /// Gradients of the colour glyph: for light backgrounds, then for dark ones.
-  static final Shader tailLight = ui.Gradient.linear(Offset(29, 34), Offset(84, 74), const [Color(0xFF216CB5), Color(0xFF147F8B)], const [0, 1]);
-  static final Shader finLight = ui.Gradient.linear(Offset(29, 34), Offset(84, 74), const [Color(0xFF216CB5), Color(0xFF147F8B)], const [0, 1]);
-  static final Shader bellyLight = ui.Gradient.linear(Offset(29, 34), Offset(84, 74), const [Color(0xFF216CB5), Color(0xFF147F8B)], const [0, 1]);
-  static final Shader bubbleLight = ui.Gradient.linear(Offset(29, 34), Offset(84, 74), const [Color(0xFF216CB5), Color(0xFF147F8B)], const [0, 1]);
-  static final Shader tailDark = ui.Gradient.linear(Offset(29, 34), Offset(84, 74), const [Color(0xFFF5FBFF), Color(0xFF97F3E2)], const [0, 1]);
-  static final Shader finDark = ui.Gradient.linear(Offset(29, 34), Offset(84, 74), const [Color(0xFFF5FBFF), Color(0xFF97F3E2)], const [0, 1]);
-  static final Shader bellyDark = ui.Gradient.linear(Offset(29, 34), Offset(84, 74), const [Color(0xFFF5FBFF), Color(0xFF97F3E2)], const [0, 1]);
-  static final Shader bubbleDark = ui.Gradient.linear(Offset(29, 34), Offset(84, 74), const [Color(0xFFF5FBFF), Color(0xFF97F3E2)], const [0, 1]);
+  static final Shader tailLight = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFF216CB5), Color(0xFF147F8B)], const [0, 1]);
+  static final Shader finLight = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFF216CB5), Color(0xFF147F8B)], const [0, 1]);
+  static final Shader bellyLight = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFF216CB5), Color(0xFF147F8B)], const [0, 1]);
+  static final Shader bubbleLight = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFF216CB5), Color(0xFF147F8B)], const [0, 1]);
+  static final Shader tailDark = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFFF5FBFF), Color(0xFF97F3E2)], const [0, 1]);
+  static final Shader finDark = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFFF5FBFF), Color(0xFF97F3E2)], const [0, 1]);
+  static final Shader bellyDark = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFFF5FBFF), Color(0xFF97F3E2)], const [0, 1]);
+  static final Shader bubbleDark = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFFF5FBFF), Color(0xFF97F3E2)], const [0, 1]);
 }
