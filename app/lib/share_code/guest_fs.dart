@@ -192,7 +192,9 @@ class GuestFs {
     try {
       entries = root.listSync(followLinks: false);
     } on FileSystemException catch (error) {
-      if (error.osError?.errorCode == 2) return null; // Missing skills root.
+      final code = error.osError?.errorCode;
+      // Windows reports a missing parent directory as ERROR_PATH_NOT_FOUND (3).
+      if (code == 2 || (Platform.isWindows && code == 3)) return null; // Missing skills root.
       rethrow;
     }
     final folderPath = '${root.path}/$name';
