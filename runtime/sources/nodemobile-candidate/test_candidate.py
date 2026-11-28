@@ -48,6 +48,24 @@ class Candidate(unittest.TestCase):
             candidate.run([git, 'apply', '--index', diff], root)
             self.assertEqual((root / '.gitignore').read_text(), 'old\nmobile\n')
 
+    def test_manifest_exports_real_index_modes_and_ids(self):
+        git = shutil.which('git')
+        self.assertIsNotNone(git)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            candidate.run([git, 'init', '--quiet'], root)
+            candidate.run([git, 'config', 'core.autocrlf', 'false'], root)
+            name = 'file with spaces.txt'
+            (root / name).write_text('payload\n', newline='\n')
+            candidate.run([git, 'add', '--', name], root)
+            output = root / 'manifest.json'
+            rows = candidate.write_tree_manifest(root, output, git)
+            self.assertEqual(rows, json.loads(output.read_text()))
+            self.assertEqual(rows[0]['path'], name)
+            self.assertEqual(rows[0]['mode'], '100644')
+            self.assertEqual(len(rows[0]['oid']), 40)
+            self.assertEqual(set(rows[0]), {'path', 'mode', 'oid'})
+
     def test_tree_gate_requires_exact_reviewed_hash(self):
         with patch.object(candidate, 'run', return_value='a' * 40):
             for expected in (None, 'b' * 40):

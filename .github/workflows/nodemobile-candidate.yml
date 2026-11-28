@@ -44,6 +44,7 @@ jobs:
           name: nodemobile-candidate-prepare
           path: |
             ${{ runner.temp }}/nodemobile/prepared.json
+            ${{ runner.temp }}/nodemobile/source-tree-manifest.json
             runtime/sources/nodemobile-candidate/source.json
           if-no-files-found: warn
           retention-days: 14

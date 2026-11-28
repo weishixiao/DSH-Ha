@@ -48,6 +48,23 @@ def validate_source(source):
             raise ValueError('Incomplete upstream Git source: missing ' + name)
 
 
+def write_tree_manifest(source, destination, git):
+    """Export only indexed paths, modes and object IDs, including unusual path names."""
+    data = subprocess.check_output([str(git), 'ls-files', '--stage', '-z'], cwd=source)
+    entries = []
+    for record in data.split(b'\0'):
+        if not record:
+            continue
+        metadata, path = record.split(b'\t', 1)
+        mode, oid, stage = metadata.decode('ascii').split(' ')
+        if stage != '0':
+            raise ValueError('Unmerged source index entry')
+        entries.append({'path': path.decode('utf-8'), 'mode': mode, 'oid': oid})
+    destination.write_text(json.dumps(entries, ensure_ascii=False, indent=2) + '\n',
+                           encoding='utf-8', newline='\n')
+    return entries
+
+
 def verify_tree(source, pin, git):
     actual = run([git, 'write-tree'], source, capture=True)
     expected = pin.get('expectedTree')
@@ -101,6 +118,7 @@ def main():
         header.write_text(text.replace(old, '#define NODE_MOBILE_PATCH_VERSION 3'), encoding='utf-8', newline='\n')
         run([args.git, 'add', '-f', '--', '.'], source)
         observed = run([args.git, 'write-tree'], source, capture=True)
+        write_tree_manifest(source, work / 'source-tree-manifest.json', args.git)
         receipt = {'recipeCommit': pin['recipeCommit'], 'nodeVersion': pin['nodeVersion'],
                    'source': str(source), 'observedTree': observed, 'patches': patches,
                    'patchResults': patch_results,
