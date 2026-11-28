@@ -96,6 +96,17 @@ jobs:
           PY
           tar -C "$source/out_ios" -czf "$RUNNER_TEMP/NodeMobile-candidate.xcframework.tar.gz" NodeMobile.xcframework
           echo 'Candidate framework built. This does not establish iOS deployment compatibility or switch the shipped engine.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep build-host preparation diagnostics even on failure
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: nodemobile-candidate-macos-prepare
+          path: |
+            ${{ runner.temp }}/nodemobile/prepared.json
+            ${{ runner.temp }}/nodemobile/source-tree-manifest.json
+            runtime/sources/nodemobile-candidate/source.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Keep the candidate framework, included headers and source receipt
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

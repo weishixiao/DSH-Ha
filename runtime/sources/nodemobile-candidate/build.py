@@ -48,6 +48,19 @@ def validate_source(source):
             raise ValueError('Incomplete upstream Git source: missing ' + name)
 
 
+def git_source_configuration(source, git):
+    """Record only tree-relevant Git settings, never remote or credential config."""
+    values = {}
+    for key in ('core.autocrlf', 'core.filemode', 'core.ignorecase', 'core.precomposeunicode',
+                'core.symlinks', 'core.eol'):
+        result = subprocess.run([str(git), 'config', '--get', key], cwd=source,
+                                capture_output=True, text=True)
+        if result.returncode not in (0, 1):
+            result.check_returncode()
+        values[key] = result.stdout.strip() if result.returncode == 0 else None
+    return values
+
+
 def write_tree_manifest(source, destination, git):
     """Export only indexed paths, modes and object IDs, including unusual path names."""
     data = subprocess.check_output([str(git), 'ls-files', '--stage', '-z'], cwd=source)
@@ -122,6 +135,7 @@ def main():
         receipt = {'recipeCommit': pin['recipeCommit'], 'nodeVersion': pin['nodeVersion'],
                    'source': str(source), 'observedTree': observed, 'patches': patches,
                    'patchResults': patch_results,
+                   'gitConfiguration': git_source_configuration(source, args.git),
                    'status': 'review-required' if not pin.get('expectedTree') else 'prepared'}
         (work / 'prepared.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8', newline='\n')
         verify_tree(source, pin, args.git)

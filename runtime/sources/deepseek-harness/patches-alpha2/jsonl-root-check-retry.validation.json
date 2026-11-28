@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "status": "candidate-validated",
+  "sourceSha256": "502aef27d684159e33a7c8c75a7815942a26ab64f375d0d164e6a28a01c2496f",
+  "patches": [
+    {
+      "patch": "jsonl-header-first-read.diff",
+      "patchSha256": "5ec80b9361c8bcfc6a92080596d29c34dc7ba8f95547d995d076e6fa35858402",
+      "beforeSha256": "0b1c7fa6cd203b86a8f8109041b70918e9e3fc4087f23ed234ee8c7fbbb9db41",
+      "afterSha256": "02fe1fc010c8bd45e98b4429d7287a7161f3d3b817e8650f6b3392d5e8f929c2"
+    },
+    {
+      "patch": "jsonl-root-check-retry.diff",
+      "patchSha256": "7a800b7914291560878b719884d18cddcdb1485efb17a25e7527191745a76952",
+      "beforeSha256": "02fe1fc010c8bd45e98b4429d7287a7161f3d3b817e8650f6b3392d5e8f929c2",
+      "afterSha256": "31d11bd04317ce14907777c2b21069a5e7482f3ca6000a32b63c4ecad69a26ed"
+    }
+  ],
+  "tests": [
+    {
+      "path": "runtime/tests/jsonl-root-check-retry.test.mjs",
+      "sha256": "6bff43094deb800bcdd72b973d3fdbeccaea33d04e0717e8fca98ef114b5bc28"
+    },
+    {
+      "path": "runtime/tests/jsonl-header-first-read.test.mjs",
+      "sha256": "ab59a5e6efd3fef1895769762c42fe9e1bdf900a39c825a7072fe828251c4a47"
+    },
+    {
+      "path": "runtime/sources/deepseek-harness/patches-alpha2/jsonl-header-boundaries.test.mjs",
+      "sha256": "8f8c76bbc4e9c6afcab3942b6668206f2d0cd0615b6c07239c5247db70d16f67"
+    }
+  ],
+  "command": [
+    "node",
+    "--test",
+    "--test-reporter=tap",
+    "runtime/tests/jsonl-root-check-retry.test.mjs",
+    "runtime/tests/jsonl-header-first-read.test.mjs",
+    "runtime/sources/deepseek-harness/patches-alpha2/jsonl-header-boundaries.test.mjs"
+  ],
+  "environment": {
+    "DSH_PREFIX": "<isolated-overlay>"
+  },
+  "returnCode": 0,
+  "counts": {
+    "tests": 10,
+    "pass": 10,
+    "fail": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0
+  },
+  "output": "TAP version 13\n# Subtest: multi-chunk header survives reused read buffer and ignores corrupt event tail\nok 1 - multi-chunk header survives reused read buffer and ignores corrupt event tail\n  ---\n  duration_ms: 32.5403\n  type: 'test'\n  ...\n# Subtest: cancellation after second physical header read propagates original reason and closes handle\nok 2 - cancellation after second physical header read propagates original reason and closes handle\n  ---\n  duration_ms: 12.5537\n  type: 'test'\n  ...\n# Subtest: truncated multi-chunk header is omitted from discovery and targeted open rejects\nok 3 - truncated multi-chunk header is omitted from discovery and targeted open rejects\n  ---\n  duration_ms: 10.1324\n  type: 'test'\n  ...\n# Subtest: listing a complete Zstandard header in the first file read avoids copying that read\nok 4 - listing a complete Zstandard header in the first file read avoids copying that read\n  ---\n  duration_ms: 103.6162\n  type: 'test'\n  ...\n# Subtest: none: one failed root scan does not poison a later explicit create\nok 5 - none: one failed root scan does not poison a later explicit create\n  ---\n  duration_ms: 46.5955\n  type: 'test'\n  ...\n# Subtest: zstd: one failed root scan does not poison a later explicit create\nok 6 - zstd: one failed root scan does not poison a later explicit create\n  ---\n  duration_ms: 15.9299\n  type: 'test'\n  ...\n# Subtest: each failed explicit operation propagates its own current I/O error\nok 7 - each failed explicit operation propagates its own current I/O error\n  ---\n  duration_ms: 3.1237\n  type: 'test'\n  ...\n# Subtest: successful root validation remains memoized for pending-session stat\nok 8 - successful root validation remains memoized for pending-session stat\n  ---\n  duration_ms: 3.4721\n  type: 'test'\n  ...\n# Subtest: concurrent callers share the failed scan and a later caller can retry\nok 9 - concurrent callers share the failed scan and a later caller can retry\n  ---\n  duration_ms: 2.3495\n  type: 'test'\n  ...\n# Subtest: persistent opposite-encoding artifacts still reject every explicit check\nok 10 - persistent opposite-encoding artifacts still reject every explicit check\n  ---\n  duration_ms: 11.0696\n  type: 'test'\n  ...\n1..10\n# tests 10\n# suites 0\n# pass 10\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 242.5895\n",
+  "outputSha256": "e4135d51d46dfabc2f1399bff2440b46724373afd1b65ba572a45325f1b7a1a9"
+}

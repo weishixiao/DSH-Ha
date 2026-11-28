@@ -98,6 +98,20 @@ class Candidate(unittest.TestCase):
             self.assertEqual(len(rows[0]['oid']), 40)
             self.assertEqual(set(rows[0]), {'path', 'mode', 'oid'})
 
+    def test_git_configuration_reports_only_tree_settings(self):
+        git = shutil.which('git')
+        self.assertIsNotNone(git)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            candidate.run([git, 'init', '--quiet'], root)
+            candidate.run([git, 'config', 'core.autocrlf', 'false'], root)
+            candidate.run([git, 'config', 'core.filemode', 'true'], root)
+            values = candidate.git_source_configuration(root, git)
+            self.assertEqual(values['core.autocrlf'], 'false')
+            self.assertEqual(values['core.filemode'], 'true')
+            self.assertEqual(set(values), {'core.autocrlf', 'core.filemode', 'core.ignorecase',
+                                           'core.precomposeunicode', 'core.symlinks', 'core.eol'})
+
     def test_tree_gate_requires_exact_reviewed_hash(self):
         with patch.object(candidate, 'run', return_value='a' * 40):
             for expected in (None, 'b' * 40):

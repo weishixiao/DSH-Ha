@@ -69,7 +69,7 @@ jobs:
 
       - name: Validate the isolated alpha JSONL candidate against the built Linux prefix
         run: |
-          python3 -B runtime/sources/deepseek-harness/patches-alpha2/validate-jsonl-header.py \
+          python3 -B runtime/sources/deepseek-harness/patches-alpha2/validate-jsonl-root-check.py \
             --node "$(command -v node)" --prefix "$RUNNER_TEMP/engine-source-prefix"
 
       - name: Keep mobile compatibility findings even if the source build fails
