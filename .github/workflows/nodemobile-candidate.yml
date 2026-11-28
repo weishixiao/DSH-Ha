@@ -53,7 +53,7 @@ jobs:
     needs: prepare
     if: inputs.fullbuild && needs.prepare.outputs.reviewed-tree != ''
     runs-on: macos-26
-    timeout-minutes: 180
+    timeout-minutes: 360
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:

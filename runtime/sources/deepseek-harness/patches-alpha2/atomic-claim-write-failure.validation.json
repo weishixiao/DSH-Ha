@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "status": "linux-validation-pending",
+  "platform": "win32",
+  "sourceSha256": "502aef27d684159e33a7c8c75a7815942a26ab64f375d0d164e6a28a01c2496f",
+  "beforeSha256": "2c8c540cafa3ba1b19c05d88aee18b334658608cbafb2bb4a502e9d4d47349a3",
+  "afterSha256": "6d8082578bf01e68be52ed8005672063130f7cf5a5dd7a8f2818d35db1a35a9f",
+  "checks": [
+    {
+      "test": "runtime/sources/deepseek-harness/patches-alpha2/atomic-claim-boundaries.test.mjs",
+      "returnCode": 0,
+      "counts": {
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "output": "TAP version 13\n# Subtest: write failure removes acquired claim, closes descriptor and retains original error\nok 1 - write failure removes acquired claim, closes descriptor and retains original error\n  ---\n  duration_ms: 7.6896\n  type: 'test'\n  ...\n# Subtest: close failure removes acquired claim, closes descriptor and retains original error\nok 2 - close failure removes acquired claim, closes descriptor and retains original error\n  ---\n  duration_ms: 2.4411\n  type: 'test'\n  ...\n# Subtest: write error identity survives simultaneous close and rm failures with explicit diagnostics\nok 3 - write error identity survives simultaneous close and rm failures with explicit diagnostics\n  ---\n  duration_ms: 2.4671\n  type: 'test'\n  ...\n# Subtest: EEXIST before claim acquisition never removes another claimant\nok 4 - EEXIST before claim acquisition never removes another claimant\n  ---\n  duration_ms: 1.8372\n  type: 'test'\n  ...\n# Subtest: EPERM before claim acquisition never removes another claimant\nok 5 - EPERM before claim acquisition never removes another claimant\n  ---\n  duration_ms: 1.876\n  type: 'test'\n  ...\n# Subtest: ordinary takeover closes its claim descriptor and later writer recovers after a write failure\nok 6 - ordinary takeover closes its claim descriptor and later writer recovers after a write failure\n  ---\n  duration_ms: 2.8832\n  type: 'test'\n  ...\n1..6\n# tests 6\n# suites 0\n# pass 6\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 76.4351\n",
+      "outputSha256": "ad9c8c5b2c041b55e76e7cf646e4e47017238b3b5eaabad7ccedacff687b81ae"
+    },
+    {
+      "test": "runtime/tests/atomic-claim-write-failure.test.mjs",
+      "returnCode": 1,
+      "counts": {
+        "tests": 7,
+        "pass": 4,
+        "fail": 1,
+        "skipped": 2,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "output": "TAP version 13\n# Subtest: EFBIG writing a newly acquired claim removes only that claim and retains the dead lock\nok 1 - EFBIG writing a newly acquired claim removes only that claim and retains the dead lock # SKIP real RLIMIT_FSIZE/SIGXFSZ requires Linux\n  ---\n  duration_ms: 0.5634\n  type: 'test'\n  ...\n# Subtest: a later unlimited writer can recover after actual claim write failure\nok 2 - a later unlimited writer can recover after actual claim write failure # SKIP real RLIMIT_FSIZE/SIGXFSZ requires Linux\n  ---\n  duration_ms: 0.0849\n  type: 'test'\n  ...\n# Subtest: a live claimant keeps its existing claim and the old lock while another contender is refused\nok 3 - a live claimant keeps its existing claim and the old lock while another contender is refused\n  ---\n  duration_ms: 88.3249\n  type: 'test'\n  ...\n# Subtest: a previously killed claimant is still not automatically reclaimed\nok 4 - a previously killed claimant is still not automatically reclaimed\n  ---\n  duration_ms: 81.6891\n  type: 'test'\n  ...\n# Subtest: an existing empty legacy claim is not deleted by an unsuccessful exclusive open\nok 5 - an existing empty legacy claim is not deleted by an unsuccessful exclusive open\n  ---\n  duration_ms: 38.3539\n  type: 'test'\n  ...\n# Subtest: normal dead-holder takeover preserves result, mode, release, and the operation error identity\nnot ok 6 - normal dead-holder takeover preserves result, mode, release, and the operation error identity\n  ---\n  duration_ms: 48.5245\n  type: 'test'\n  location: 'E:\\\\dsh-Go-main\\\\dsh-Go-main\\\\runtime\\\\tests\\\\atomic-claim-write-failure.test.mjs:122:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    The validation function is expected to return \"true\". Received false\n    \n    Caught error:\n    \n    AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n    \n    438 !== 384\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  stack: |-\n    async TestContext.<anonymous> (file:///E:/dsh-Go-main/dsh-Go-main/runtime/tests/atomic-claim-write-failure.test.mjs:125:3)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n  ...\n# Subtest: a live main lock never enters claim acquisition\nok 7 - a live main lock never enters claim acquisition\n  ---\n  duration_ms: 38.0704\n  type: 'test'\n  ...\n1..7\n# tests 7\n# suites 0\n# pass 4\n# fail 1\n# cancelled 0\n# skipped 2\n# todo 0\n# duration_ms 351.4364\n",
+      "outputSha256": "add50e8f5d54a4d8d70f76b8dd1ad5dd6bec3e54be329fceff1cca72505e788d"
+    }
+  ]
+}

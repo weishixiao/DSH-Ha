@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "status": "candidate-ported",
+  "sourceSha256": "502aef27d684159e33a7c8c75a7815942a26ab64f375d0d164e6a28a01c2496f",
+  "target": "node_modules/@deepseek-ai/dsh-atomic-write/lib/index.js",
+  "patch": "atomic-claim-write-failure.diff",
+  "patchSha256": "56feb72708d0bea15a2d202aba23677ef39bee87cadbbf58a7598d4bde29a12d",
+  "beforeSha256": "2c8c540cafa3ba1b19c05d88aee18b334658608cbafb2bb4a502e9d4d47349a3",
+  "afterSha256": "6d8082578bf01e68be52ed8005672063130f7cf5a5dd7a8f2818d35db1a35a9f",
+  "tests": [
+    {
+      "path": "runtime/sources/deepseek-harness/patches-alpha2/atomic-claim-boundaries.test.mjs",
+      "sha256": "7f518a003052ad9e30c23f88d3c2f75163a55ed7992dd0a40fab9a37dea0ce23"
+    },
+    {
+      "path": "runtime/tests/atomic-claim-write-failure.test.mjs",
+      "sha256": "5dff479b1c2484754eda767bbc1516dd4b6eda3a08afc4891a0dcc59778a6b7f"
+    }
+  ],
+  "expectedDeterministicTests": 6,
+  "linuxOriginalTests": 7
+}
