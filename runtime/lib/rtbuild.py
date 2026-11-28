@@ -437,7 +437,7 @@ def cmd_patch_dsh(args):
     original must match `before` and the result `after`; files are replaced (write + rename), so a
     hard-linked tree is never modified in place. --record applies the hunks strictly and writes the
     observed hashes for this DSH version (use after reviewing the upstream file and the patch)."""
-    pins_path = os.path.join(args.patches, "pins.json")
+    pins_path = args.pins or os.path.join(args.patches, "pins.json")
     pins = json.load(open(pins_path)) if os.path.isfile(pins_path) else {}
     names, all_names = select_dsh_patches(pins, args.patches, args.target)
     print("DSH patch target: %s; selected %d of %d declared patches" % (args.target, len(names), len(all_names)))
@@ -1912,6 +1912,7 @@ def main():
                    help="required target patch set; no default (also required with --record)")
     p.add_argument("--patches", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "patches"))
     p.add_argument("--record", action="store_true", help="write the observed hashes as this version's pins")
+    p.add_argument("--pins", help="read and record pins in this file instead of <patches>/pins.json; use a copy while a candidate version is still being ported")
     p.add_argument("--out", help="write the applied patch names (JSON list) here")
     p.add_argument("--target-report", help="write target, selected, and excluded patch sets as JSON")
     p.set_defaults(fn=cmd_patch_dsh)
