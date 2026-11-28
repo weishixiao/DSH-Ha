@@ -1,0 +1,33 @@
+# NodeMobile 24.22.3 candidate
+
+This isolated candidate does not change the application's default NodeMobile framework, runtime version, engine patches or installation pins. It reconstructs a real Node 24.22.3 source tree; it does not relabel Node 24.22.1 or lower DSH's engine requirement.
+
+Sources are Node.js v24.22.3 (MIT and bundled third-party notices) and fogtape/nodejs-mobile recipe commit `d4aedf536d035bf4eeab7a7a6e18b73d154d0ea5` (MIT; patch-level attribution retained). `source.json` contains their downloaded archive SHA-256 values. The recipe archive includes its LICENSE, NOTICE.md, all original patch headers/trailers, polywasm license and build scripts. Extraction preserves these files. No vendored upstream source is modified in this repository.
+
+The fixed recipe originally targeted 24.22.1. All 20 recipe patches were actually applied to the exact files extracted from the verified official 24.22.3 archive using `git apply`, with 20 successful exits and no conflict. The source overlay's mobile patch version is explicitly advanced from 1 to 3; upstream `src/node_version.h` is unchanged. The candidate Git tree was derived from every archive file, executable/symlink mode, patched additions/deletions/modes and overlay (33599 files). This derivation is not a native compilation verdict: the POSIX preparation step must independently reproduce `expectedTree` using Git's index before any framework build can start. It never accepts or records its own observed hash as a replacement pin.
+
+## Independent CI entrypoints
+
+Use Python >=3.12 and Git. Preparation is Linux/macOS only, so symlinks and executable modes retain POSIX semantics. Both commands take the same workspace; preparation requires a new, nonexistent directory.
+
+```sh
+# Cheap Linux prepare-only job, before scheduling a Mac build:
+python3 -I -B runtime/sources/nodemobile-candidate/build.py prepare --work "$RUNNER_TEMP/nodemobile"
+# Output: $RUNNER_TEMP/nodemobile/prepared.json
+# Full source: path recorded as prepared.json.source
+
+# Optional expensive manually dispatched Apple Silicon macOS/Xcode job:
+# Prepare again on that Mac; a Linux absolute source path is not portable.
+python3 -I -B runtime/sources/nodemobile-candidate/build.py prepare --work "$RUNNER_TEMP/nodemobile"
+python3 -I -B runtime/sources/nodemobile-candidate/build.py build --work "$RUNNER_TEMP/nodemobile"
+```
+
+The framework command requires `Darwin/arm64`, Xcode and a Python 3.12/3.13 environment with setuptools (gyp requirement). It forces `NODEJS_MOBILE_FLAVOR=full`, preserving SQLite, built-in TypeScript stripping and full ICU; lite omits features DSH uses. It builds arm64 device and arm64 simulator slices through the recipe's `tools/ios_framework_prepare.sh`. Output is `<prepared.json.source>/out_ios/NodeMobile.xcframework`; the upstream helper also copies headers under its iOS output. Preserve the generated source LICENSE and notices with the artifact. No Apple signing credential is required to prepare source. Framework build duration has not been measured here; 180 minutes is a CI timeout budget, not a demonstrated completion time.
+
+`prepared.json` records the exact recipe commit, Node version, source path, ordered patch names and observed tree. Missing or changed expected-tree is an error; failed patch application stops before overlay/tree acceptance. A successful framework compilation still needs simulator boot, real-device boot, fetch/undici, SQLite/Zstandard, Worker and N-API addon tests before integration into the app. Do not replace the default framework based solely on preparation or compilation.
+
+```sh
+python3 -I -B runtime/sources/nodemobile-candidate/test_candidate.py
+```
+
+中文：这套入口只构建独立候选。两份源码真实哈希、20 条移动补丁重放与整树 gate 都固定；先跑 Ubuntu prepare 验证 Git 整树，再手动触发昂贵的 macOS full framework 构建。不更换当前默认、不伪造版本、不跳过 expected-tree。当前 Windows 机器完成了源码下载/校验和 20/20 补丁重放；POSIX Git 整树与 macOS 编译结果由对应 CI 实测。

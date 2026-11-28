@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""Prepare a hash-pinned NodeMobile candidate; build only a reviewed source tree."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import tarfile
+import urllib.request
+
+HERE = Path(__file__).resolve().parent
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def download(spec, destination):
+    if not destination.exists():
+        urllib.request.urlretrieve(spec['url'], destination)
+    if digest(destination) != spec['sha256']:
+        raise ValueError('Source checksum mismatch: ' + str(destination))
+
+
+def run(argv, cwd, capture=False):
+    result = subprocess.run(list(map(str, argv)), cwd=cwd, check=True,
+                            stdout=subprocess.PIPE if capture else None, text=True)
+    return result.stdout.strip() if capture else None
+
+
+def extract(archive, destination):
+    with tarfile.open(archive) as bundle:
+        bundle.extractall(destination, filter='data')
+    roots = list(destination.iterdir())
+    if len(roots) != 1 or not roots[0].is_dir():
+        raise ValueError('Expected a single source root')
+    return roots[0]
+
+
+def verify_tree(source, pin, git):
+    actual = run([git, 'write-tree'], source, capture=True)
+    expected = pin.get('expectedTree')
+    if not expected or actual != expected:
+        raise ValueError('Candidate tree is not reviewed: observed=' + actual + ', expected=' + str(expected))
+    return actual
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('command', choices=['prepare', 'build'])
+    parser.add_argument('--work', type=Path, required=True)
+    parser.add_argument('--git', default='git')
+    args = parser.parse_args()
+    pin = json.loads((HERE / 'source.json').read_text(encoding='utf-8'))
+    work = args.work.resolve()
+    if args.command == 'prepare':
+        if work.exists():
+            raise ValueError('Use a new --work directory')
+        if os.name == 'nt':
+            raise ValueError('Prepare on Linux/macOS to preserve POSIX modes and symlinks')
+        work.mkdir(parents=True)
+        for name in ('recipe', 'node'):
+            download(pin[name], work / (name + '.tar.gz'))
+        recipe = extract(work / 'recipe.tar.gz', work / 'recipe')
+        source = extract(work / 'node.tar.gz', work / 'node')
+        run([args.git, 'init', '--quiet'], source)
+        run([args.git, 'config', 'core.autocrlf', 'false'], source)
+        run([args.git, 'config', 'core.filemode', 'true'], source)
+        # No commits: the index is used only to reproduce Git's source-tree digest.
+        run([args.git, 'add', '-f', '--', '.'], source)
+        patches = [line.strip() for line in (recipe / 'patches/series').read_text().splitlines()
+                   if line.strip() and not line.startswith('#')]
+        for name in patches:
+            print('APPLY', name, flush=True)
+            run([args.git, 'apply', '--index', '--whitespace=nowarn', recipe / 'patches' / name], source)
+        shutil.copytree(recipe / 'mobile-src', source, dirs_exist_ok=True, symlinks=True)
+        header = source / 'src/node_mobile_version.h'
+        text = header.read_text(encoding='utf-8')
+        old = '#define NODE_MOBILE_PATCH_VERSION 1'
+        if text.count(old) != 1:
+            raise ValueError('Recipe mobile version header changed')
+        header.write_text(text.replace(old, '#define NODE_MOBILE_PATCH_VERSION 3'), encoding='utf-8', newline='\n')
+        run([args.git, 'add', '-f', '--', '.'], source)
+        observed = run([args.git, 'write-tree'], source, capture=True)
+        receipt = {'recipeCommit': pin['recipeCommit'], 'nodeVersion': pin['nodeVersion'],
+                   'source': str(source), 'observedTree': observed, 'patches': patches,
+                   'status': 'review-required' if not pin.get('expectedTree') else 'prepared'}
+        (work / 'prepared.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8', newline='\n')
+        verify_tree(source, pin, args.git)
+    else:
+        if platform.system() != 'Darwin' or platform.machine() != 'arm64':
+            raise ValueError('Framework build requires Apple Silicon macOS with Xcode')
+        receipt = json.loads((work / 'prepared.json').read_text())
+        source = Path(receipt['source'])
+        # Re-index to detect source mutations since preparation, before compiling.
+        run([args.git, 'add', '-f', '--', '.'], source)
+        verify_tree(source, pin, args.git)
+        environment = os.environ.copy()
+        environment['NODEJS_MOBILE_FLAVOR'] = 'full'
+        subprocess.run(['bash', './tools/ios_framework_prepare.sh'], cwd=source, env=environment, check=True)
+        output = source / 'out_ios/NodeMobile.xcframework'
+        if not output.is_dir():
+            raise ValueError('Build did not produce NodeMobile.xcframework')
+        print(output)
+
+
+if __name__ == '__main__':
+    main()

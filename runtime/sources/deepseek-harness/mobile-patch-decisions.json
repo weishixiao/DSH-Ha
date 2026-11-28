@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "sourceSha256": "502aef27d684159e33a7c8c75a7815942a26ab64f375d0d164e6a28a01c2496f",
+  "decisions": [
+    {
+      "patch": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-fs-parent-kind.diff",
+      "patchSha256": "7c002869f7880187b3c35d24469cf377377c59c776bb4e7fab49540b86b581f8",
+      "status": "upstream-satisfied",
+      "reason": "Upstream statRegularFile delegates to fsErrorFromErrno, which maps ENOTDIR and ENOENT to FS_NOT_FOUND; the original four-reader regression verifies restoration and error taxonomy.",
+      "verification": {
+        "test": "runtime/tests/fs-parent-kind.test.mjs",
+        "testSha256": "8cdd2c6f2779d0de9ec708a38b915e04f5dd591d589ee561dad40c5f7af49eee",
+        "command": [
+          "node",
+          "--test",
+          "--test-reporter=tap",
+          "runtime/tests/fs-parent-kind.test.mjs"
+        ],
+        "expectedTests": 12
+      },
+      "evidence": {
+        "sourceSha256": "502aef27d684159e33a7c8c75a7815942a26ab64f375d0d164e6a28a01c2496f",
+        "patchSha256": "7c002869f7880187b3c35d24469cf377377c59c776bb4e7fab49540b86b581f8",
+        "testSha256": "8cdd2c6f2779d0de9ec708a38b915e04f5dd591d589ee561dad40c5f7af49eee",
+        "prefixTreeSha256": "d74a4cb414539c547b854c1505d9afd7b678169cbb9a79611276237abacfb376",
+        "nodeVersion": "v26.13.1",
+        "command": [
+          "node",
+          "--test",
+          "--test-reporter=tap",
+          "runtime/tests/fs-parent-kind.test.mjs"
+        ],
+        "environment": {
+          "DSH_TEST_PREFIX": "<verified-prefix>"
+        },
+        "returnCode": 0,
+        "output": "TAP version 13\n# Subtest: readText: resolved parent becoming a file is typed missing, then restores\nok 1 - readText: resolved parent becoming a file is typed missing, then restores\n  ---\n  duration_ms: 40.6456\n  type: 'test'\n  ...\n# Subtest: readText: existing ENOENT classification remains unchanged\nok 2 - readText: existing ENOENT classification remains unchanged\n  ---\n  duration_ms: 3.0831\n  type: 'test'\n  ...\n# Subtest: readText: an actual directory remains not a regular file\nok 3 - readText: an actual directory remains not a regular file\n  ---\n  duration_ms: 3.5742\n  type: 'test'\n  ...\n# Subtest: streamText: resolved parent becoming a file is typed missing, then restores\nok 4 - streamText: resolved parent becoming a file is typed missing, then restores\n  ---\n  duration_ms: 6.7648\n  type: 'test'\n  ...\n# Subtest: streamText: existing ENOENT classification remains unchanged\nok 5 - streamText: existing ENOENT classification remains unchanged\n  ---\n  duration_ms: 2.8518\n  type: 'test'\n  ...\n# Subtest: streamText: an actual directory remains not a regular file\nok 6 - streamText: an actual directory remains not a regular file\n  ---\n  duration_ms: 3.1608\n  type: 'test'\n  ...\n# Subtest: readBytes: resolved parent becoming a file is typed missing, then restores\nok 7 - readBytes: resolved parent becoming a file is typed missing, then restores\n  ---\n  duration_ms: 4.7009\n  type: 'test'\n  ...\n# Subtest: readBytes: existing ENOENT classification remains unchanged\nok 8 - readBytes: existing ENOENT classification remains unchanged\n  ---\n  duration_ms: 2.4813\n  type: 'test'\n  ...\n# Subtest: readBytes: an actual directory remains not a regular file\nok 9 - readBytes: an actual directory remains not a regular file\n  ---\n  duration_ms: 3.1885\n  type: 'test'\n  ...\n# Subtest: readByteRange: resolved parent becoming a file is typed missing, then restores\nok 10 - readByteRange: resolved parent becoming a file is typed missing, then restores\n  ---\n  duration_ms: 4.2467\n  type: 'test'\n  ...\n# Subtest: readByteRange: existing ENOENT classification remains unchanged\nok 11 - readByteRange: existing ENOENT classification remains unchanged\n  ---\n  duration_ms: 2.1199\n  type: 'test'\n  ...\n# Subtest: readByteRange: an actual directory remains not a regular file\nok 12 - readByteRange: an actual directory remains not a regular file\n  ---\n  duration_ms: 2.2814\n  type: 'test'\n  ...\n1..12\n# tests 12\n# suites 0\n# pass 12\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 133.4791\n",
+        "outputSha256": "f91c0bb2cdfe7a9d637bcc416070560754f929748ec8480994c57fa7854b36d2"
+      }
+    }
+  ]
+}

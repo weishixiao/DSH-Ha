@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "recipeCommit": "d4aedf536d035bf4eeab7a7a6e18b73d154d0ea5",
+  "nodeVersion": "24.22.3",
+  "recipe": {
+    "url": "https://codeload.github.com/fogtape/nodejs-mobile/tar.gz/d4aedf536d035bf4eeab7a7a6e18b73d154d0ea5",
+    "sha256": "b9b2bae5070f376451abefc5cb1946565195afabec6f11b76787f14968070e1f"
+  },
+  "node": {
+    "url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3.tar.gz",
+    "sha256": "4690edccae352134bbe31d844b37898f2a28b2c3d67901d0112fb6c4996d556a"
+  },
+  "expectedTree": "73a54ab949ea0309cd8dcd63d522a71ab2d3aafe",
+  "treeEvidence": "Derived from all 33599 entries in verified upstream archive, 20 actual git-apply results, recipe overlay modes and mobile patch version 3; POSIX git write-tree must independently match before compilation"
+}

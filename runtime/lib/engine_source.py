@@ -83,6 +83,16 @@ def assess(source, prefix=None):
         for path in (source / group).rglob('package.json'):
             if 'node_modules' not in path.parts:
                 packages[json.loads(path.read_text(encoding='utf-8'))['name']] = path.parent
+    decision_spec = importlib.util.spec_from_file_location('engine_patch_decisions', RUNTIME / 'lib/engine_patch_decisions.py')
+    decisions_module = importlib.util.module_from_spec(decision_spec)
+    decision_spec.loader.exec_module(decisions_module)
+    decision_path = SOURCE / 'mobile-patch-decisions.json'
+    decisions = {}
+    if decision_path.exists():
+        manifest = json.loads((SOURCE / 'source.json').read_text(encoding='utf-8'))
+        decisions = decisions_module.validate(
+            json.loads(decision_path.read_text(encoding='utf-8')), manifest['sha256'],
+            prefix_digest=tree_digest(prefix) if prefix is not None else None)
     rows, state = [], {}
     for name in module.patch_names(str(RUNTIME / 'patches')):
         files = module.parse_unified_diff((RUNTIME / 'patches' / name).read_text(encoding='utf-8'))
@@ -92,6 +102,13 @@ def assess(source, prefix=None):
         row = {'patch': name, 'status': 'package-moved' if missing else 'requires-built-replay'}
         if missing:
             row['missingPackages'] = missing
+        decision = decisions.get(name)
+        if decision is not None:
+            if decision['verified']:
+                row.update(status='upstream-satisfied', reason=decision['reason'])
+                rows.append(row)
+                continue
+            row['plannedDecision'] = 'upstream-satisfied'
         if prefix is not None:
             updates = {}
             try:

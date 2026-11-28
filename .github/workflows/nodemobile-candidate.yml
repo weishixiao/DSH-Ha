@@ -1,0 +1,109 @@
+# Independent candidate preparation. This never changes the default iOS engine.
+name: NodeMobile candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      fullbuild:
+        description: Build the full iOS framework on Apple Silicon after POSIX tree verification
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      reviewed-tree: ${{ steps.reviewed.outputs.tree }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Prepare and independently verify the POSIX candidate source tree
+        run: python3 -I -B runtime/sources/nodemobile-candidate/build.py prepare --work "$RUNNER_TEMP/nodemobile"
+      - name: Publish the independently verified tree pin
+        id: reviewed
+        run: |
+          python3 - "$RUNNER_TEMP/nodemobile/prepared.json" <<'PY' >> "$GITHUB_OUTPUT"
+          import json, sys
+          pin = json.load(open('runtime/sources/nodemobile-candidate/source.json'))
+          receipt = json.load(open(sys.argv[1]))
+          assert pin.get('expectedTree') and receipt['observedTree'] == pin['expectedTree']
+          print('tree=' + receipt['observedTree'])
+          PY
+      - name: Keep the preparation receipt and pinned source manifest
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: nodemobile-candidate-prepare
+          path: |
+            ${{ runner.temp }}/nodemobile/prepared.json
+            runtime/sources/nodemobile-candidate/source.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  fullbuild:
+    needs: prepare
+    if: inputs.fullbuild && needs.prepare.outputs.reviewed-tree != ''
+    runs-on: macos-26
+    timeout-minutes: 180
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Require Apple Silicon and a reviewed tree pin
+        run: |
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          python3 -c 'import json; p=json.load(open("runtime/sources/nodemobile-candidate/source.json")); assert p.get("expectedTree"), "expectedTree must be reviewed before framework compilation"'
+      - name: Install the pinned Python build prerequisite
+        run: python3 -m pip install --disable-pip-version-check setuptools==84.1.0
+      - name: Prepare and verify the candidate again on the build host
+        run: python3 -I -B runtime/sources/nodemobile-candidate/build.py prepare --work "$RUNNER_TEMP/nodemobile"
+      - name: Build the full candidate framework without changing runtime defaults
+        run: |
+          python3 -I -B runtime/sources/nodemobile-candidate/build.py build --work "$RUNNER_TEMP/nodemobile"
+          source="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["source"])' "$RUNNER_TEMP/nodemobile/prepared.json")"
+          test -d "$source/out_ios/NodeMobile.xcframework"
+          python3 - "$source" "$RUNNER_TEMP/nodemobile" <<'PY'
+          import pathlib, shutil, sys
+          source, work = map(pathlib.Path, sys.argv[1:])
+          framework = source / 'out_ios/NodeMobile.xcframework'
+          headers = list(framework.rglob('node.h'))
+          assert headers and all(p.stat().st_size > 0 for p in headers), 'framework node.h headers are missing or empty'
+          notices = work / 'notices'
+          notices.mkdir()
+          assert (source / 'LICENSE').stat().st_size > 0
+          shutil.copy2(source / 'LICENSE', notices / 'Node-LICENSE')
+          recipe = next((work / 'recipe').iterdir())
+          recipe_notices = [recipe / 'LICENSE', recipe / 'NOTICE.md']
+          assert all(p.is_file() for p in recipe_notices), 'recipe LICENSE/NOTICE.md files are missing'
+          for p in recipe_notices:
+              assert p.stat().st_size > 0
+              shutil.copy2(p, notices / ('recipe-' + p.name))
+          PY
+          tar -C "$source/out_ios" -czf "$RUNNER_TEMP/NodeMobile-candidate.xcframework.tar.gz" NodeMobile.xcframework
+          echo 'Candidate framework built. This does not establish iOS deployment compatibility or switch the shipped engine.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the candidate framework, included headers and source receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: nodemobile-candidate-framework
+          path: |
+            ${{ runner.temp }}/NodeMobile-candidate.xcframework.tar.gz
+            ${{ runner.temp }}/nodemobile/notices/
+            ${{ runner.temp }}/nodemobile/prepared.json
+            runtime/sources/nodemobile-candidate/source.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

@@ -19,6 +19,12 @@ bash tooling/ios/package-root-helper.sh /absolute/output/helper
 python3 tooling/ios/test-package-root-helper.py -v
 ```
 
+## NodeMobile 候选构建
+
+`.github/workflows/nodemobile-candidate.yml` 仅手动运行，`fullbuild` 默认 false。首次先在 Ubuntu 真实保留 POSIX modes/symlinks，执行 20 个补丁重放并核对完整 Git tree；上传 `prepared.json` 和固定来源清单。`expectedTree` 为空或不匹配时停止。
+
+手动设 `fullbuild=true` 后，只有 Ubuntu 验证成功且输出非空 reviewed tree 才进入 macOS 26 arm64/Xcode full-flavor 编译，并再次 prepare/核树。作业预算 180 分钟是硬超时，尚未实测完整编译耗时，不承诺该预算内成功。候选 framework（含其原有 headers）与 source receipt 独立上传，不修改默认 NodeMobile pin，也不代表 iOS 17.1 或真机兼容性成立。
+
 ## helper 安装输入
 
 DEB 中包含逻辑 rootless 路径 `var/jb/usr/libexec/dsh-ha-root-helper` 和 LaunchDaemon plist。模板保留 `__DSH_HA_HELPER_PATH__`、`__DSH_HA_APP_BUNDLE__`、`__DSH_HA_SOCKET_PATH__`、`__DSH_HA_CLIENT_SECRET_FILE__`，安装者应按目标 bootstrap/RootHide 的实际 remap 后路径替换，不能原封不动启动。App 路径还必须满足 helper 的 root-owned executable 和 bundle identifier 检查；当前产品 ID 为 `io.github.weishixiao.dshha`。
