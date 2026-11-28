@@ -74,6 +74,8 @@ OHOS 行的数字是本页编写时用 `python3 -I runtime/lib/engine_source.py 
 
 **按 `series` 顺序真正应用时，alpha.2 的 OH 链在第 3 个补丁就断了。** `assess` 是逐个补丁对**原始树**判断能否重放，所以“153 条可重放”不等于“能按顺序装起来”。用 `rtbuild.py patch-dsh --record`（配合新增的 `--pins` 指向 pins 副本，不写仓库 `pins.json`）在 lock 树上实跑：前两条（`cordis-effect-dispose-completion.diff`、`cordis-effect-setup-retention.diff`）成功，第三条 `cordis-inspect-catalog-on-query.diff` 在 `node_modules/@deepseek-ai/dsh-tool-cordis/lib/types/providers.js` 上 `hunk 1 matches 0 places`——alpha.2 该文件多了 `getDshRuntimeVersion` / `InspectError` 两条 import，导致补丁首段上下文不再匹配。也就是说移植工作要从这条开始，不能靠重记哈希绕过。
 
+逐条定位这份清单的工具是 [list-patch-drift.py](../runtime/sources/deepseek-harness/patches-alpha2/list-patch-drift.py)（测试 [test_patch_drift.py](../runtime/tests/test_patch_drift.py) 3 项）：它按 `series` 顺序在内存里累加已应用结果，对每条补丁报告“能应用”或“第几个 hunk 在哪个文件失配”，且只读、不改 prefix。对 alpha.2 lock 树的实测是 **153 条能应用 / 113 条被卡住**（与 `assess` 的分类一致，互为交叉验证），失败原因全部是 `hunk N matches 0 places`，涉及 `dsh-tool-cordis`、`dsh-plugin-manager`、`@earendil-works/pi-ai`、`dsh-host-webserver`、`dsh-client-hmr`、`dsh-fs-local`、`dsh-session-persistence-jsonl` 等包。同一份 JSON 也会随 `engine-source-lock-assessment` 工件上传。
+
 这两份清单现在也由 CI 产出机器证据：`engine-source.yml` 的 `workflow_dispatch` 加了 `migration_report` 开关，打开后在 Linux 构建出的 prefix 上跑两个检查器并上传 `engine-source-migration-gates`。[run 46130022266](https://github.com/weishixiao/DSH-Ha/actions/runs/46130022266)（artifact id `15257377902`）的结果与本地一致：composition `{stale: 2, missing: 2, ok: 2, info: 2}`；seam `{ok: 42, stale-anchor: 21, missing-target: 2}`，按作用域是 diagnostic 31 ok/16 stale/2 missing、attachment 3 ok/4 stale、activity 7 ok/1 stale、preload 1 ok。默认的 `main` 推送不跑这两步，所以不会把还在迁移中的缺口变成红灯。
 
 ## NodeMobile 候选与剩余工作

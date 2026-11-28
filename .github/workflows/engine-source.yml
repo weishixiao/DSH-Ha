@@ -160,6 +160,10 @@ jobs:
           python3 -I -B runtime/lib/engine_source.py assess \
             --prefix "$RUNNER_TEMP/lock-prefix" --out "$RUNNER_TEMP/lock-assessment.json"
           test -f "$RUNNER_TEMP/lock-assessment.json"
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/list-patch-drift.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --report "$RUNNER_TEMP/patch-drift.json" \
+            || echo "patch drift recorded"
+          test -f "$RUNNER_TEMP/patch-drift.json"
           python3 - "$RUNNER_TEMP/lock-assessment.json" <<'PY'
           import json, sys
           document = json.load(open(sys.argv[1], encoding='utf-8'))
@@ -173,7 +177,9 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: engine-source-lock-assessment
-          path: ${{ runner.temp }}/lock-assessment.json
+          path: |
+            ${{ runner.temp }}/lock-assessment.json
+            ${{ runner.temp }}/patch-drift.json
           if-no-files-found: warn
           retention-days: 14
       - name: Keep the migration gate report
