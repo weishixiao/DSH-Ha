@@ -9,6 +9,7 @@ on:
     paths:
       - 'runtime/sources/**'
       - 'runtime/lib/engine_source.py'
+      - 'runtime/lib/engine_patch_decisions.py'
       - '.github/workflows/engine-source.yml'
 
 permissions:
