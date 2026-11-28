@@ -1,0 +1,176 @@
+{
+  "schema": 1,
+  "status": "candidate-ported",
+  "sourceSha256": "502aef27d684159e33a7c8c75a7815942a26ab64f375d0d164e6a28a01c2496f",
+  "baselinePrefixTreeSha256": "d74a4cb414539c547b854c1505d9afd7b678169cbb9a79611276237abacfb376",
+  "patch": "jsonl-header-first-read.diff",
+  "patchSha256": "5ec80b9361c8bcfc6a92080596d29c34dc7ba8f95547d995d076e6fa35858402",
+  "originalPatchSha256": "0a664539adfc73984358fc0bb1673f0c4bd2b29a32ad9e75a2edf934d24bd723",
+  "target": "node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js",
+  "beforeSha256": "0b1c7fa6cd203b86a8f8109041b70918e9e3fc4087f23ed234ee8c7fbbb9db41",
+  "afterSha256": "02fe1fc010c8bd45e98b4429d7287a7161f3d3b817e8650f6b3392d5e8f929c2",
+  "tests": [
+    {
+      "path": "runtime/tests/jsonl-header-first-read.test.mjs",
+      "sha256": "ab59a5e6efd3fef1895769762c42fe9e1bdf900a39c825a7072fe828251c4a47"
+    },
+    {
+      "path": "runtime/tests/jsonl-decoder-stream-buffer.test.mjs",
+      "sha256": "6760aed2d3f18142ac4c0f8125eb5631e8771ec7fe6989080bd6712af54ef754"
+    },
+    {
+      "path": "runtime/tests/jsonl-frozen-live-event.test.mjs",
+      "sha256": "0464a5e0374816895b16682965bd7dc61024f679bae6d7c4754706ede63eb022"
+    },
+    {
+      "path": "runtime/tests/jsonl-root-check-retry.test.mjs",
+      "sha256": "6bff43094deb800bcdd72b973d3fdbeccaea33d04e0717e8fca98ef114b5bc28"
+    },
+    {
+      "path": "runtime/sources/deepseek-harness/patches-alpha2/jsonl-header-boundaries.test.mjs",
+      "sha256": "8f8c76bbc4e9c6afcab3942b6668206f2d0cd0615b6c07239c5247db70d16f67"
+    }
+  ],
+  "validation": [
+    {
+      "variant": "baseline",
+      "command": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "runtime/tests/jsonl-header-first-read.test.mjs",
+        "runtime/tests/jsonl-decoder-stream-buffer.test.mjs",
+        "runtime/tests/jsonl-frozen-live-event.test.mjs",
+        "runtime/tests/jsonl-root-check-retry.test.mjs"
+      ],
+      "environment": {
+        "DSH_PREFIX": "<baseline-prefix>"
+      },
+      "returnCode": 1,
+      "counts": {
+        "tests": 9,
+        "pass": 2,
+        "fail": 7,
+        "skipped": 0,
+        "cancelled": 0
+      },
+      "failedTests": [
+        "cold opening a Zstandard session uses at most one 1 MiB decoder output buffer",
+        "JSONL 入队复用 Session 已冻结的核心事件和插件记录",
+        "listing a complete Zstandard header in the first file read avoids copying that read",
+        "none: one failed root scan does not poison a later explicit create",
+        "zstd: one failed root scan does not poison a later explicit create",
+        "each failed explicit operation propagates its own current I/O error",
+        "concurrent callers share the failed scan and a later caller can retry"
+      ]
+    },
+    {
+      "variant": "candidate",
+      "command": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "runtime/tests/jsonl-header-first-read.test.mjs",
+        "runtime/tests/jsonl-decoder-stream-buffer.test.mjs",
+        "runtime/tests/jsonl-frozen-live-event.test.mjs",
+        "runtime/tests/jsonl-root-check-retry.test.mjs"
+      ],
+      "environment": {
+        "DSH_PREFIX": "<candidate-prefix>"
+      },
+      "returnCode": 1,
+      "counts": {
+        "tests": 9,
+        "pass": 3,
+        "fail": 6,
+        "skipped": 0,
+        "cancelled": 0
+      },
+      "failedTests": [
+        "cold opening a Zstandard session uses at most one 1 MiB decoder output buffer",
+        "JSONL 入队复用 Session 已冻结的核心事件和插件记录",
+        "none: one failed root scan does not poison a later explicit create",
+        "zstd: one failed root scan does not poison a later explicit create",
+        "each failed explicit operation propagates its own current I/O error",
+        "concurrent callers share the failed scan and a later caller can retry"
+      ]
+    },
+    {
+      "variant": "candidate-focused",
+      "command": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "runtime/tests/jsonl-header-first-read.test.mjs"
+      ],
+      "environment": {
+        "DSH_PREFIX": "<candidate-prefix>"
+      },
+      "returnCode": 0,
+      "counts": {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0
+      },
+      "failedTests": []
+    },
+    {
+      "variant": "baseline-boundaries",
+      "command": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "runtime/sources/deepseek-harness/patches-alpha2/jsonl-header-boundaries.test.mjs"
+      ],
+      "environment": {
+        "DSH_PREFIX": "<baseline-prefix>"
+      },
+      "returnCode": 0,
+      "counts": {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0
+      },
+      "failedTests": []
+    },
+    {
+      "variant": "candidate-boundaries",
+      "command": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "runtime/sources/deepseek-harness/patches-alpha2/jsonl-header-boundaries.test.mjs"
+      ],
+      "environment": {
+        "DSH_PREFIX": "<candidate-prefix>"
+      },
+      "returnCode": 0,
+      "counts": {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0
+      },
+      "failedTests": []
+    }
+  ],
+  "limitations": [
+    "Windows Node 26.13.1 only; no iOS/Linux execution.",
+    "Six related failures reproduce unchanged on the untouched baseline; only the focused header regression is fully passing."
+  ],
+  "mechanism": "Borrow first read buffer until scan/decompression finishes; copy an incomplete first prefix before reusing the read buffer. Existing abort checks, corruption mapping and handle finally remain.",
+  "overlay": {
+    "kind": "private package copy; other dependencies junction to unchanged baseline",
+    "copiedPackage": "@deepseek-ai/dsh-session-persistence-jsonl",
+    "modifiedFiles": [
+      "node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js"
+    ],
+    "sourceReceiptTreeUnchanged": true,
+    "packageTreeSha256": "848bd363493eb3294c4e09d57901c518c9ae7d17dc761f1e6854243ed017895b"
+  }
+}
