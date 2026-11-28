@@ -437,7 +437,7 @@ def cmd_patch_dsh(args):
     original must match `before` and the result `after`; files are replaced (write + rename), so a
     hard-linked tree is never modified in place. --record applies the hunks strictly and writes the
     observed hashes for this DSH version (use after reviewing the upstream file and the patch)."""
-    pins_path = args.pins or os.path.join(args.patches, "pins.json")
+    pins_path = getattr(args, "pins", None) or os.path.join(args.patches, "pins.json")
     pins = json.load(open(pins_path)) if os.path.isfile(pins_path) else {}
     names, all_names = select_dsh_patches(pins, args.patches, args.target)
     print("DSH patch target: %s; selected %d of %d declared patches" % (args.target, len(names), len(all_names)))
