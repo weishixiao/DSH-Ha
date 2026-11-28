@@ -23,6 +23,17 @@ final class IOSRootAccessTests: XCTestCase {
     #endif
     XCTAssertEqual(IOSRootPaths.resolve("/a/synthetic/non-bootstrap-path"), "/a/synthetic/non-bootstrap-path")
   }
+  func testContainerSocketFitsInsideSockaddrUnPath() {
+    // The helper binds this path in the App data container; sun_path holds 103 characters.
+    let container = IOSRootPaths.containerSocket
+    XCTAssertTrue(container.hasSuffix("/dshha.sock"))
+    XCTAssertTrue(container.hasPrefix(NSHomeDirectory()))
+    XCTAssertLessThan(container.utf8.count, 104)
+    let candidates = IOSRootPaths.socketCandidates
+    XCTAssertEqual(candidates.last, container)
+    XCTAssertEqual(candidates.count, 2)
+    for candidate in candidates { XCTAssertLessThan(candidate.utf8.count, 104) }
+  }
   func testPairingValidationRejectsInvalidSecretBeforeKeychainWrite() {
     for token in ["abc", String(repeating: "G", count: 64), String(repeating: "a", count: 63), String(repeating: "b", count: 65)] {
       XCTAssertThrowsError(try IOSRootPairing.replace(token)) { error in

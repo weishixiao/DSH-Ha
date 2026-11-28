@@ -31,6 +31,12 @@ DEB 中包含逻辑 rootless 路径 `var/jb/usr/libexec/dsh-ha-root-helper` 和 
 
 socket 的逻辑路径为 `/var/jb/var/run/dshha.sock`；RootHide 使用实际 `jbroot()` 映射后的绝对路径，短文件名用于避免超出 Unix socket 路径长度。模板使用 `--allow-app`、`--socket` 和 `--client-secret-file`，没有自动安装或加载脚本。
 
+**socket 位置与 App 沙盒（真机结论）**：App 经 TrollStore 安装后是标准沙盒 App，`Runner.entitlements` 里的 `application-groups` 会被整体丢弃，实际只能访问自己的 data 容器。因此 helper 若把 socket 绑在 bootstrap/root 侧（如 `/private/var/run/dshha.sock`），App `connect()` 必被沙盒拒绝并返回 `EPERM`（`ios_root_ipc_denied`，`errno=1`）。正确做法是让 `--socket` 指向 App data 容器内的路径，例如 `<data 容器>/dshha.sock`（App 侧即 `NSHomeDirectory() + "/dshha.sock"`）；App 侧按候选顺序尝试逻辑路径与容器路径，命中即用。
+
+放在容器根目录而不是 `tmp/`：`tmp` 有被系统清理的规则，而容器根目录不会。`sun_path` 只有 104 字节，容器绝对路径最长形如 `/private/var/mobile/Containers/Data/Application/<36 字符 UUID>/dshha.sock`（95 字节），仍留有余量。
+
+data 容器 UUID 随 App 重装变化，`--socket` 必须在每次重装后重新生成（helper 若能从 `--allow-app` 的 bundle id 反查容器目录会更省事，见 helper README）。容器内 socket 在 iOS 17.1 真机上是否真的可 `connect()` 仍待验证。
+
 在目标设备的可信 root shell 上生成仅设备本地使用的配对秘密，例如：
 
 ```bash

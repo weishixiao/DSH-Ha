@@ -250,6 +250,31 @@ static void serve(int fd) {
   const char *bytes = data.bytes; NSUInteger left = data.length;
   while (left) { ssize_t count = write(fd, bytes, left); if (count < 0 && errno == EINTR) continue; if (count <= 0) break; bytes += count; left -= count; }
 }
+// --socket @app-container: a TrollStore-signed App is sandboxed like any other App and
+// may only open a socket inside its own data container. The container is found through
+// the container manager's metadata so that reinstalling the App, which changes the
+// container UUID, needs only a daemon restart. An ambiguous or absent match is an error:
+// binding a stale container would leave the App unable to connect.
+static NSString *appContainerSocket(NSString *bundleID) {
+  NSString *root = @"/private/var/mobile/Containers/Data/Application";
+  NSError *error; NSArray<NSString *> *names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:root error:&error];
+  if (!names) { fprintf(stderr, "ERR_IOS_ROOT_SOCKET: list %s: %s\n", root.UTF8String, error.localizedDescription.UTF8String); return nil; }
+  NSMutableArray<NSString *> *matches = [NSMutableArray array];
+  for (NSString *name in names) {
+    NSString *metadata = [[root stringByAppendingPathComponent:name] stringByAppendingPathComponent:@".com.apple.mobile_container_manager.metadata.plist"];
+    NSData *data = [NSData dataWithContentsOfFile:metadata];
+    if (!data) continue;
+    id plist = [NSPropertyListSerialization propertyListWithData:data options:0 format:NULL error:NULL];
+    if ([plist isKindOfClass:NSDictionary.class] && [plist[@"MCMMetadataIdentifier"] isEqual:bundleID])
+      [matches addObject:[root stringByAppendingPathComponent:name]];
+  }
+  if (matches.count != 1) {
+    fprintf(stderr, "ERR_IOS_ROOT_SOCKET: %lu App data containers carry %s; pass --socket an explicit path.\n",
+      (unsigned long)matches.count, bundleID.UTF8String);
+    return nil;
+  }
+  return [matches.firstObject stringByAppendingPathComponent:@"dshha.sock"];
+}
 int main(int argc, const char *argv[]) {
   @autoreleasepool {
     if (getuid() != 0 || geteuid() != 0) { fprintf(stderr, "ERR_IOS_ROOT_NOT_ROOT: start through an already privileged bootstrap.\n"); return 77; }
@@ -258,7 +283,7 @@ int main(int argc, const char *argv[]) {
       if (strcmp(argv[i], "--allow-app") == 0 && i + 1 < argc) app = @(argv[++i]);
       else if (strcmp(argv[i], "--socket") == 0 && i + 1 < argc) socketPath = @(argv[++i]);
       else if (strcmp(argv[i], "--client-secret-file") == 0 && i + 1 < argc) secretFile = @(argv[++i]);
-      else { fprintf(stderr, "Usage: dsh-ha-root-helper --allow-app /installed/DSH-Ha.app --client-secret-file /root-only/token [--socket /resolved/path]\n"); return 64; }
+      else { fprintf(stderr, "Usage: dsh-ha-root-helper --allow-app /installed/DSH-Ha.app --client-secret-file /root-only/token [--socket /resolved/path|@app-container]\n"); return 64; }
     }
     struct stat secretInfo;
     int secretFD = secretFile ? open(secretFile.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW) : -1;
@@ -284,6 +309,10 @@ int main(int argc, const char *argv[]) {
     if ([JailbreakRoot isEqual:logicalRoot()]) {
       char *root = realpath(logicalRoot().fileSystemRepresentation, NULL);
       if (root) { JailbreakRoot = @(root); free(root); } else JailbreakRoot = @"";
+    }
+    if ([socketPath isEqual:@"@app-container"]) {
+      socketPath = appContainerSocket(BundleID);
+      if (!socketPath) return 78;
     }
     socketPath = socketPath ?: mapped([logicalRoot() stringByAppendingPathComponent:@"var/run/dshha.sock"]);
     if (!text(socketPath, sizeof(((struct sockaddr_un *)0)->sun_path) - 1, NO) || ![socketPath hasPrefix:@"/"]) return 78;
