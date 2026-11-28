@@ -4,6 +4,11 @@ name: Engine source build
 
 on:
   workflow_dispatch:
+    inputs:
+      migration_report:
+        description: Also report the iOS seam and composition gates for this prefix
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -115,6 +120,35 @@ jobs:
           path: |
             ${{ runner.temp }}/mobile-compatibility.json
             ${{ runner.temp }}/engine-source-work/mobile-patch-decisions.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Report the iOS seam and composition gates
+        if: inputs.migration_report
+        continue-on-error: true
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/check-ios-seams.py \
+            --tree "$RUNNER_TEMP/engine-source-prefix" \
+            --report "$RUNNER_TEMP/ios-seams.json" || echo "seam gaps recorded"
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/check-composition-inputs.py \
+            --prefix "$RUNNER_TEMP/engine-source-prefix" \
+            --version "$(python3 -c 'import json,sys; print(json.load(open("runtime/sources/deepseek-harness/source.json"))["version"])')" \
+            --node-version "$NODE_VERSION" \
+            --report "$RUNNER_TEMP/composition-inputs.json" || echo "composition blockers recorded"
+          python3 - "$RUNNER_TEMP/ios-seams.json" "$RUNNER_TEMP/composition-inputs.json" <<'PY'
+          import json, sys
+          for path in sys.argv[1:]:
+              document = json.load(open(path, encoding='utf-8'))
+              print(path.rsplit('/', 1)[-1], json.dumps(document['summary'], sort_keys=True))
+          PY
+      - name: Keep the migration gate report
+        if: inputs.migration_report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: engine-source-migration-gates
+          path: |
+            ${{ runner.temp }}/ios-seams.json
+            ${{ runner.temp }}/composition-inputs.json
           if-no-files-found: warn
           retention-days: 14
 
