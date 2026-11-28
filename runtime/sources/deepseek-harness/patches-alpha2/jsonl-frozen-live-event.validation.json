@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "status": "candidate-validated",
+  "sourceSha256": "502aef27d684159e33a7c8c75a7815942a26ab64f375d0d164e6a28a01c2496f",
+  "patches": [
+    {
+      "patch": "jsonl-header-first-read.diff",
+      "patchSha256": "5ec80b9361c8bcfc6a92080596d29c34dc7ba8f95547d995d076e6fa35858402",
+      "beforeSha256": "0b1c7fa6cd203b86a8f8109041b70918e9e3fc4087f23ed234ee8c7fbbb9db41",
+      "afterSha256": "02fe1fc010c8bd45e98b4429d7287a7161f3d3b817e8650f6b3392d5e8f929c2"
+    },
+    {
+      "patch": "jsonl-root-check-retry.diff",
+      "patchSha256": "7a800b7914291560878b719884d18cddcdb1485efb17a25e7527191745a76952",
+      "beforeSha256": "02fe1fc010c8bd45e98b4429d7287a7161f3d3b817e8650f6b3392d5e8f929c2",
+      "afterSha256": "31d11bd04317ce14907777c2b21069a5e7482f3ca6000a32b63c4ecad69a26ed"
+    },
+    {
+      "patch": "jsonl-decoder-stream-buffer.diff",
+      "patchSha256": "9f561d99a4a86ea460aa519b566eccbe6f3434c5fc610165a02dea4a537fd366",
+      "beforeSha256": "31d11bd04317ce14907777c2b21069a5e7482f3ca6000a32b63c4ecad69a26ed",
+      "afterSha256": "271cc0d1d40d786c0f001e696bd0248cf0cf5831d8c751badca8c2edc759c1c4"
+    },
+    {
+      "patch": "jsonl-frozen-live-event.diff",
+      "patchSha256": "5eed00bf1636f84c8537016aa79e2a88c7d3a20f3c95bb0162f6b5655b996ec1",
+      "beforeSha256": "271cc0d1d40d786c0f001e696bd0248cf0cf5831d8c751badca8c2edc759c1c4",
+      "afterSha256": "580326a6b51ba2dbcdf32d744ef15a0fbc59b35f8ca9ff87125202727413e3f3"
+    }
+  ],
+  "tests": [
+    {
+      "path": "runtime/tests/jsonl-root-check-retry.test.mjs",
+      "sha256": "6bff43094deb800bcdd72b973d3fdbeccaea33d04e0717e8fca98ef114b5bc28"
+    },
+    {
+      "path": "runtime/tests/jsonl-header-first-read.test.mjs",
+      "sha256": "ab59a5e6efd3fef1895769762c42fe9e1bdf900a39c825a7072fe828251c4a47"
+    },
+    {
+      "path": "runtime/sources/deepseek-harness/patches-alpha2/jsonl-header-boundaries.test.mjs",
+      "sha256": "8f8c76bbc4e9c6afcab3942b6668206f2d0cd0615b6c07239c5247db70d16f67"
+    },
+    {
+      "path": "runtime/tests/jsonl-decoder-stream-buffer.test.mjs",
+      "sha256": "6760aed2d3f18142ac4c0f8125eb5631e8771ec7fe6989080bd6712af54ef754"
+    },
+    {
+      "path": "runtime/sources/deepseek-harness/patches-alpha2/jsonl-decoder-boundaries.test.mjs",
+      "sha256": "d3757a593e561d2e8bb8c19abe5f5eddc3279079372996ae2cb2d3e6da294015"
+    },
+    {
+      "path": "runtime/tests/jsonl-frozen-live-event.test.mjs",
+      "sha256": "0464a5e0374816895b16682965bd7dc61024f679bae6d7c4754706ede63eb022"
+    },
+    {
+      "path": "runtime/sources/deepseek-harness/patches-alpha2/jsonl-frozen-boundaries.test.mjs",
+      "sha256": "12cac769753af8261619d949fbbf2bf168326e5a771df96403a048437dca7793"
+    }
+  ],
+  "command": [
+    "node",
+    "--test",
+    "--test-reporter=tap",
+    "runtime/tests/jsonl-root-check-retry.test.mjs",
+    "runtime/tests/jsonl-header-first-read.test.mjs",
+    "runtime/sources/deepseek-harness/patches-alpha2/jsonl-header-boundaries.test.mjs",
+    "runtime/tests/jsonl-decoder-stream-buffer.test.mjs",
+    "runtime/sources/deepseek-harness/patches-alpha2/jsonl-decoder-boundaries.test.mjs",
+    "runtime/tests/jsonl-frozen-live-event.test.mjs",
+    "runtime/sources/deepseek-harness/patches-alpha2/jsonl-frozen-boundaries.test.mjs"
+  ],
+  "environment": {
+    "DSH_PREFIX": "<isolated-overlay>"
+  },
+  "returnCode": 0,
+  "counts": {
+    "tests": 18,
+    "pass": 18,
+    "fail": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0
+  },
+  "output": "TAP version 13\n# Subtest: decoder assembles header output larger than 1 MiB without dropping bytes\nok 1 - decoder assembles header output larger than 1 MiB without dropping bytes\n  ---\n  duration_ms: 342.9349\n  type: 'test'\n  ...\n# Subtest: decoder rejects checksum-corrupt complete frame\nok 2 - decoder rejects checksum-corrupt complete frame\n  ---\n  duration_ms: 7.0216\n  type: 'test'\n  ...\n# Subtest: torn final frame retains complete preceding header\nok 3 - torn final frame retains complete preceding header\n  ---\n  duration_ms: 7.6637\n  type: 'test'\n  ...\n# Subtest: decode cancellation closes native stream and preserves original abort reason\nok 4 - decode cancellation closes native stream and preserves original abort reason\n  ---\n  duration_ms: 6.1655\n  type: 'test'\n  ...\n# Subtest: none: published event ownership stays detached, frozen and durable\nok 5 - none: published event ownership stays detached, frozen and durable\n  ---\n  duration_ms: 54.3911\n  type: 'test'\n  ...\n# Subtest: zstd: published event ownership stays detached, frozen and durable\nok 6 - zstd: published event ownership stays detached, frozen and durable\n  ---\n  duration_ms: 19.2565\n  type: 'test'\n  ...\n# Subtest: multi-chunk header survives reused read buffer and ignores corrupt event tail\nok 7 - multi-chunk header survives reused read buffer and ignores corrupt event tail\n  ---\n  duration_ms: 39.1806\n  type: 'test'\n  ...\n# Subtest: cancellation after second physical header read propagates original reason and closes handle\nok 8 - cancellation after second physical header read propagates original reason and closes handle\n  ---\n  duration_ms: 18.8247\n  type: 'test'\n  ...\n# Subtest: truncated multi-chunk header is omitted from discovery and targeted open rejects\nok 9 - truncated multi-chunk header is omitted from discovery and targeted open rejects\n  ---\n  duration_ms: 17.812\n  type: 'test'\n  ...\n# Subtest: cold opening a Zstandard session uses at most one 1 MiB decoder output buffer\nok 10 - cold opening a Zstandard session uses at most one 1 MiB decoder output buffer\n  ---\n  duration_ms: 112.6204\n  type: 'test'\n  ...\n# Subtest: JSONL 入队复用 Session 已冻结的核心事件和插件记录\nok 11 - JSONL 入队复用 Session 已冻结的核心事件和插件记录\n  ---\n  duration_ms: 161.371\n  type: 'test'\n  ...\n# Subtest: listing a complete Zstandard header in the first file read avoids copying that read\nok 12 - listing a complete Zstandard header in the first file read avoids copying that read\n  ---\n  duration_ms: 111.4179\n  type: 'test'\n  ...\n# Subtest: none: one failed root scan does not poison a later explicit create\nok 13 - none: one failed root scan does not poison a later explicit create\n  ---\n  duration_ms: 36.2206\n  type: 'test'\n  ...\n# Subtest: zstd: one failed root scan does not poison a later explicit create\nok 14 - zstd: one failed root scan does not poison a later explicit create\n  ---\n  duration_ms: 15.9526\n  type: 'test'\n  ...\n# Subtest: each failed explicit operation propagates its own current I/O error\nok 15 - each failed explicit operation propagates its own current I/O error\n  ---\n  duration_ms: 2.2861\n  type: 'test'\n  ...\n# Subtest: successful root validation remains memoized for pending-session stat\nok 16 - successful root validation remains memoized for pending-session stat\n  ---\n  duration_ms: 3.5948\n  type: 'test'\n  ...\n# Subtest: concurrent callers share the failed scan and a later caller can retry\nok 17 - concurrent callers share the failed scan and a later caller can retry\n  ---\n  duration_ms: 2.7273\n  type: 'test'\n  ...\n# Subtest: persistent opposite-encoding artifacts still reject every explicit check\nok 18 - persistent opposite-encoding artifacts still reject every explicit check\n  ---\n  duration_ms: 13.4382\n  type: 'test'\n  ...\n1..18\n# tests 18\n# suites 0\n# pass 18\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 525.5819\n",
+  "outputSha256": "c6f7d773c96c786aae2e4c3afe9e366a292f0c0a1f1cacf2de5e1105ca7ee727"
+}

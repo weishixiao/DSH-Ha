@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "status": "candidate-ported",
+  "sourceSha256": "502aef27d684159e33a7c8c75a7815942a26ab64f375d0d164e6a28a01c2496f",
+  "target": "node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js",
+  "originalPatch": "runtime/patches/jsonl-frozen-live-event.diff",
+  "originalPatchSha256": "16c9ffcc18d35c1c33efd812c42937e4c93becee2adabbc469ed7e64c03617a2",
+  "patches": [
+    {
+      "patch": "jsonl-header-first-read.diff",
+      "patchSha256": "5ec80b9361c8bcfc6a92080596d29c34dc7ba8f95547d995d076e6fa35858402",
+      "beforeSha256": "0b1c7fa6cd203b86a8f8109041b70918e9e3fc4087f23ed234ee8c7fbbb9db41",
+      "afterSha256": "02fe1fc010c8bd45e98b4429d7287a7161f3d3b817e8650f6b3392d5e8f929c2"
+    },
+    {
+      "patch": "jsonl-root-check-retry.diff",
+      "patchSha256": "7a800b7914291560878b719884d18cddcdb1485efb17a25e7527191745a76952",
+      "beforeSha256": "02fe1fc010c8bd45e98b4429d7287a7161f3d3b817e8650f6b3392d5e8f929c2",
+      "afterSha256": "31d11bd04317ce14907777c2b21069a5e7482f3ca6000a32b63c4ecad69a26ed"
+    },
+    {
+      "patch": "jsonl-decoder-stream-buffer.diff",
+      "patchSha256": "9f561d99a4a86ea460aa519b566eccbe6f3434c5fc610165a02dea4a537fd366",
+      "beforeSha256": "31d11bd04317ce14907777c2b21069a5e7482f3ca6000a32b63c4ecad69a26ed",
+      "afterSha256": "271cc0d1d40d786c0f001e696bd0248cf0cf5831d8c751badca8c2edc759c1c4"
+    },
+    {
+      "patch": "jsonl-frozen-live-event.diff",
+      "patchSha256": "5eed00bf1636f84c8537016aa79e2a88c7d3a20f3c95bb0162f6b5655b996ec1",
+      "beforeSha256": "271cc0d1d40d786c0f001e696bd0248cf0cf5831d8c751badca8c2edc759c1c4",
+      "afterSha256": "580326a6b51ba2dbcdf32d744ef15a0fbc59b35f8ca9ff87125202727413e3f3"
+    }
+  ],
+  "tests": [
+    {
+      "path": "runtime/tests/jsonl-root-check-retry.test.mjs",
+      "sha256": "6bff43094deb800bcdd72b973d3fdbeccaea33d04e0717e8fca98ef114b5bc28"
+    },
+    {
+      "path": "runtime/tests/jsonl-header-first-read.test.mjs",
+      "sha256": "ab59a5e6efd3fef1895769762c42fe9e1bdf900a39c825a7072fe828251c4a47"
+    },
+    {
+      "path": "runtime/sources/deepseek-harness/patches-alpha2/jsonl-header-boundaries.test.mjs",
+      "sha256": "8f8c76bbc4e9c6afcab3942b6668206f2d0cd0615b6c07239c5247db70d16f67"
+    },
+    {
+      "path": "runtime/tests/jsonl-decoder-stream-buffer.test.mjs",
+      "sha256": "6760aed2d3f18142ac4c0f8125eb5631e8771ec7fe6989080bd6712af54ef754"
+    },
+    {
+      "path": "runtime/sources/deepseek-harness/patches-alpha2/jsonl-decoder-boundaries.test.mjs",
+      "sha256": "d3757a593e561d2e8bb8c19abe5f5eddc3279079372996ae2cb2d3e6da294015"
+    },
+    {
+      "path": "runtime/tests/jsonl-frozen-live-event.test.mjs",
+      "sha256": "0464a5e0374816895b16682965bd7dc61024f679bae6d7c4754706ede63eb022"
+    },
+    {
+      "path": "runtime/sources/deepseek-harness/patches-alpha2/jsonl-frozen-boundaries.test.mjs",
+      "sha256": "12cac769753af8261619d949fbbf2bf168326e5a771df96403a048437dca7793"
+    }
+  ],
+  "expectedTests": 18,
+  "mechanism": "Reuse Session-published live events: Session snapshots JSON input and deepFreezes full event before observer dispatch; JSONL routing is enqueueLive sole caller. Manual append snapshot boundaries remain unchanged.",
+  "baselinePrefixTreeSha256": "d74a4cb414539c547b854c1505d9afd7b678169cbb9a79611276237abacfb376",
+  "limitations": [
+    "Windows Node 26.13.1 validation; Linux/mobile matrix remains required."
+  ],
+  "ownershipEvidence": [
+    "packages/core/session/src/index.ts:270 snapshotAppend detaches inputs via snapshotJsonValue",
+    "packages/core/session/src/index.ts:289 createAppendEvent deepFreeze complete event before commit",
+    "packages/core/session/src/index.ts:628 plugin append snapshots then deepFreezes entire record",
+    "packages/session/session-persistence-jsonl/src/storage.ts:562 sole enqueueLive caller is session/event routing"
+  ]
+}
