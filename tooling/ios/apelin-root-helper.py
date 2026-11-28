@@ -32,7 +32,8 @@ with tempfile.TemporaryDirectory(prefix='dsh-helper-', dir=os.environ['TMPDIR'])
                         '-o', str(output)], check=True)
         slices.append(str(output))
     subprocess.run(['lipo', '-create', *slices, '-output', str(binary)], check=True)
-    subprocess.run(['ldid', '-S', str(binary)], check=True)
+    # launchd refuses to spawn a daemon without a container; RootHide needs platform-application too.
+    subprocess.run(['ldid', '-S' + str(Path('runtime/ios/root-helper/dsh-ha-root-helper.entitlements')), str(binary)], check=True)
     binary.chmod(0o755)
     template = payload / prefix / 'Library/LaunchDaemons/com.weishixiao.dsh-ha.root-helper.plist'
     template.parent.mkdir(parents=True)
