@@ -34,6 +34,14 @@ fi
 
 app="$archive/Products/Applications/Runner.app"
 [ -d "$app" ] || { fail "no Runner.app in the archive"; exit 1; }
+# Verify shipped product identity, not just the source plist.
+for product in "$app" "$app/PlugIns/ShareExtension.appex" "$app/PlugIns/CompanionWidget.appex"; do
+  [ -d "$product" ] || { fail "missing product: $(basename "$product")"; continue; }
+  display_name="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$product/Info.plist")"
+  [ "$display_name" = 'DSH-Ha' ] || fail "$(basename "$product") has unexpected display name: $display_name"
+done
+bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+[ "$bundle_id" = 'io.github.weishixiao.dshha' ] || fail "unexpected app bundle identifier: $bundle_id"
 frameworks="$app/Frameworks"
 note 'archive frameworks' "$(ls "$frameworks" | tr '\n' ' ')"
 # What the engine opens itself, by these exact paths, when it starts.
