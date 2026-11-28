@@ -7,6 +7,8 @@ import json
 import tempfile
 from pathlib import Path
 import unittest
+import sys
+import subprocess
 from unittest.mock import patch
 
 RUNTIME = Path(__file__).resolve().parents[1]
@@ -86,6 +88,51 @@ class PatchDecisions(unittest.TestCase):
             row = next(row for row in report['patches'] if row['patch'] == self.name)
             self.assertEqual(row['status'], 'needs-port')
             self.assertEqual(row['plannedDecision'], 'upstream-satisfied')
+
+    def test_external_output_preserves_repository_and_failed_output(self):
+        sys.path.insert(0, str(RUNTIME / 'lib'))
+        import engine_source
+        original = decisions.DECISIONS.read_bytes()
+        output = self.document['decisions'][0]['evidence']['output']
+        digest = self.document['decisions'][0]['evidence']['prefixTreeSha256']
+        with tempfile.TemporaryDirectory() as directory:
+            prefix = Path(directory) / 'prefix'
+            prefix.mkdir()
+            destination = Path(directory) / 'evidence.json'
+            with self.assertRaisesRegex(ValueError,'outside the immutable prefix'):
+                decisions.record(prefix,evidence_out=prefix/'evidence.json')
+            self.assertFalse((prefix/'evidence.json').exists())
+            (prefix / 'source-build.json').write_text(json.dumps({'sourceSha256':self.source,'treeSha256':digest}))
+            run = subprocess.CompletedProcess([], 0, stdout=output, stderr='')
+            with patch.object(engine_source, 'tree_digest', return_value=digest), patch.object(decisions.subprocess, 'run', return_value=run), patch.object(decisions.subprocess, 'check_output', return_value='v26.13.1\n'):
+                document = decisions.record(prefix, evidence_out=destination)
+            self.assertEqual(decisions.DECISIONS.read_bytes(), original)
+            self.assertTrue(decisions.validate(document,self.source,prefix_digest=digest)[self.name]['verified'])
+            saved = destination.read_bytes()
+            for returncode, stdout, tree in ((1,output,digest),(0,output.replace('# skipped 0','# skipped 1'),digest),(0,output,'wrong-prefix')):
+                run = subprocess.CompletedProcess([], returncode, stdout=stdout, stderr='fixture failure')
+                with patch.object(engine_source,'tree_digest',return_value=tree), patch.object(decisions.subprocess,'run',return_value=run), patch.object(decisions.subprocess,'check_output',return_value='v26.13.1\n'):
+                    with self.assertRaises(ValueError):
+                        decisions.record(prefix,evidence_out=destination)
+                self.assertEqual(destination.read_bytes(),saved)
+                self.assertEqual(decisions.DECISIONS.read_bytes(),original)
+            with patch.object(engine_source,'tree_digest',side_effect=[digest,'changed-during-test']), patch.object(decisions.subprocess,'run',return_value=subprocess.CompletedProcess([],0,stdout=output,stderr='')), patch.object(decisions.subprocess,'check_output',return_value='v26.13.1\n'):
+                with self.assertRaisesRegex(ValueError,'changed the prefix'):
+                    decisions.record(prefix,evidence_out=destination)
+            self.assertEqual(destination.read_bytes(),saved)
+
+    def test_assess_accepts_executed_document_and_pending_excludes_satisfied(self):
+        sys.path.insert(0, str(RUNTIME / 'lib'))
+        import engine_source
+        document=copy.deepcopy(self.document)
+        document['decisions'][0]['evidence']['prefixTreeSha256']='new-linux-tree'
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            (root/'package.json').write_text(json.dumps({'version':'0.2.3-alpha.2'}))
+            with patch.object(engine_source,'tree_digest',return_value='new-linux-tree'):
+                report=engine_source.assess(root,root,decisions_document=document)
+            self.assertEqual(next(row for row in report['patches'] if row['patch']==self.name)['status'],'upstream-satisfied')
+        self.assertEqual(engine_source.pending_patch_count({'patches':[{'status':s} for s in ['upstream-satisfied','replays-unpinned','needs-port']]}),1)
 
 
 if __name__ == '__main__':

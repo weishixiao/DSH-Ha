@@ -63,8 +63,12 @@ def validate(document, source_sha, root=ROOT, prefix_digest=None):
     return result
 
 
-def record(prefix, node='node'):
+def record(prefix, node='node', evidence_out=None):
+    """Run pinned regressions; default updates repository evidence, explicit output leaves it untouched."""
     import engine_source
+    destination = DECISIONS if evidence_out is None else Path(evidence_out)
+    if destination.resolve().is_relative_to(prefix.resolve()):
+        raise ValueError('Evidence output must be outside the immutable prefix')
     document = json.loads(DECISIONS.read_text(encoding='utf-8'))
     manifest = json.loads((engine_source.SOURCE / 'source.json').read_text(encoding='utf-8'))
     receipt = json.loads((prefix / 'source-build.json').read_text(encoding='utf-8'))
@@ -91,8 +95,9 @@ def record(prefix, node='node'):
         raise ValueError('Regression changed the prefix bytes')
     validate(document, manifest['sha256'], prefix_digest=digest)
     # TAP stdout contains only test names/counts/timings, never the local prefix path.
-    DECISIONS.write_text(json.dumps(document, indent=2, ensure_ascii=False) + '\n', encoding='utf-8', newline='\n')
+    destination.write_text(json.dumps(document, indent=2, ensure_ascii=False) + '\n', encoding='utf-8', newline='\n')
     print('Recorded upstream-satisfied regression: 12 pass, 0 skipped; prefix tree ' + digest)
+    return document
 
 
 if __name__ == '__main__':
@@ -100,5 +105,6 @@ if __name__ == '__main__':
     parser.add_argument('--record', action='store_true', required=True)
     parser.add_argument('--prefix', type=Path, required=True)
     parser.add_argument('--node', default='node')
+    parser.add_argument('--evidence-out', type=Path, help='Write executed evidence here instead of updating repository decisions')
     args = parser.parse_args()
-    record(args.prefix, args.node)
+    record(args.prefix, args.node, args.evidence_out)
