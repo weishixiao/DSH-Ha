@@ -63,6 +63,9 @@
 
 为让这份适配清单可机器核对，[check-ios-seams.py](../runtime/sources/deepseek-harness/patches-alpha2/check-ios-seams.py) 读取 [specialize-runtime.py](../tooling/ios/specialize-runtime.py) 的 `DIAGNOSTIC_EDITS`、`ATTACHMENT_EDITS`、`ACTIVITY_EDITS` 与 preload 锚点，逐条统计目标文件里的出现次数，区分 `missing-target` / `stale-anchor` / `ambiguous-anchor`。它只读、不改默认 pins，测试在 [test_ios_seams.py](../runtime/tests/test_ios_seams.py)（4 项，含全新 `-I` 进程 CLI）。对本地 alpha.2 Linux prefix 的初步运行结果是 42 条命中、21 条锚点已不在、2 个目标文件缺失（`dsh-office-to-pdf` 已在上游移除、`@dsh-go/ohos-native` 由本仓库生成）；**注意**这是在**未打 OH 补丁的源码 prefix** 上跑的结果，OH 补丁本身才会引入这些 HarmonyOS 文案，因此它是待移植清单，不是“源码已损坏”的结论，正式判定要在 OH 组成后的树上跑。
 
+组成侧的阻断同样被做成了检查：[check-composition-inputs.py](../runtime/sources/deepseek-harness/patches-alpha2/check-composition-inputs.py) 读 `composition.json`、`runtime/locks/`、`pins.json` 和 prefix 自身，列出仍绑定旧版本的输入（测试 [test_composition_inputs.py](../runtime/tests/test_composition_inputs.py)，3 项）。对 `0.2.3-alpha.2` / Node `26.13.1` 的实测结果是 2 项 stale、2 项 missing、2 项 ok、2 项 info：
+`composition.dshVersion` 与 `composition.nodeVersion` 仍是 `0.2.2-rc.1` / `24.22.1`；缺 `runtime/locks/dsh-0.2.3-alpha.2/` 的 `package.json`+`package-lock.json`；`pins.json` 里 OH 选中的补丁没有任何 `0.2.3-alpha.2` 的 before/after 哈希。prefix 自身版本与 `source-build.json` 一致，engines 为 `^24.22.3 || >=26.13.1`，其 Undici 是 `8.12.4`（而 `net/bootstrap.mjs` 现在写死 8.11.2）。
+
 ## NodeMobile 候选与剩余工作
 
 [NodeMobile 候选来源](../runtime/sources/nodemobile-candidate/source.json) 指向完整 Node `24.22.3` Git 源码与固定 mobile recipe；20 个补丁、overlay、POSIX mode/symlink 和 Git tree 都有检查。当前审核 tree 为 `ac5acdaa0a758cd48944c49ed627c0087d29bdb8`。先前裁剪版 Node dist 输入及未归一化树证据已经废止，不作为发行依据。
