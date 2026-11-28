@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "status": "candidate-validated",
+  "sourceSha256": "502aef27d684159e33a7c8c75a7815942a26ab64f375d0d164e6a28a01c2496f",
+  "patches": [
+    {
+      "patch": "jsonl-header-first-read.diff",
+      "patchSha256": "5ec80b9361c8bcfc6a92080596d29c34dc7ba8f95547d995d076e6fa35858402",
+      "beforeSha256": "0b1c7fa6cd203b86a8f8109041b70918e9e3fc4087f23ed234ee8c7fbbb9db41",
+      "afterSha256": "02fe1fc010c8bd45e98b4429d7287a7161f3d3b817e8650f6b3392d5e8f929c2"
+    },
+    {
+      "patch": "jsonl-root-check-retry.diff",
+      "patchSha256": "7a800b7914291560878b719884d18cddcdb1485efb17a25e7527191745a76952",
+      "beforeSha256": "02fe1fc010c8bd45e98b4429d7287a7161f3d3b817e8650f6b3392d5e8f929c2",
+      "afterSha256": "31d11bd04317ce14907777c2b21069a5e7482f3ca6000a32b63c4ecad69a26ed"
+    },
+    {
+      "patch": "jsonl-decoder-stream-buffer.diff",
+      "patchSha256": "9f561d99a4a86ea460aa519b566eccbe6f3434c5fc610165a02dea4a537fd366",
+      "beforeSha256": "31d11bd04317ce14907777c2b21069a5e7482f3ca6000a32b63c4ecad69a26ed",
+      "afterSha256": "271cc0d1d40d786c0f001e696bd0248cf0cf5831d8c751badca8c2edc759c1c4"
+    }
+  ],
+  "tests": [
+    {
+      "path": "runtime/tests/jsonl-root-check-retry.test.mjs",
+      "sha256": "6bff43094deb800bcdd72b973d3fdbeccaea33d04e0717e8fca98ef114b5bc28"
+    },
+    {
+      "path": "runtime/tests/jsonl-header-first-read.test.mjs",
+      "sha256": "ab59a5e6efd3fef1895769762c42fe9e1bdf900a39c825a7072fe828251c4a47"
+    },
+    {
+      "path": "runtime/sources/deepseek-harness/patches-alpha2/jsonl-header-boundaries.test.mjs",
+      "sha256": "8f8c76bbc4e9c6afcab3942b6668206f2d0cd0615b6c07239c5247db70d16f67"
+    },
+    {
+      "path": "runtime/tests/jsonl-decoder-stream-buffer.test.mjs",
+      "sha256": "6760aed2d3f18142ac4c0f8125eb5631e8771ec7fe6989080bd6712af54ef754"
+    },
+    {
+      "path": "runtime/sources/deepseek-harness/patches-alpha2/jsonl-decoder-boundaries.test.mjs",
+      "sha256": "d3757a593e561d2e8bb8c19abe5f5eddc3279079372996ae2cb2d3e6da294015"
+    }
+  ],
+  "command": [
+    "node",
+    "--test",
+    "--test-reporter=tap",
+    "runtime/tests/jsonl-root-check-retry.test.mjs",
+    "runtime/tests/jsonl-header-first-read.test.mjs",
+    "runtime/sources/deepseek-harness/patches-alpha2/jsonl-header-boundaries.test.mjs",
+    "runtime/tests/jsonl-decoder-stream-buffer.test.mjs",
+    "runtime/sources/deepseek-harness/patches-alpha2/jsonl-decoder-boundaries.test.mjs"
+  ],
+  "environment": {
+    "DSH_PREFIX": "<isolated-overlay>"
+  },
+  "returnCode": 0,
+  "counts": {
+    "tests": 15,
+    "pass": 15,
+    "fail": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0
+  },
+  "output": "TAP version 13\n# Subtest: decoder assembles header output larger than 1 MiB without dropping bytes\nok 1 - decoder assembles header output larger than 1 MiB without dropping bytes\n  ---\n  duration_ms: 327.4949\n  type: 'test'\n  ...\n# Subtest: decoder rejects checksum-corrupt complete frame\nok 2 - decoder rejects checksum-corrupt complete frame\n  ---\n  duration_ms: 8.141\n  type: 'test'\n  ...\n# Subtest: torn final frame retains complete preceding header\nok 3 - torn final frame retains complete preceding header\n  ---\n  duration_ms: 6.0121\n  type: 'test'\n  ...\n# Subtest: decode cancellation closes native stream and preserves original abort reason\nok 4 - decode cancellation closes native stream and preserves original abort reason\n  ---\n  duration_ms: 5.1869\n  type: 'test'\n  ...\n# Subtest: multi-chunk header survives reused read buffer and ignores corrupt event tail\nok 5 - multi-chunk header survives reused read buffer and ignores corrupt event tail\n  ---\n  duration_ms: 40.3197\n  type: 'test'\n  ...\n# Subtest: cancellation after second physical header read propagates original reason and closes handle\nok 6 - cancellation after second physical header read propagates original reason and closes handle\n  ---\n  duration_ms: 14.0882\n  type: 'test'\n  ...\n# Subtest: truncated multi-chunk header is omitted from discovery and targeted open rejects\nok 7 - truncated multi-chunk header is omitted from discovery and targeted open rejects\n  ---\n  duration_ms: 15.7474\n  type: 'test'\n  ...\n# Subtest: cold opening a Zstandard session uses at most one 1 MiB decoder output buffer\nok 8 - cold opening a Zstandard session uses at most one 1 MiB decoder output buffer\n  ---\n  duration_ms: 114.8495\n  type: 'test'\n  ...\n# Subtest: listing a complete Zstandard header in the first file read avoids copying that read\nok 9 - listing a complete Zstandard header in the first file read avoids copying that read\n  ---\n  duration_ms: 109.6573\n  type: 'test'\n  ...\n# Subtest: none: one failed root scan does not poison a later explicit create\nok 10 - none: one failed root scan does not poison a later explicit create\n  ---\n  duration_ms: 50.0389\n  type: 'test'\n  ...\n# Subtest: zstd: one failed root scan does not poison a later explicit create\nok 11 - zstd: one failed root scan does not poison a later explicit create\n  ---\n  duration_ms: 15.7903\n  type: 'test'\n  ...\n# Subtest: each failed explicit operation propagates its own current I/O error\nok 12 - each failed explicit operation propagates its own current I/O error\n  ---\n  duration_ms: 2.7085\n  type: 'test'\n  ...\n# Subtest: successful root validation remains memoized for pending-session stat\nok 13 - successful root validation remains memoized for pending-session stat\n  ---\n  duration_ms: 3.5717\n  type: 'test'\n  ...\n# Subtest: concurrent callers share the failed scan and a later caller can retry\nok 14 - concurrent callers share the failed scan and a later caller can retry\n  ---\n  duration_ms: 3.0447\n  type: 'test'\n  ...\n# Subtest: persistent opposite-encoding artifacts still reject every explicit check\nok 15 - persistent opposite-encoding artifacts still reject every explicit check\n  ---\n  duration_ms: 12.2871\n  type: 'test'\n  ...\n1..15\n# tests 15\n# suites 0\n# pass 15\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 505.6548\n",
+  "outputSha256": "fbe374df282b6842ed134f65782baf84e7e5e4607b5bdb2a016ff0ff5966e00f"
+}

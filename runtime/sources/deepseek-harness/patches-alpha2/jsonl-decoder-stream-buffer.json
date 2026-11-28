@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "status": "candidate-ported",
+  "sourceSha256": "502aef27d684159e33a7c8c75a7815942a26ab64f375d0d164e6a28a01c2496f",
+  "target": "node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js",
+  "originalPatch": "runtime/patches/jsonl-decoder-stream-buffer.diff",
+  "originalPatchSha256": "93b5430b321a117e68271a1e2a5a2b2a800d7030b306fa4d2697caeebfb17d73",
+  "patches": [
+    {
+      "patch": "jsonl-header-first-read.diff",
+      "patchSha256": "5ec80b9361c8bcfc6a92080596d29c34dc7ba8f95547d995d076e6fa35858402",
+      "beforeSha256": "0b1c7fa6cd203b86a8f8109041b70918e9e3fc4087f23ed234ee8c7fbbb9db41",
+      "afterSha256": "02fe1fc010c8bd45e98b4429d7287a7161f3d3b817e8650f6b3392d5e8f929c2"
+    },
+    {
+      "patch": "jsonl-root-check-retry.diff",
+      "patchSha256": "7a800b7914291560878b719884d18cddcdb1485efb17a25e7527191745a76952",
+      "beforeSha256": "02fe1fc010c8bd45e98b4429d7287a7161f3d3b817e8650f6b3392d5e8f929c2",
+      "afterSha256": "31d11bd04317ce14907777c2b21069a5e7482f3ca6000a32b63c4ecad69a26ed"
+    },
+    {
+      "patch": "jsonl-decoder-stream-buffer.diff",
+      "patchSha256": "9f561d99a4a86ea460aa519b566eccbe6f3434c5fc610165a02dea4a537fd366",
+      "beforeSha256": "31d11bd04317ce14907777c2b21069a5e7482f3ca6000a32b63c4ecad69a26ed",
+      "afterSha256": "271cc0d1d40d786c0f001e696bd0248cf0cf5831d8c751badca8c2edc759c1c4"
+    }
+  ],
+  "tests": [
+    {
+      "path": "runtime/tests/jsonl-root-check-retry.test.mjs",
+      "sha256": "6bff43094deb800bcdd72b973d3fdbeccaea33d04e0717e8fca98ef114b5bc28"
+    },
+    {
+      "path": "runtime/tests/jsonl-header-first-read.test.mjs",
+      "sha256": "ab59a5e6efd3fef1895769762c42fe9e1bdf900a39c825a7072fe828251c4a47"
+    },
+    {
+      "path": "runtime/sources/deepseek-harness/patches-alpha2/jsonl-header-boundaries.test.mjs",
+      "sha256": "8f8c76bbc4e9c6afcab3942b6668206f2d0cd0615b6c07239c5247db70d16f67"
+    },
+    {
+      "path": "runtime/tests/jsonl-decoder-stream-buffer.test.mjs",
+      "sha256": "6760aed2d3f18142ac4c0f8125eb5631e8771ec7fe6989080bd6712af54ef754"
+    },
+    {
+      "path": "runtime/sources/deepseek-harness/patches-alpha2/jsonl-decoder-boundaries.test.mjs",
+      "sha256": "d3757a593e561d2e8bb8c19abe5f5eddc3279079372996ae2cb2d3e6da294015"
+    }
+  ],
+  "expectedTests": 15,
+  "mechanism": "Keep decoder-owned reusable 1 MiB output scratch buffer, but use default small Node stream buffer; private writeSync output geometry and public fallback remain unchanged.",
+  "baselineBoundaryValidation": {
+    "command": [
+      "node",
+      "--test",
+      "--test-reporter=tap",
+      "runtime/sources/deepseek-harness/patches-alpha2/jsonl-decoder-boundaries.test.mjs"
+    ],
+    "environment": {
+      "DSH_PREFIX": "<untouched-baseline>"
+    },
+    "returnCode": 0,
+    "counts": {
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0
+    },
+    "outputSha256": "e804e7414d3d828f623172bf8eedbd3b64228d122d58d9e7a63e9163115377d7"
+  },
+  "baselinePrefixTreeSha256": "d74a4cb414539c547b854c1505d9afd7b678169cbb9a79611276237abacfb376",
+  "limitations": [
+    "Windows Node 26.13.1 validation; Linux/mobile native shape matrix remains required.",
+    "Frozen-live-event candidate is not part of this patch chain."
+  ]
+}
