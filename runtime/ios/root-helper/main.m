@@ -50,14 +50,18 @@ static NSDictionary *authenticate(NSDictionary *envelope) {
   if (UsedRequests.count >= 4096) return nil;
   UsedRequests[nonce] = @(now); return request;
 }
-static NSString *const SocketLogical = @"/var/jb/var/run/dshha.sock";
+// Build the protocol prefix at runtime: RootHide may rewrite absolute path literals.
+static NSString *logicalRoot(void) {
+  return [NSString pathWithComponents:@[@"/", @"var", @"jb"]];
+}
 static NSString *const BundleID = @"io.github.weishixiao.dshha";
 extern char **environ;
 
 typedef const char *(*RootMap)(const char *);
 static NSString *mapped(NSString *path) {
   RootMap map = (RootMap)dlsym(RTLD_DEFAULT, "jbroot");
-  NSString *relative = [path isEqual:@"/var/jb"] ? @"/" : [path hasPrefix:@"/var/jb/"] ? [path substringFromIndex:7] : path;
+  NSString *root = logicalRoot();
+  NSString *relative = [path isEqual:root] ? @"/" : [path hasPrefix:[root stringByAppendingString:@"/"]] ? [path substringFromIndex:root.length] : path;
   const char *value = map ? map(relative.fileSystemRepresentation) : NULL;
   return value && value[0] == '/' ? [NSString stringWithUTF8String:value] : path;
 }
@@ -75,7 +79,8 @@ static BOOL text(id value, NSUInteger max, BOOL empty) {
 }
 static NSString *pathValue(id value) {
   if (!text(value, 4096, NO) || ![value hasPrefix:@"/"]) return nil;
-  return [value hasPrefix:@"/var/jb/"] || [value isEqual:@"/var/jb"] ? mapped(value) : value;
+  NSString *root = logicalRoot();
+  return [value hasPrefix:[root stringByAppendingString:@"/"]] || [value isEqual:root] ? mapped(value) : value;
 }
 static NSDictionary *identity(void) {
   struct utsname system; memset(&system, 0, sizeof(system)); uname(&system);
@@ -275,12 +280,12 @@ int main(int argc, const char *argv[]) {
     if (!real) { perror("realpath app"); return 78; } AllowedExecutable = @(real); free(real);
     // Descriptor inheritance would expose accepted IPC sockets to a spawned tool.
     // Listening and accepted sockets are marked close-on-exec below.
-    JailbreakRoot = mapped(@"/var/jb");
-    if ([JailbreakRoot isEqual:@"/var/jb"]) {
-      char *root = realpath("/var/jb", NULL);
+    JailbreakRoot = mapped(logicalRoot());
+    if ([JailbreakRoot isEqual:logicalRoot()]) {
+      char *root = realpath(logicalRoot().fileSystemRepresentation, NULL);
       if (root) { JailbreakRoot = @(root); free(root); } else JailbreakRoot = @"";
     }
-    socketPath = socketPath ?: mapped(SocketLogical);
+    socketPath = socketPath ?: mapped([logicalRoot() stringByAppendingPathComponent:@"var/run/dshha.sock"]);
     if (!text(socketPath, sizeof(((struct sockaddr_un *)0)->sun_path) - 1, NO) || ![socketPath hasPrefix:@"/"]) return 78;
     struct stat previous;
     if (lstat(socketPath.fileSystemRepresentation, &previous) == 0) {

@@ -55,6 +55,7 @@ test('helper source preserves UID checks, paired peer binding, RootHide mapping 
   assert.match(source, /AllowedExecutable isEqualToString/);
   assert.match(source, /CCHmac\(kCCHmacAlgSHA256/);
   assert.match(source, /UsedRequests\[nonce\]/);
-  assert.match(source, /substringFromIndex:7/);
+  assert.match(source, /substringFromIndex:root\.length/);
+  assert.match(source, /pathWithComponents:@\[@"\/", @"var", @"jb"\]/);
   assert.match(source, /while \(drained < MaxBytes &&/);
 });

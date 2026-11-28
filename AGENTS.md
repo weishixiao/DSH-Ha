@@ -19,6 +19,14 @@ tooling/                     APK 构建与构建号脚本；tooling/ohos/ 是鸿
 docs/                        架构、发布、路线图、用户指南（鸿蒙版在 docs/guide/harmony/，设计在 docs/design/harmonyos/）
 ```
 
+## root 守护协作边界
+
+用户指定由 Apelin 会话 `f185b4e8-a875-44a0-b55b-b1631f78071e` 维护 root 守护。其他 AI 执行任务时不要修改 `runtime/ios/root-helper/`、`runtime/ios/root/root.test.mjs`、`tooling/ios/apelin-root-helper.py` 及工作区的 root helper 外部构建配置；如需关联改动，先与该会话协调。设备上的 helper、配对文件及 launchd 配置同样由该会话负责。
+
+## Apelin 设备端 root helper 打包
+
+本工作区的 `apelin-project.json` 外部构建入口是 `tooling/ios/apelin-root-helper.py`，只通过 `apelin_project_build` 运行。它使用已准备的 clang、lipo、ldid 和 dpkg-deb，按 `APELIN_BOOTSTRAP` 生成 RootHide arm64e 或 rootless arm64/arm64e 包，输出到 `APELIN_PACKAGE_DIR`，不写入仓库。包内 helper 已 ad-hoc 签名；LaunchDaemon 保留安装占位符，需要按 `runtime/ios/root-helper/README.md` 配置，包不会自动启动服务。已验证 RootHide release 构建成功；构建通过不代表安装、信任或 App 配对成功。路径映射可在设备上用包含 `main.m` 的隔离程序调用实际 dispatch 验证；协议回归命令为 `node --test runtime/ios/root/root.test.mjs`，缺少 Node 时明确报告未运行。
+
 ## 命令
 
 按改动面选择验证，在 PR/报告里写实际执行的命令和结果。完整说明见 [CONTRIBUTING.md](CONTRIBUTING.md)。
