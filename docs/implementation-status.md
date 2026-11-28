@@ -28,6 +28,8 @@
 
 [Engine source build run 46109798766](https://github.com/weishixiao/DSH-Ha/actions/runs/46109798766) 已成功完成独立 Linux 源码构建。它执行冻结依赖安装、上游 artifacts/check、完整运行时 closure 部署及 import smoke，上传 Linux x64 prefix 与兼容性报告。较新的 [run 46110958183](https://github.com/weishixiao/DSH-Ha/actions/runs/46110958183) 也已通过。源码构建成功没有把新版装进默认 IPA，也没有替代移动补丁和真机验证。
 
+退役证据记录本身曾有一个真实缺陷：`engine_source.py build` 用 `python3 -I` 调用 [engine_patch_decisions.py](../runtime/lib/engine_patch_decisions.py) 的 `record()`，而 `-I` 会把该脚本目录移出 `sys.path`，脚本内的 `import engine_source` 因此抛 `ModuleNotFoundError`，导致 [run 46112815186](https://github.com/weishixiao/DSH-Ha/actions/runs/46112815186) 的 “Build and export the frozen upstream source” 失败。该模块改为按路径显式加载同目录的 `engine_source.py`，并在 [test_engine_patch_decisions.py](../runtime/tests/test_engine_patch_decisions.py) 增加了在全新 `-I` 进程里跑 CLI 的测试；`engine-source.yml` 的 paths 过滤同时补上了这个模块，避免改动它时不重跑受影响的构建。[run 46119821959](https://github.com/weishixiao/DSH-Ha/actions/runs/46119821959) 已全绿，说明该步骤在这次 CI 里真实通过（记录的是机器输出，不是手写结论）。
+
 ## 补丁与平台验证矩阵
 
 下表从实际 Linux `mobile-compatibility.json` 与当前 `pins.json.targetSets` 交叉计数。`replays-unpinned` 只表示旧补丁在该构建产物上能重放，尚未成为审核过的新版本 pins；`needs-port` 表示仍需要移植。数量对应这份原始报告，不随着候选文件出现而静默扣减。
@@ -64,7 +66,6 @@
 [NodeMobile 候选来源](../runtime/sources/nodemobile-candidate/source.json) 指向完整 Node `24.22.3` Git 源码与固定 mobile recipe；20 个补丁、overlay、POSIX mode/symlink 和 Git tree 都有检查。当前审核 tree 为 `ac5acdaa0a758cd48944c49ed627c0087d29bdb8`。先前裁剪版 Node dist 输入及未归一化树证据已经废止，不作为发行依据。
 
 [NodeMobile candidate run 46109020282](https://github.com/weishixiao/DSH-Ha/actions/runs/46109020282) 在本页核对时 fullbuild 仍在运行。此前 180 分钟预算在设备静态 slice 完成后、模拟器静态 slice 阶段超时；现预算调至 GitHub-hosted job 的 360 分钟上限。这是构建预算，既不保证完成，也不放宽编译错误、源码 tree 或产物检查。只在完整构建成功时上传候选 framework，失败时的诊断 metadata 不作为可安装产物。
-
 当前尚未完成：新版候选进入默认移动链、全部必要补丁的新 pins、匹配 framework 的完整 IPA 回归，以及 iOS 17.1 目标设备安装与运行验证。热更新仍是方案讨论，尚未实现或部署新版引擎热更新通道。
 
 English: the verified unsigned IPA uses the existing mobile engine. Vendored alpha.2 source builds and individual patch candidates are upgrade evidence, not a deployed mobile upgrade. The NodeMobile candidate is still building; no target-device or hot-update completion is claimed.
