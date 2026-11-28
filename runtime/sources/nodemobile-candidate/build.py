@@ -160,8 +160,33 @@ def main():
         verify_tree(source, pin, args.git)
         environment = os.environ.copy()
         environment['NODEJS_MOBILE_FLAVOR'] = 'full'
-        subprocess.run(['bash', './tools/ios_framework_prepare.sh'], cwd=source, env=environment, check=True)
+        # The recipe's no-argument path builds both slices and then looks for them
+        # under out_ios: build_framework_for_arm64_device writes into
+        # out_ios_arm64 because set_framework_target_dir("arm64") pointed
+        # FRAMEWORK_TARGET_DIR there, but combine_frameworks re-points the same
+        # variable to out_ios, so xcodebuild -create-xcframework is handed a path
+        # that does not exist ("the path does not point to a valid framework").
+        # Drive the documented per-slice entry points and assemble the
+        # xcframework from the directories the slices actually produce.
+        for slice_name in ('arm64', 'arm64-simulator'):
+            subprocess.run(['bash', './tools/ios_framework_prepare.sh', slice_name],
+                           cwd=source, env=environment, check=True)
+        device = source / 'out_ios_arm64/iphoneos-arm64/Release-iphoneos/NodeMobile.framework'
+        simulator = (source / 'out_ios_arm64-simulator/iphonesimulator-arm64'
+                     '/Release-iphonesimulator/NodeMobile.framework')
+        for framework in (device, simulator):
+            if not framework.is_dir():
+                raise ValueError('Slice build did not produce ' + str(framework.relative_to(source)))
+        subprocess.run(['bash', './tools/copy_libnode_headers.sh', 'ios'],
+                       cwd=source, env=environment, check=True)
+        headers = source / 'out_ios/libnode/include'
+        if not (headers / 'node/node.h').is_file():
+            raise ValueError('Header export produced no node/node.h')
+        shutil.copytree(headers, source / 'out_ios/include', dirs_exist_ok=True)
         output = source / 'out_ios/NodeMobile.xcframework'
+        subprocess.run(['xcodebuild', '-create-xcframework',
+                        '-framework', str(device), '-framework', str(simulator),
+                        '-output', str(output)], cwd=source, env=environment, check=True)
         if not output.is_dir():
             raise ValueError('Build did not produce NodeMobile.xcframework')
         print(output)
