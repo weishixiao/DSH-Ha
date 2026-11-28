@@ -6,6 +6,14 @@ import { installFetch } from './fetch.mjs';
 const failure = (code, message) => Object.assign(new Error(message), { code });
 const readManifest = path => JSON.parse(readFileSync(path, 'utf8'));
 
+// Exact DSH/Undici pairs a composed runtime may present. Each pair is still an
+// exact pin: a tree that reports any other combination keeps failing closed.
+const NETWORK_VERSIONS = Object.freeze([
+  Object.freeze({ dsh: '0.2.3-alpha.2', undici: '8.12.4' }),
+  Object.freeze({ dsh: '0.2.2-rc.1', undici: '8.11.2' }),
+]);
+const SUPPORTED = NETWORK_VERSIONS.map(pair => pair.dsh + ' with Undici ' + pair.undici).join(', ');
+
 function hasDispatcherApi(exports) {
   if (exports === null || !['object', 'function'].includes(typeof exports)) return false;
   return typeof Object.getOwnPropertyDescriptor(exports, 'getGlobalDispatcher')?.value === 'function'
@@ -22,17 +30,19 @@ export function bootstrapDshNetwork(entry) {
     require = createRequire(binary);
     const packagePath = require.resolve('@deepseek-ai/dsh/package.json');
     const dsh = readManifest(packagePath);
-    if (dsh.name !== '@deepseek-ai/dsh' || dsh.version !== '0.2.2-rc.1'
+    if (dsh.name !== '@deepseek-ai/dsh'
       || typeof dsh.bin?.dsh !== 'string' || realpathSync(join(dirname(packagePath), dsh.bin.dsh)) !== binary) {
       throw new Error('unexpected DSH entry');
     }
+    const pinned = NETWORK_VERSIONS.find(pair => pair.dsh === dsh.version);
+    if (pinned === undefined) throw new Error('unexpected DSH version');
     undiciPath = require.resolve('undici');
     const manifestPath = require.resolve('undici/package.json');
     const undici = readManifest(manifestPath);
-    if (undici.name !== 'undici' || undici.version !== '8.11.2') throw new Error('unexpected Undici version');
+    if (undici.name !== 'undici' || undici.version !== pinned.undici) throw new Error('unexpected Undici version');
     undiciRoot = dirname(manifestPath);
   } catch {
-    throw failure('ERR_OHOS_NET_DSH_ENTRY', 'OHOS network bootstrap requires the locked DSH 0.2.2-rc.1 entry with Undici 8.11.2');
+    throw failure('ERR_OHOS_NET_DSH_ENTRY', 'OHOS network bootstrap requires a locked DSH entry: ' + SUPPORTED);
   }
 
   const existing = globalThis[Symbol.for('dsh.go.ohos.net')];
