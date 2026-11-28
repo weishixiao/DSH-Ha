@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Small candidate gate tests, without downloading or compiling Node."""
 import importlib.util
+import os
 import json
+import tarfile
+import posixpath
 from pathlib import Path
 import shutil
 import subprocess
@@ -47,6 +50,35 @@ class Candidate(unittest.TestCase):
             candidate.run([git, 'apply', '--check', '--index', diff], root)
             candidate.run([git, 'apply', '--index', diff], root)
             self.assertEqual((root / '.gitignore').read_text(), 'old\nmobile\n')
+
+    def test_extraction_normalizes_symlink_target(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            member = tarfile.TarInfo('root/link')
+            member.type = tarfile.SYMTYPE
+            member.linkname = '../LICENSES/'
+            filtered = tarfile.data_filter(member, str(root))
+            self.assertEqual(filtered.linkname.replace('\\', '/'), posixpath.normpath(member.linkname))
+            if os.name != 'nt':
+                archive = root / 'source.tar.gz'
+                with tarfile.open(archive, 'w:gz') as bundle:
+                    bundle.addfile(member)
+                extracted = candidate.extract(archive, root / 'out')
+                self.assertEqual(os.readlink(extracted / 'link'), '../LICENSES')
+
+    def test_git_attributes_clean_batch_crlf_before_indexing(self):
+        git = shutil.which('git')
+        self.assertIsNotNone(git)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            candidate.run([git, 'init', '--quiet'], root)
+            candidate.run([git, 'config', 'core.autocrlf', 'false'], root)
+            (root / '.gitattributes').write_bytes(b'vcbuild.bat text eol=crlf\n')
+            (root / 'vcbuild.bat').write_bytes(b'first\r\nsecond\r\n')
+            candidate.run([git, 'add', '--', '.gitattributes', 'vcbuild.bat'], root)
+            indexed = subprocess.check_output([git, 'show', ':vcbuild.bat'], cwd=root)
+            self.assertEqual(indexed, b'first\nsecond\n')
+            self.assertEqual((root / 'vcbuild.bat').read_bytes(), b'first\r\nsecond\r\n')
 
     def test_manifest_exports_real_index_modes_and_ids(self):
         git = shutil.which('git')

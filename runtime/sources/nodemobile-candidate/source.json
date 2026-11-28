@@ -12,6 +12,6 @@
     "commit": "e63cab040c09d43ceef8cb35508c40044614e906",
     "format": "complete-git-tracked-source"
   },
-  "expectedTree": "b9c9c761fbf8013e7824db40e845a41810360f40",
-  "treeEvidence": "Derived from 46555 complete Git archive entries after 20 actual isolated git-apply --index results, recipe overlay modes and mobile patch version 3; POSIX git write-tree must independently match before compilation. Prior dist-archive replay and tree are invalid."
+  "expectedTree": "ac5acdaa0a758cd48944c49ed627c0087d29bdb8",
+  "treeEvidence": "Independently derived 46555 complete Git archive entries, patches and overlay; normalized two tar data-filter symlink targets and two .gitattributes text=crlf Git clean inputs. All 46555 path/mode/oid entries equal Ubuntu run 46090724423 artifact 15241321366. POSIX git write-tree remains mandatory before compilation. Prior dist-archive and unnormalized tree evidence are invalid."
 }
