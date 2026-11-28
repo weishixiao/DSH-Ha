@@ -82,6 +82,11 @@ jobs:
           python3 -B runtime/sources/deepseek-harness/patches-alpha2/validate-session-id-membership.py \
             --node "$(command -v node)" --prefix "$RUNNER_TEMP/engine-source-prefix"
 
+      - name: Validate managed stdio phone caller propagation
+        run: |
+          python3 -B runtime/sources/deepseek-harness/patches-alpha2/validate-phone-caller.py \
+            --node "$(command -v node)" --prefix "$RUNNER_TEMP/engine-source-prefix"
+
       - name: Exercise current iOS phone and root plugins against alpha engine APIs
         env:
           DSH_PREFIX: ${{ runner.temp }}/engine-source-prefix

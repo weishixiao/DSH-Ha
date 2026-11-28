@@ -1,0 +1,50 @@
+{
+  "status": "candidate-validated",
+  "targetPlatforms": [
+    "android-managed-stdio"
+  ],
+  "iosLocalRequired": false,
+  "counts": {
+    "tests": 4,
+    "pass": 4,
+    "fail": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "todo": 0
+  },
+  "files": [
+    {
+      "target": "node_modules/@deepseek-ai/dsh-tools/lib/pipeline.js",
+      "beforeSha256": "c4dc00730c2ffd255ee78976cacf757a1629f55db865834e525eb30ea2dac2d0",
+      "afterSha256": "bcedb0f90e862a4686acad514fa73f617e922306d4b3a194b4fb2f8320f75636"
+    },
+    {
+      "target": "node_modules/@deepseek-ai/dsh-tool-executor-ptc/lib/_chunks/ptc-calls-B2yhcs6M.js",
+      "beforeSha256": "f4df05be885f1a39b0a4b3c6e099aca255212e8c63cf995eae3e8bdd263c579e",
+      "afterSha256": "1b12b8286fb8c0852ab637ebcec1b5b51fc60976af76e0c46aa6d16a174f06ab"
+    },
+    {
+      "target": "node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js",
+      "beforeSha256": "ae525356b10aa3af4a009a1bb23accc69c94ad735770ef9040f965e7daa8404b",
+      "afterSha256": "a9d2d8be05e8bd1d0a1fecf39861ffe50ab092a4019267c8130ab2f4645bb1eb"
+    },
+    {
+      "target": "node_modules/@deepseek-ai/dsh-tools/lib/types/contracts.d.ts",
+      "beforeSha256": "1fd69b43c0062cfaf46bbdb76c11cdff26bfc03361ad6922923e509c8448deb7",
+      "afterSha256": "8cead75ff16604715f86b07c83e4ca94a664d126f3dc61aa82b31dcd5a7f0eb1"
+    },
+    {
+      "target": "node_modules/@deepseek-ai/dsh-mcp-client/lib/types/index.d.ts",
+      "beforeSha256": "644fcd260b2583b5cca923b8712ee5f0490e2b1753e63a07539a06fdb3edd0d7",
+      "afterSha256": "d2123245e128c0c4f738c6da200c8faa8f60ad7a837ff5ec48efabb9c540933f"
+    }
+  ],
+  "command": [
+    "node",
+    "--test",
+    "--test-reporter=tap",
+    "runtime/sources/deepseek-harness/patches-alpha2/phone-caller.test.mjs"
+  ],
+  "output": "TAP version 13\n# Subtest: shared MCP client keeps two Agents and each turn separate, arguments cannot replace caller\nok 1 - shared MCP client keeps two Agents and each turn separate, arguments cannot replace caller\n  ---\n  duration_ms: 271.4588\n  type: 'test'\n  ...\n# Subtest: a delayed call keeps its admitted turn while a later turn completes\nok 2 - a delayed call keeps its admitted turn while a later turn completes\n  ---\n  duration_ms: 96.1761\n  type: 'test'\n  ...\n# Subtest: PTC inherits the outer caller through the real nested binding, with its own cancellation signal\nok 3 - PTC inherits the outer caller through the real nested binding, with its own cancellation signal\n  ---\n  duration_ms: 97.1959\n  type: 'test'\n  ...\n# Subtest: no host Agent/log, no opt-in, or old server capability preserves legacy wire\nok 4 - no host Agent/log, no opt-in, or old server capability preserves legacy wire\n  ---\n  duration_ms: 283.883\n  type: 'test'\n  ...\n1..4\n# tests 4\n# suites 0\n# pass 4\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 845.3404\n",
+  "outputSha256": "83249c2291085bb42b763e83c5a1c3d3b395f830733fd6b2789b50325c4ffa62"
+}
