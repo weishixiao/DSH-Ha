@@ -65,7 +65,15 @@ def validate(document, source_sha, root=ROOT, prefix_digest=None):
 
 def record(prefix, node='node', evidence_out=None):
     """Run pinned regressions; default updates repository evidence, explicit output leaves it untouched."""
-    import engine_source
+    # Isolated Python (-I) excludes this script's directory from sys.path.
+    # Resolve the sibling explicitly, including when called by engine_source's CLI.
+    import sys
+    engine_source = sys.modules.get('engine_source')
+    if engine_source is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('engine_source', RUNTIME / 'lib/engine_source.py')
+        engine_source = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(engine_source)
     destination = DECISIONS if evidence_out is None else Path(evidence_out)
     if destination.resolve().is_relative_to(prefix.resolve()):
         raise ValueError('Evidence output must be outside the immutable prefix')

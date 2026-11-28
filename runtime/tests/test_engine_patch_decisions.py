@@ -89,6 +89,24 @@ class PatchDecisions(unittest.TestCase):
             self.assertEqual(row['status'], 'needs-port')
             self.assertEqual(row['plannedDecision'], 'upstream-satisfied')
 
+    def test_record_cli_resolves_sibling_in_isolated_python(self):
+        # Match CI's -I invocation in a fresh process, without sys.path mutations
+        # from other tests masking the sibling-import failure.
+        with tempfile.TemporaryDirectory() as directory:
+            prefix = Path(directory) / 'prefix'
+            prefix.mkdir()
+            (prefix / 'source-build.json').write_text(json.dumps({
+                'sourceSha256': 'different-source', 'treeSha256': 'different-tree'}))
+            result = subprocess.run([
+                sys.executable, '-I', '-B', str(RUNTIME / 'lib/engine_patch_decisions.py'),
+                '--record', '--prefix', str(prefix),
+                '--evidence-out', str(Path(directory) / 'evidence.json'),
+            ], cwd=directory, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('Regression prefix differs from pinned source', result.stderr)
+            self.assertNotIn('ModuleNotFoundError', result.stderr)
+            self.assertFalse((Path(directory) / 'evidence.json').exists())
+
     def test_external_output_preserves_repository_and_failed_output(self):
         sys.path.insert(0, str(RUNTIME / 'lib'))
         import engine_source
