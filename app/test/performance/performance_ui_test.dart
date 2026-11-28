@@ -15,6 +15,8 @@ import 'package:dsh_app/ui/common/app_sheet.dart';
 import 'package:dsh_app/ui/common/display_image.dart';
 import 'package:dsh_app/ui/onboarding/runtime_choice.dart';
 import 'package:dsh_app/runtime/local_footprint.dart';
+import 'package:dsh_app/runtime/runtime_bridge.dart';
+import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/ui/pets/pet_sprite.dart';
 import 'package:dsh_app/ui/plugins/plugin_widgets.dart';
 import 'package:dsh_app/ui/settings/performance_page.dart';
@@ -32,6 +34,11 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 
 import '../web/support/fake_webview.dart';
 import 'support.dart';
+
+class _NoRuntimeEvents extends RuntimeBridge {
+  @override
+  Stream<RuntimeEvent> get events => const Stream<RuntimeEvent>.empty();
+}
 
 class _Language extends AppLanguageController {
   _Language(this.language);
@@ -415,6 +422,9 @@ void main() {
         native: const Center(child: Text('native')),
         web: (_) => WebViewPage(url: Uri.parse('http://127.0.0.1:41234'), title: 'web'),
       ),
+      // This case exercises WebView allocation, not the native runtime. In
+      // particular, disposing a runtime observer must not contact a missing plugin.
+      overrides: [runtimeBridgeProvider.overrideWithValue(_NoRuntimeEvents())],
     );
     await tester.pumpAndSettle();
     expect(platform.controllers, isEmpty);
