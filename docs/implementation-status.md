@@ -82,7 +82,12 @@ OHOS 行的数字是本页编写时用 `python3 -I runtime/lib/engine_source.py 
 
 [NodeMobile 候选来源](../runtime/sources/nodemobile-candidate/source.json) 指向完整 Node `24.22.3` Git 源码与固定 mobile recipe；20 个补丁、overlay、POSIX mode/symlink 和 Git tree 都有检查。当前审核 tree 为 `ac5acdaa0a758cd48944c49ed627c0087d29bdb8`。先前裁剪版 Node dist 输入及未归一化树证据已经废止，不作为发行依据。
 
-[NodeMobile candidate run 46109020282](https://github.com/weishixiao/DSH-Ha/actions/runs/46109020282) 在本页核对时 fullbuild 仍在运行。此前 180 分钟预算在设备静态 slice 完成后、模拟器静态 slice 阶段超时；现预算调至 GitHub-hosted job 的 360 分钟上限。这是构建预算，既不保证完成，也不放宽编译错误、源码 tree 或产物检查。只在完整构建成功时上传候选 framework，失败时的诊断 metadata 不作为可安装产物。
+[NodeMobile candidate run 46132412391](https://github.com/weishixiao/DSH-Ha/actions/runs/46132412391) **已成功**（2026-11-28，约 5 小时）。此前 46109020282 的失败不是超时：两片都编译成功后，recipe 的全局 `FRAMEWORK_TARGET_DIR` 在合成阶段被改回 `out_ios`，导致 `xcodebuild -create-xcframework` 指向不存在的路径（exit 70）；`build.py` 改为分别驱动 `arm64` / `arm64-simulator` 入口并自行合成后通过。产物 `nodemobile-candidate-framework`（artifact `15267986422`，62,889,202 字节）已下载核验：
+- `NodeMobile-candidate.xcframework.tar.gz` SHA-256 `0a0660db1d5d6f0a6d9ad3f5a882282a9b8fe47b355577ba8ee650ad3ab40254`；
+- 两个切片 `ios-arm64`（二进制 93,358,456 字节，sha256 `5c6b013aed824901f70647b263a2200454b7b68b157b3a05f1d6b8b1b50ab550`）与 `ios-arm64-simulator`（93,815,264 字节，sha256 `2337238d37b1896dcad09c4045c7ec429ec1815ee57732f6ad698e29a421b5a9`）；
+- `include/node/node_version.h` 为 **24.22.3**，满足 alpha.2 的 `^24.22.3`；`include/node/node.h` 存在；`Node-LICENSE`/`recipe-LICENSE`/`recipe-NOTICE.md` 齐全。
+
+注意这仍只是候选 framework：它**没有**接入默认链——`tooling/ios/prepare-engine.sh` 仍 pin 24.22.1、`EngineRuntime.swift` 仍要求 `nodeVersion == "24.22.1"`，且 alpha.2 的 iOS `runtime.zip` 还不存在。顺序上要先让 OH 补丁链在 alpha.2 上端到端可应用，再一起改这两处。
 当前尚未完成：新版候选进入默认移动链、全部必要补丁的新 pins、匹配 framework 的完整 IPA 回归，以及 iOS 17.1 目标设备安装与运行验证。热更新仍是方案讨论，尚未实现或部署新版引擎热更新通道。
 
 English: the verified unsigned IPA uses the existing mobile engine. Vendored alpha.2 source builds and individual patch candidates are upgrade evidence, not a deployed mobile upgrade. The NodeMobile candidate is still building; no target-device or hot-update completion is claimed.
