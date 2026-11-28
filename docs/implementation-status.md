@@ -1,0 +1,70 @@
+# 实现与交付状态 / Implementation status
+
+本页用于区分已经产出的 App、默认引擎与仍在验证的升级候选。核对基线：仓库提交 `8ea3fb08176e640d503b95a2b503cceb6cd401d8` 的源码及当前候选验证文件。CI 运行状态会继续变化，以下链接保留对应构建的实际证据，不把运行中任务记为成功。
+
+## 已交付的 iOS 包
+
+已下载并检查的未签名 IPA 来自提交 `5badb5abd1557ac145ee30c3b427e7d522b157a9`，不是当前新版引擎候选的部署包。
+
+- [iOS compile run 46088102835](https://github.com/weishixiao/DSH-Ha/actions/runs/46088102835)：已成功。
+- 本地交付文件：[DSH-Ha-unsigned.ipa](<E:/default-workspace/deliverables/5badb5a/ipa/DSH-Ha-unsigned.ipa>)，大小 `129050979` 字节。
+- [下载后验证记录](<E:/default-workspace/deliverables/5badb5a/verification.json>)：主应用、ShareExtension、CompanionWidget 显示名均为 `DSH-Ha`；主应用 bundle ID 为 `io.github.weishixiao.dshha`，扩展沿用该前缀。
+- SHA-256：`14382af16d6c1264153d384cab3bb4e165077f6198cbdbf15d423fd2aa39823f`。
+
+这是未签名产物。编译、archive 内容检查及模拟器结果不等于目标 iOS 17.1 jailbreak 设备已经完成安装、运行、后台行为或 helper 联调。独立 rootless helper DEB 是另一份构建产物，安装模板仍需要目标 bootstrap 的实际路径、配对与签名/信任配置；不宣称 relaxin/RootHide 真机兼容性已验证。
+
+## 默认引擎与新版源码候选
+
+| 项目 | 当前事实 | 证据 |
+|---|---|---|
+| Android 默认引擎 | `0.2.2-rc.1`，Node `24.22.1` | [build-runtime.sh](../runtime/build-runtime.sh) 默认值 |
+| OHOS / iOS 共享组成输入 | `0.2.2-rc.1`，Node `24.22.1` | [composition.json](../runtime/ohos/package/composition.json) |
+| iOS 默认设备 framework | NodeMobile `24.22.1-0` | [prepare-engine.sh](../tooling/ios/prepare-engine.sh) 固定 URL 和 SHA |
+| 已保存新版源码 | `0.2.3-alpha.2`，MIT，六片源码归档及逐片摘要 | [source.json](../runtime/sources/deepseek-harness/source.json) |
+| 新版 Node 要求 | `^24.22.3 || >=26.13.1`，pnpm `11.28.5` | 同上；旧 NodeMobile 设备 framework 低于要求 |
+| 新版默认移动端 pins | 尚未登记 `0.2.3-alpha.2` | [pins.json](../runtime/patches/pins.json) 仍保持原版本严格校验 |
+
+新版源码整体 SHA-256 为 `502aef27d684159e33a7c8c75a7815942a26ab64f375d0d164e6a28a01c2496f`。用户提供的源码没有上游 Git metadata，因此没有伪造上游提交号；构建 metadata 使用包含它的产品仓库真实提交。
+
+[Engine source build run 46109798766](https://github.com/weishixiao/DSH-Ha/actions/runs/46109798766) 已成功完成独立 Linux 源码构建。它执行冻结依赖安装、上游 artifacts/check、完整运行时 closure 部署及 import smoke，上传 Linux x64 prefix 与兼容性报告。较新的 [run 46110958183](https://github.com/weishixiao/DSH-Ha/actions/runs/46110958183) 也已通过。源码构建成功没有把新版装进默认 IPA，也没有替代移动补丁和真机验证。
+
+## 补丁与平台验证矩阵
+
+下表从实际 Linux `mobile-compatibility.json` 与当前 `pins.json.targetSets` 交叉计数。`replays-unpinned` 只表示旧补丁在该构建产物上能重放，尚未成为审核过的新版本 pins；`needs-port` 表示仍需要移植。数量对应这份原始报告，不随着候选文件出现而静默扣减。
+
+| 目标集合 | 旧补丁数 | 可重放但未登记 pins | 需要移植 |
+|---|---:|---:|---:|
+| Android | 229 | 145 | 84 |
+| OHOS 共享组成链 | 266 | 155 | 111 |
+| iOS | 消费上述共享组成链后另作 iOS 特化 | 不存在单独已验收的新版本 iOS pins 集合 | 另需 iOS 原生接口及 framework 验证 |
+
+已复核的分类来源为 [Linux 兼容性报告](<E:/default-workspace/artifacts/engine-compat-linux/mobile-compatibility.json>)。当前 [上游已满足决策](../runtime/sources/deepseek-harness/mobile-patch-decisions.json) 有 **1 项**：`fs-parent-kind`，记录原回归 12 项通过、无跳过，并绑定源码、补丁、测试及 prefix 摘要；这与候选移植数分别统计。
+
+[候选集合](../runtime/sources/deepseek-harness/patches-alpha2/candidate-set.json) 当前列出 **7 份**移植补丁：4 份 JSONL、atomic claim、session membership、phone caller。它们仍是独立候选，不在默认补丁链中。已有单项验证记录的覆盖面不同：仓库内 atomic 验证 JSON 仍是 Windows 的 `linux-validation-pending` 记录，但较新的 [Linux run 46109019424 / job 140868144888](https://github.com/weishixiao/DSH-Ha/actions/runs/46109019424/job/140868144888) 已实际通过 6 项确定性边界测试和 7 项原回归，均无跳过；[日志](<E:/default-workspace/ci-logs/atomic-linux-success.log>) 的输出标记 `platform: linux`、`candidate-validated`。不手填旧 JSON 冒充该 Linux 记录。phone caller 记录的是 Android managed-stdio；集合还声明独立 iOS API 检查。不能将单项通过汇总成 Android、OHOS、iOS 全平台已经通过。[联合验证记录](../runtime/sources/deepseek-harness/patches-alpha2/candidate-set.validation.json) 在 Windows 同一候选 prefix 上，5 个可验证组共 36 项检查全部通过且无跳过；另一个需 Linux 的 atomic 原回归组实际为 4 pass、1 fail、2 skipped，标记 pending，未计入这 36 项通过。完整联合 Linux 验证等待 CI。前述独立 atomic Linux 13 项通过是已有证据，但不替代整套候选在 Linux 上的联合执行。
+
+## iOS 新引擎仍需核对的适配面
+
+当前 7 份共享稳定性候选不覆盖完整 iOS 运行时。定点源码核对至少涉及以下 10 类接缝；这不是“还剩 10 个补丁”的计数，也不是已经通过的清单：
+
+1. 启动、平台标识和 preload 顺序：[preload.mjs](../runtime/ohos/preload.mjs)；iOS 当前有意报告 `openharmony` 以走共享分支。
+2. 原生 addon loader：两项固定 framework 路径及 NodeMobile 头文件/ABI，见 [iOS specialization](../tooling/ios/specialize-runtime.py)。
+3. JSONL、atomic publication 与运行时锁：当前 main-thread publication 合同和最终补丁链。
+4. 虚拟进程、文件系统与 rg 搜索：[process 实现](../runtime/ohos/process/index.mjs) 及 workspace/confinement 路由。
+5. 网络 preload、代理、fetch 与 provider streaming：[network bootstrap](../runtime/ohos/net/bootstrap.mjs) 仍严格要求 DSH `0.2.2-rc.1` 和 Undici `8.11.2`。
+6. 附件、原子发布与 ImageIO：[ios-sharp shim](../runtime/ios/image/ios-sharp.cjs) 和 specialization 的精确文本/图像门禁。
+7. composition/profile、import closure 与 capabilities：[compose-runtime.py](../runtime/ohos/package/compose-runtime.py) 仍验证旧 npm lock 和旧版本所有最终 pins。
+8. 生命周期、Worker 环境与可选 guest：[worker-env.mjs](../runtime/ios/process/worker-env.mjs) 及 iOS guest overrides。
+9. 不支持的原生能力说明：Office、SenseVoice、插件管理等；specialization 仍引用新版已移除的 `dsh-office-to-pdf` 路径，需要按新包结构重新适配。
+10. bridge 会话删除及 phone owner/caller：[phone bridge](../runtime/ios/phone/bridge.mjs) 的运行代、session/call 绑定；现有 Android managed-stdio phone caller 验证不等于 iOS native 覆盖。
+
+这些源码仍属于旧默认组合的契约。尚未生成通过上述接缝验证的 alpha.2 iOS `runtime.zip`，不能仅以新版源码可构建或 NodeMobile framework 产出代替运行时组成与整包回归。
+
+## NodeMobile 候选与剩余工作
+
+[NodeMobile 候选来源](../runtime/sources/nodemobile-candidate/source.json) 指向完整 Node `24.22.3` Git 源码与固定 mobile recipe；20 个补丁、overlay、POSIX mode/symlink 和 Git tree 都有检查。当前审核 tree 为 `ac5acdaa0a758cd48944c49ed627c0087d29bdb8`。先前裁剪版 Node dist 输入及未归一化树证据已经废止，不作为发行依据。
+
+[NodeMobile candidate run 46109020282](https://github.com/weishixiao/DSH-Ha/actions/runs/46109020282) 在本页核对时 fullbuild 仍在运行。此前 180 分钟预算在设备静态 slice 完成后、模拟器静态 slice 阶段超时；现预算调至 GitHub-hosted job 的 360 分钟上限。这是构建预算，既不保证完成，也不放宽编译错误、源码 tree 或产物检查。只在完整构建成功时上传候选 framework，失败时的诊断 metadata 不作为可安装产物。
+
+当前尚未完成：新版候选进入默认移动链、全部必要补丁的新 pins、匹配 framework 的完整 IPA 回归，以及 iOS 17.1 目标设备安装与运行验证。热更新仍是方案讨论，尚未实现或部署新版引擎热更新通道。
+
+English: the verified unsigned IPA uses the existing mobile engine. Vendored alpha.2 source builds and individual patch candidates are upgrade evidence, not a deployed mobile upgrade. The NodeMobile candidate is still building; no target-device or hot-update completion is claimed.

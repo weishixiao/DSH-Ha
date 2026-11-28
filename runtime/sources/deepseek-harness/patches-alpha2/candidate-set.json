@@ -1,0 +1,233 @@
+{
+  "schema": 1,
+  "sourceSha256": "502aef27d684159e33a7c8c75a7815942a26ab64f375d0d164e6a28a01c2496f",
+  "metadata": [
+    {
+      "path": "jsonl-frozen-live-event.json",
+      "sha256": "4e231c04773438cd152cdd9bb70b2b0893218abacd6331b2d9e905b3ac758901"
+    },
+    {
+      "path": "atomic-claim-write-failure.json",
+      "sha256": "03bdd200e03716f34f73abbb5f86831dc67909246b1a17746ea1d7b36d042e5a"
+    },
+    {
+      "path": "session-id-membership.json",
+      "sha256": "9cf16d5f878866f99749859c5eb753ba7c6a7f3736d4fad132c9cd747cdab9f5"
+    },
+    {
+      "path": "phone-caller.json",
+      "sha256": "1f636fa3e1aa08bfe07079a460cc058d41458287d507f5111c9738acc6d02e68"
+    }
+  ],
+  "patches": [
+    {
+      "patch": "jsonl-header-first-read.diff",
+      "patchSha256": "5ec80b9361c8bcfc6a92080596d29c34dc7ba8f95547d995d076e6fa35858402",
+      "files": [
+        {
+          "target": "node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js",
+          "beforeSha256": "0b1c7fa6cd203b86a8f8109041b70918e9e3fc4087f23ed234ee8c7fbbb9db41",
+          "afterSha256": "02fe1fc010c8bd45e98b4429d7287a7161f3d3b817e8650f6b3392d5e8f929c2"
+        }
+      ]
+    },
+    {
+      "patch": "jsonl-root-check-retry.diff",
+      "patchSha256": "7a800b7914291560878b719884d18cddcdb1485efb17a25e7527191745a76952",
+      "files": [
+        {
+          "target": "node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js",
+          "beforeSha256": "02fe1fc010c8bd45e98b4429d7287a7161f3d3b817e8650f6b3392d5e8f929c2",
+          "afterSha256": "31d11bd04317ce14907777c2b21069a5e7482f3ca6000a32b63c4ecad69a26ed"
+        }
+      ]
+    },
+    {
+      "patch": "jsonl-decoder-stream-buffer.diff",
+      "patchSha256": "9f561d99a4a86ea460aa519b566eccbe6f3434c5fc610165a02dea4a537fd366",
+      "files": [
+        {
+          "target": "node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js",
+          "beforeSha256": "31d11bd04317ce14907777c2b21069a5e7482f3ca6000a32b63c4ecad69a26ed",
+          "afterSha256": "271cc0d1d40d786c0f001e696bd0248cf0cf5831d8c751badca8c2edc759c1c4"
+        }
+      ]
+    },
+    {
+      "patch": "jsonl-frozen-live-event.diff",
+      "patchSha256": "5eed00bf1636f84c8537016aa79e2a88c7d3a20f3c95bb0162f6b5655b996ec1",
+      "files": [
+        {
+          "target": "node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js",
+          "beforeSha256": "271cc0d1d40d786c0f001e696bd0248cf0cf5831d8c751badca8c2edc759c1c4",
+          "afterSha256": "580326a6b51ba2dbcdf32d744ef15a0fbc59b35f8ca9ff87125202727413e3f3"
+        }
+      ]
+    },
+    {
+      "patch": "atomic-claim-write-failure.diff",
+      "patchSha256": "56feb72708d0bea15a2d202aba23677ef39bee87cadbbf58a7598d4bde29a12d",
+      "files": [
+        {
+          "target": "node_modules/@deepseek-ai/dsh-atomic-write/lib/index.js",
+          "beforeSha256": "2c8c540cafa3ba1b19c05d88aee18b334658608cbafb2bb4a502e9d4d47349a3",
+          "afterSha256": "6d8082578bf01e68be52ed8005672063130f7cf5a5dd7a8f2818d35db1a35a9f"
+        }
+      ]
+    },
+    {
+      "patch": "session-id-membership.diff",
+      "patchSha256": "1e20c6f628631484d1b0f1326a2104b5862676a268e00568fa0e94c7a402e845",
+      "files": [
+        {
+          "target": "node_modules/@deepseek-ai/dsh-session-query/lib/index.js",
+          "beforeSha256": "0fb9f6cf49c88e5278c8a43a1a3eeb2c1a78a92e8810d395d359a8697785728a",
+          "afterSha256": "90061eea1f09d58eb839e8da028d1c18af21a230fc145c811393fe33c21bd36c"
+        }
+      ]
+    },
+    {
+      "patch": "phone-caller.diff",
+      "patchSha256": "6c0a63b177bb19bd9c0896fde3dcd850295fe6c52e564f239e944da48631cbba",
+      "files": [
+        {
+          "target": "node_modules/@deepseek-ai/dsh-tools/lib/pipeline.js",
+          "beforeSha256": "c4dc00730c2ffd255ee78976cacf757a1629f55db865834e525eb30ea2dac2d0",
+          "afterSha256": "bcedb0f90e862a4686acad514fa73f617e922306d4b3a194b4fb2f8320f75636"
+        },
+        {
+          "target": "node_modules/@deepseek-ai/dsh-tool-executor-ptc/lib/_chunks/ptc-calls-B2yhcs6M.js",
+          "beforeSha256": "f4df05be885f1a39b0a4b3c6e099aca255212e8c63cf995eae3e8bdd263c579e",
+          "afterSha256": "1b12b8286fb8c0852ab637ebcec1b5b51fc60976af76e0c46aa6d16a174f06ab"
+        },
+        {
+          "target": "node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js",
+          "beforeSha256": "ae525356b10aa3af4a009a1bb23accc69c94ad735770ef9040f965e7daa8404b",
+          "afterSha256": "a9d2d8be05e8bd1d0a1fecf39861ffe50ab092a4019267c8130ab2f4645bb1eb"
+        },
+        {
+          "target": "node_modules/@deepseek-ai/dsh-tools/lib/types/contracts.d.ts",
+          "beforeSha256": "1fd69b43c0062cfaf46bbdb76c11cdff26bfc03361ad6922923e509c8448deb7",
+          "afterSha256": "8cead75ff16604715f86b07c83e4ca94a664d126f3dc61aa82b31dcd5a7f0eb1"
+        },
+        {
+          "target": "node_modules/@deepseek-ai/dsh-mcp-client/lib/types/index.d.ts",
+          "beforeSha256": "644fcd260b2583b5cca923b8712ee5f0490e2b1753e63a07539a06fdb3edd0d7",
+          "afterSha256": "d2123245e128c0c4f738c6da200c8faa8f60ad7a837ff5ec48efabb9c540933f"
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "path": "runtime/sources/deepseek-harness/patches-alpha2/atomic-claim-boundaries.test.mjs",
+      "sha256": "7f518a003052ad9e30c23f88d3c2f75163a55ed7992dd0a40fab9a37dea0ce23"
+    },
+    {
+      "path": "runtime/sources/deepseek-harness/patches-alpha2/ios-phone-api.test.mjs",
+      "sha256": "8408edb241c8679355ce0a4152c37bcde2a875c9ba71d33516b9b99c1f84d0cb"
+    },
+    {
+      "path": "runtime/sources/deepseek-harness/patches-alpha2/jsonl-decoder-boundaries.test.mjs",
+      "sha256": "d3757a593e561d2e8bb8c19abe5f5eddc3279079372996ae2cb2d3e6da294015"
+    },
+    {
+      "path": "runtime/sources/deepseek-harness/patches-alpha2/jsonl-frozen-boundaries.test.mjs",
+      "sha256": "12cac769753af8261619d949fbbf2bf168326e5a771df96403a048437dca7793"
+    },
+    {
+      "path": "runtime/sources/deepseek-harness/patches-alpha2/jsonl-header-boundaries.test.mjs",
+      "sha256": "8f8c76bbc4e9c6afcab3942b6668206f2d0cd0615b6c07239c5247db70d16f67"
+    },
+    {
+      "path": "runtime/sources/deepseek-harness/patches-alpha2/phone-caller.test.mjs",
+      "sha256": "1a5d93bcb3c280149cb4b41d560d9e7a50ec8d235724900ec913b2b05ca2a711"
+    },
+    {
+      "path": "runtime/sources/deepseek-harness/patches-alpha2/session-id-membership.test.mjs",
+      "sha256": "9c8613d96e819a07514a4949f8a4a145b399b1370fe297ad81a34d1cb8e1a7b3"
+    },
+    {
+      "path": "runtime/tests/atomic-claim-write-failure.test.mjs",
+      "sha256": "5dff479b1c2484754eda767bbc1516dd4b6eda3a08afc4891a0dcc59778a6b7f"
+    },
+    {
+      "path": "runtime/tests/fixtures/phone-caller-mcp.mjs",
+      "sha256": "dbd54fa4ca7c00c4f2ee637bce4231b5fdf3b964608b8fcd6bf309bf1ef890f3"
+    },
+    {
+      "path": "runtime/tests/jsonl-decoder-stream-buffer.test.mjs",
+      "sha256": "6760aed2d3f18142ac4c0f8125eb5631e8771ec7fe6989080bd6712af54ef754"
+    },
+    {
+      "path": "runtime/tests/jsonl-frozen-live-event.test.mjs",
+      "sha256": "0464a5e0374816895b16682965bd7dc61024f679bae6d7c4754706ede63eb022"
+    },
+    {
+      "path": "runtime/tests/jsonl-header-first-read.test.mjs",
+      "sha256": "ab59a5e6efd3fef1895769762c42fe9e1bdf900a39c825a7072fe828251c4a47"
+    },
+    {
+      "path": "runtime/tests/jsonl-root-check-retry.test.mjs",
+      "sha256": "6bff43094deb800bcdd72b973d3fdbeccaea33d04e0717e8fca98ef114b5bc28"
+    },
+    {
+      "path": "runtime/tests/phone-caller-context.test.mjs",
+      "sha256": "608dcd9cc86dda03ed5ae089daba17b76675e4aece80966936ae6647cbff8b6a"
+    }
+  ],
+  "groups": [
+    {
+      "name": "jsonl",
+      "tests": [
+        "runtime/tests/jsonl-root-check-retry.test.mjs",
+        "runtime/tests/jsonl-header-first-read.test.mjs",
+        "runtime/sources/deepseek-harness/patches-alpha2/jsonl-header-boundaries.test.mjs",
+        "runtime/tests/jsonl-decoder-stream-buffer.test.mjs",
+        "runtime/sources/deepseek-harness/patches-alpha2/jsonl-decoder-boundaries.test.mjs",
+        "runtime/tests/jsonl-frozen-live-event.test.mjs",
+        "runtime/sources/deepseek-harness/patches-alpha2/jsonl-frozen-boundaries.test.mjs"
+      ],
+      "expected": 18
+    },
+    {
+      "name": "atomic-deterministic",
+      "tests": [
+        "runtime/sources/deepseek-harness/patches-alpha2/atomic-claim-boundaries.test.mjs"
+      ],
+      "expected": 6
+    },
+    {
+      "name": "atomic-original",
+      "tests": [
+        "runtime/tests/atomic-claim-write-failure.test.mjs"
+      ],
+      "expected": 7,
+      "linuxRequired": true
+    },
+    {
+      "name": "membership",
+      "tests": [
+        "runtime/sources/deepseek-harness/patches-alpha2/session-id-membership.test.mjs"
+      ],
+      "expected": 4
+    },
+    {
+      "name": "phone-caller",
+      "tests": [
+        "runtime/sources/deepseek-harness/patches-alpha2/phone-caller.test.mjs"
+      ],
+      "expected": 4
+    },
+    {
+      "name": "ios-api",
+      "tests": [
+        "runtime/sources/deepseek-harness/patches-alpha2/ios-phone-api.test.mjs"
+      ],
+      "expected": 4
+    }
+  ],
+  "extraCopiedConsumers": [
+    "dsh-tool-executor-native"
+  ]
+}
