@@ -57,14 +57,29 @@ class Candidate(unittest.TestCase):
             member = tarfile.TarInfo('root/link')
             member.type = tarfile.SYMTYPE
             member.linkname = '../LICENSES/'
-            filtered = tarfile.data_filter(member, str(root))
+            filtered = candidate.source_archive_filter(member, str(root))
             self.assertEqual(filtered.linkname.replace('\\', '/'), posixpath.normpath(member.linkname))
+            # Older Python data filters retain the original trailing slash.
+            with patch.object(candidate.tarfile, 'data_filter', side_effect=lambda entry, dest: entry):
+                retained = candidate.source_archive_filter(member, str(root))
+                self.assertEqual(retained.linkname, '../LICENSES')
+                hardlink = member.replace()
+                hardlink.type = tarfile.LNKTYPE
+                self.assertEqual(candidate.source_archive_filter(hardlink, str(root)).linkname, '../LICENSES/')
             if os.name != 'nt':
                 archive = root / 'source.tar.gz'
                 with tarfile.open(archive, 'w:gz') as bundle:
                     bundle.addfile(member)
                 extracted = candidate.extract(archive, root / 'out')
                 self.assertEqual(os.readlink(extracted / 'link'), '../LICENSES')
+
+    def test_archive_filter_rejects_symlink_outside_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            member = tarfile.TarInfo('root/link')
+            member.type = tarfile.SYMTYPE
+            member.linkname = '../../../outside/'
+            with self.assertRaises(tarfile.LinkOutsideDestinationError):
+                candidate.source_archive_filter(member, directory)
 
     def test_git_attributes_clean_batch_crlf_before_indexing(self):
         git = shutil.which('git')

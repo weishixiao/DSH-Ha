@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import posixpath
 import shutil
 import subprocess
 import tarfile
@@ -31,9 +32,19 @@ def run(argv, cwd, capture=False):
     return result.stdout.strip() if capture else None
 
 
+def source_archive_filter(member, destination):
+    """Keep symlink spelling deterministic across Python data-filter versions."""
+    filtered = tarfile.data_filter(member, destination)
+    if filtered is not None and filtered.issym():
+        filtered = filtered.replace(linkname=posixpath.normpath(filtered.linkname))
+        # Recheck containment after normalization; hardlink handling stays upstream-owned.
+        filtered = tarfile.data_filter(filtered, destination)
+    return filtered
+
+
 def extract(archive, destination):
     with tarfile.open(archive) as bundle:
-        bundle.extractall(destination, filter='data')
+        bundle.extractall(destination, filter=source_archive_filter)
     roots = list(destination.iterdir())
     if len(roots) != 1 or not roots[0].is_dir():
         raise ValueError('Expected a single source root')
