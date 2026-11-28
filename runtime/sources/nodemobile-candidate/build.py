@@ -40,6 +40,14 @@ def extract(archive, destination):
     return roots[0]
 
 
+def validate_source(source):
+    """The recipe targets Git source, not Node's pruned dist release tarball."""
+    for name in ('.gitignore', '.github/workflows/linters.yml', 'src/node_version.h',
+                 'deps/uv/uv.gyp', 'deps/v8/include/v8.h', 'LICENSE'):
+        if not (source / name).is_file():
+            raise ValueError('Incomplete upstream Git source: missing ' + name)
+
+
 def verify_tree(source, pin, git):
     actual = run([git, 'write-tree'], source, capture=True)
     expected = pin.get('expectedTree')
@@ -66,6 +74,7 @@ def main():
             download(pin[name], work / (name + '.tar.gz'))
         recipe = extract(work / 'recipe.tar.gz', work / 'recipe')
         source = extract(work / 'node.tar.gz', work / 'node')
+        validate_source(source)
         run([args.git, 'init', '--quiet'], source)
         run([args.git, 'config', 'core.autocrlf', 'false'], source)
         run([args.git, 'config', 'core.filemode', 'true'], source)
@@ -73,9 +82,16 @@ def main():
         run([args.git, 'add', '-f', '--', '.'], source)
         patches = [line.strip() for line in (recipe / 'patches/series').read_text().splitlines()
                    if line.strip() and not line.startswith('#')]
+        patch_results = []
         for name in patches:
-            print('APPLY', name, flush=True)
-            run([args.git, 'apply', '--index', '--whitespace=nowarn', recipe / 'patches' / name], source)
+            patch = recipe / 'patches' / name
+            stat = run([args.git, 'apply', '--stat', patch], source, capture=True)
+            if not stat:
+                raise ValueError('Patch has no applicable file changes: ' + name)
+            print('APPLY', name, stat, flush=True)
+            run([args.git, 'apply', '--check', '--index', '--whitespace=nowarn', patch], source)
+            run([args.git, 'apply', '--index', '--whitespace=nowarn', patch], source)
+            patch_results.append({'patch': name, 'stat': stat})
         shutil.copytree(recipe / 'mobile-src', source, dirs_exist_ok=True, symlinks=True)
         header = source / 'src/node_mobile_version.h'
         text = header.read_text(encoding='utf-8')
@@ -87,6 +103,7 @@ def main():
         observed = run([args.git, 'write-tree'], source, capture=True)
         receipt = {'recipeCommit': pin['recipeCommit'], 'nodeVersion': pin['nodeVersion'],
                    'source': str(source), 'observedTree': observed, 'patches': patches,
+                   'patchResults': patch_results,
                    'status': 'review-required' if not pin.get('expectedTree') else 'prepared'}
         (work / 'prepared.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8', newline='\n')
         verify_tree(source, pin, args.git)

@@ -3,6 +3,8 @@
 import importlib.util
 import json
 from pathlib import Path
+import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -18,7 +20,33 @@ class Candidate(unittest.TestCase):
         pin = json.loads((HERE / 'source.json').read_text())
         self.assertEqual(pin['nodeVersion'], '24.22.3')
         self.assertIn(pin['recipeCommit'], pin['recipe']['url'])
-        self.assertEqual(pin['node']['sha256'], '4690edccae352134bbe31d844b37898f2a28b2c3d67901d0112fb6c4996d556a')
+        self.assertEqual(pin['node']['sha256'], 'ff9f246c088edbe925e569cf7d686011c94633dc7a606c9f265bd292ccb2dcff')
+        self.assertIn(pin['node']['commit'], pin['node']['url'])
+        self.assertEqual(pin['node']['format'], 'complete-git-tracked-source')
+
+    def test_incomplete_dist_source_fails_before_patch_application(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'README.md').write_text('dist source')
+            with self.assertRaisesRegex(ValueError, 'missing .gitignore'):
+                candidate.validate_source(root)
+
+    def test_indexed_patch_checks_missing_preimage_in_isolated_repository(self):
+        git = shutil.which('git')
+        self.assertIsNotNone(git, 'Git is required for patch input verification')
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            candidate.run([git, 'init', '--quiet'], root)
+            candidate.run([git, 'config', 'core.autocrlf', 'false'], root)
+            diff = root / 'change.patch'
+            diff.write_text('diff --git a/.gitignore b/.gitignore\n--- a/.gitignore\n+++ b/.gitignore\n@@ -1 +1,2 @@\n old\n+mobile\n', encoding='utf-8', newline='\n')
+            with self.assertRaises(subprocess.CalledProcessError):
+                candidate.run([git, 'apply', '--check', '--index', diff], root)
+            (root / '.gitignore').write_text('old\n', newline='\n')
+            candidate.run([git, 'add', '-f', '--', '.gitignore'], root)
+            candidate.run([git, 'apply', '--check', '--index', diff], root)
+            candidate.run([git, 'apply', '--index', diff], root)
+            self.assertEqual((root / '.gitignore').read_text(), 'old\nmobile\n')
 
     def test_tree_gate_requires_exact_reviewed_hash(self):
         with patch.object(candidate, 'run', return_value='a' * 40):
