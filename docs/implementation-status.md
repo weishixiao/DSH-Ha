@@ -37,8 +37,10 @@
 | 目标集合 | 旧补丁数 | 可重放但未登记 pins | 需要移植 |
 |---|---:|---:|---:|
 | Android | 229 | 145 | 84 |
-| OHOS 共享组成链 | 266 | 155 | 111 |
+| OHOS 共享组成链 | 266 | 155 | 110 |
 | iOS | 消费上述共享组成链后另作 iOS 特化 | 不存在单独已验收的新版本 iOS pins 集合 | 另需 iOS 原生接口及 framework 验证 |
+
+OHOS 行的数字是本页编写时用 `python3 -I runtime/lib/engine_source.py assess --prefix <alpha.2 prefix>` 对着当前 prefix 重新测的（`replays-unpinned` 155 / `needs-port` 110 / `upstream-satisfied` 1，合计 266）。旧的 111 把已被 `fs-parent-kind` 决策覆盖的那 1 项也算进“需要移植”，所以这里降到 110，并把该项记在下面。
 
 已复核的分类来源为 [Linux 兼容性报告](<E:/default-workspace/artifacts/engine-compat-linux/mobile-compatibility.json>)。当前 [上游已满足决策](../runtime/sources/deepseek-harness/mobile-patch-decisions.json) 有 **1 项**：`fs-parent-kind`，记录原回归 12 项通过、无跳过，并绑定源码、补丁、测试及 prefix 摘要；这与候选移植数分别统计。
 
