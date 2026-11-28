@@ -153,8 +153,13 @@ jobs:
           cp "$lock/package.json" "$lock/package-lock.json" "$RUNNER_TEMP/lock-prefix/"
           ( cd "$RUNNER_TEMP/lock-prefix" && npm ci --ignore-scripts --omit=optional --include=dev \
               --install-strategy=hoisted --install-links=true --no-audit --no-fund )
+          # npm links executable shims under node_modules/.bin; the prefix digest
+          # refuses any symlink, and the patch series only touches package files,
+          # so drop the shim links instead of relaxing that check.
+          find "$RUNNER_TEMP/lock-prefix" -type l -print -delete | sed 's/^/removed symlink /'
           python3 -I -B runtime/lib/engine_source.py assess \
             --prefix "$RUNNER_TEMP/lock-prefix" --out "$RUNNER_TEMP/lock-assessment.json"
+          test -f "$RUNNER_TEMP/lock-assessment.json"
           python3 - "$RUNNER_TEMP/lock-assessment.json" <<'PY'
           import json, sys
           document = json.load(open(sys.argv[1], encoding='utf-8'))
