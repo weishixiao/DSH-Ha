@@ -70,6 +70,8 @@ OHOS 行的数字是本页编写时用 `python3 -I runtime/lib/engine_source.py 
 
 原先写死 `0.2.2-rc.1` 的三处运行时门已改成跟着组成版本走（`8143065`）：[bootstrap.mjs](../runtime/ohos/net/bootstrap.mjs) 改成精确版本对表（`0.2.3-alpha.2`+Undici `8.12.4`、`0.2.2-rc.1`+`8.11.2`，仍是精确匹配），[link-dsh.mjs](../runtime/ohos/process/link-dsh.mjs) 改为要求三个 subprocess 包与已安装 CLI 版本一致，[prepare-inputs.py](../runtime/ohos/package/prepare-inputs.py) 的 lock 目录从 `composition.dshVersion` 推导。bootstrap 这一处已实测：改动前对 alpha.2 prefix 报 `ERR_OHOS_NET_DSH_ENTRY`，改动后接受并装上 fetch；把 Undici 换成 `8.11.2` 的不匹配组合仍被拒绝。iOS 侧 Swift 的 `nodeVersion == "24.22.1"` 校验和 `prepare-engine.sh` 的 NodeMobile pin 仍要随 framework 一起改。
 
+**pin 必须在 lock 树上算，不能在 pnpm 闭包上算。** 同一份 alpha.2 源码，`engine_source.py assess` 跑出来的结果会因 prefix 来源不同而变：对 pnpm 闭包是 `155 replays-unpinned / 110 needs-port / 1 upstream-satisfied`，对用 `runtime/locks/dsh-0.2.3-alpha.2` 做的 `npm ci` 树是 `153 / 113 / 0`。有 5 个补丁状态不同，其中 `fs-parent-kind`（已记录为 upstream-satisfied）在 npm-ci 树上其实是 `needs-port`——因为 npm 与 pnpm 解析出的传递依赖版本不同（实测 600 vs 660 个包、68 个同名不同版本）。compose 消费的是 lock 装出来的树，所以后续 pin 与退役结论都要以 lock 树为准，否则会把 pins 记到永远不出现的字节上。
+
 这两份清单现在也由 CI 产出机器证据：`engine-source.yml` 的 `workflow_dispatch` 加了 `migration_report` 开关，打开后在 Linux 构建出的 prefix 上跑两个检查器并上传 `engine-source-migration-gates`。[run 46130022266](https://github.com/weishixiao/DSH-Ha/actions/runs/46130022266)（artifact id `15257377902`）的结果与本地一致：composition `{stale: 2, missing: 2, ok: 2, info: 2}`；seam `{ok: 42, stale-anchor: 21, missing-target: 2}`，按作用域是 diagnostic 31 ok/16 stale/2 missing、attachment 3 ok/4 stale、activity 7 ok/1 stale、preload 1 ok。默认的 `main` 推送不跑这两步，所以不会把还在迁移中的缺口变成红灯。
 
 ## NodeMobile 候选与剩余工作
