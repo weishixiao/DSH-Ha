@@ -1,0 +1,67 @@
+name: Publish iOS IPA
+
+on:
+  workflow_run:
+    workflows: [iOS compile]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: ios-release-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE_RUN: ${{ github.event.workflow_run.id }}
+      SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      # No checkout or artifact code execution: this job only transfers the IPA.
+      - name: Download the successful device build
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run download "$SOURCE_RUN" --repo "$GH_REPO" \
+            --name ios-unsigned-ipa --dir "$RUNNER_TEMP/ios-release"
+          test -s "$RUNNER_TEMP/ios-release/DSH-Ha-unsigned.ipa"
+          unzip -tq "$RUNNER_TEMP/ios-release/DSH-Ha-unsigned.ipa"
+          unzip -Z1 "$RUNNER_TEMP/ios-release/DSH-Ha-unsigned.ipa" \
+            | grep -Fx 'Payload/Runner.app/Info.plist'
+      - name: Publish and verify the IPA asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="ios-$SOURCE_SHA"
+          ipa="$RUNNER_TEMP/ios-release/DSH-Ha-unsigned.ipa"
+          if gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Updating existing release $tag"
+          else
+            gh release create "$tag" --repo "$GH_REPO" --target "$SOURCE_SHA" \
+              --title "DSH-Ha iOS (${SOURCE_SHA:0:7}) — unsigned" \
+              --notes "Unsigned iOS device build. Sign before installation. Source: https://github.com/$GH_REPO/actions/runs/$SOURCE_RUN" \
+              --prerelease --latest=false
+          fi
+          # Dereference either lightweight or annotated tags before uploading.
+          tag_commit="$(gh api "repos/$GH_REPO/commits/$tag" --jq '.sha')"
+          test "$tag_commit" = "$SOURCE_SHA"
+          gh release upload "$tag" "$ipa" --repo "$GH_REPO" --clobber
+          mkdir -p "$RUNNER_TEMP/ios-release-verify"
+          gh release download "$tag" --repo "$GH_REPO" \
+            --pattern DSH-Ha-unsigned.ipa --dir "$RUNNER_TEMP/ios-release-verify"
+          cmp "$ipa" "$RUNNER_TEMP/ios-release-verify/DSH-Ha-unsigned.ipa"
+          url="$(gh release view "$tag" --repo "$GH_REPO" --json url --jq '.url')"
+          printf 'IPA published and download verified: [%s](%s)\n' "$tag" "$url" >> "$GITHUB_STEP_SUMMARY"
+          shasum -a 256 "$ipa" >> "$GITHUB_STEP_SUMMARY"

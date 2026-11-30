@@ -292,6 +292,26 @@ jobs:
           python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-plugin-manager-log-write-all.py \
             --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
             --report "$RUNNER_TEMP/log-write-all-alpha2-validation.json"
+      - name: Validate alpha.2 model defaults and schedule authorization behavior
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-model-defaults.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/model-defaults-alpha2-validation.json"
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-schedule-authorization.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/schedule-authorization-alpha2-validation.json"
+      - name: Verify the retirement registry prototype and rejected evidence
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-retirement.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --record --evidence "$RUNNER_TEMP/retirement-decisions.json"
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-retirement.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --verify \
+            --evidence "$RUNNER_TEMP/retirement-decisions.json"
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test-retirement-negatives.py \
+            --prefix "$RUNNER_TEMP/lock-prefix"
       - name: Keep the lock-tree assessment
         if: always() && inputs.migration_report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -321,6 +341,9 @@ jobs:
             ${{ runner.temp }}/developer-header-alpha2-validation.json
             ${{ runner.temp }}/session-event-admission-alpha2-validation.json
             ${{ runner.temp }}/log-write-all-alpha2-validation.json
+            ${{ runner.temp }}/model-defaults-alpha2-validation.json
+            ${{ runner.temp }}/schedule-authorization-alpha2-validation.json
+            ${{ runner.temp }}/retirement-decisions.json
           if-no-files-found: warn
           retention-days: 14
       - name: Keep the migration gate report

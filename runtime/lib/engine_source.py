@@ -132,11 +132,15 @@ def assess(source, prefix=None, decisions_document=None):
 
 def tree_digest(prefix):
     rows = []
-    for path in sorted(prefix.rglob('*')):
+    for path in prefix.rglob('*'):
         if path.is_symlink():
             raise ValueError('Source prefix contains symlink: ' + str(path))
         if path.is_file() and path.name != 'source-build.json':
             rows.append([path.relative_to(prefix).as_posix(), sha(path)])
+    # Sort by POSIX relative path string: sorted(Path) order differs between
+    # Windows and Linux (case + separator ordering), which would make the same
+    # tree digest platform-dependent.
+    rows.sort(key=lambda row: row[0])
     return hashlib.sha256(json.dumps(rows, separators=(',', ':')).encode()).hexdigest()
 
 

@@ -71,8 +71,6 @@ jobs:
     if: ${{ !inputs.regression_only }}
     runs-on: macos-26
     timeout-minutes: 90
-    permissions:
-      contents: write
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
       FLUTTER_VERSION: 3.47.7
@@ -587,20 +585,6 @@ jobs:
           if-no-files-found: ignore
           compression-level: 0
           retention-days: 14
-
-      # Artifacts are invisible on the Releases page and expire; publish the
-      # unsigned device build there too, so a phone user can see and fetch it.
-      - name: Publish the unsigned IPA to Releases
-        if: ${{ !inputs.regression_only && success() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-        run: |
-          if [ -f "$RUNNER_TEMP/DSH-Ha-unsigned.ipa" ]; then
-            gh release create "ios-${{ github.sha }}" "$RUNNER_TEMP/DSH-Ha-unsigned.ipa" \
-              --title "DSH-Ha iOS ${{ github.ref_name }} (${{ github.sha }}) — unsigned" \
-              --notes "Unsigned device build of main. Sign it (Xcode or an Apple ID tool) before installing on a phone." \
-              --latest=false || echo "::warning title=release::the release already exists or publishing failed"
-          else
-            echo "::warning title=release::no unsigned IPA was produced; nothing to publish"
-          fi
 
       - name: Keep the launch screenshot
         if: ${{ !inputs.regression_only && always() }}
