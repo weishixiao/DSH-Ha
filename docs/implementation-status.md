@@ -94,6 +94,8 @@ OHOS 行的数字是本页编写时用 `python3 -I runtime/lib/engine_source.py 
 
 Direct runtime 也已移植为 [zz-direct-runtime-alpha2.diff](../runtime/sources/deepseek-harness/patches-alpha2/zz-direct-runtime-alpha2.diff)，涉及九个模块。alpha.2 的 `FsTargetKey` 品牌构造已换为 `brandString`，PTY 加载器为 `loadNodePty`；工作目录方法文档与 sandbox-policy 根选择也发生重排。移植保持新版的 session root 优先级、无效根错误、进程取消和 owner 清理流程，只在原 typed boundary 加入 Direct 映射；未改 additional writable grants。九个实际模块语法通过，九项源方法边界测试通过（映射、无Direct对照、symlink/ancestor越界、proot-only、missing目标、cwd回退、executable与取消、policy根选择），prefix字节未变。真实PTY启动与设备验证尚未执行。`validate-direct-runtime.py` 已接入lock树CI；九份候选的有序扫描为 **163 applies / 103 blocked**，下一条为 `zzz-config-editor-path.diff`。其alpha.2 ConfigEditor使用 `parseEntryYaml` 取代旧 `yaml.load`，下轮须保留新的Context root与恢复流程并复用boot parser。
 
+配置编辑器路径补丁已移植为 [zzz-config-editor-path-alpha2.diff](../runtime/sources/deepseek-harness/patches-alpha2/zzz-config-editor-path-alpha2.diff)：alpha.2 使用 `parseEntryYaml` 取代旧 `yaml.load`，候选改为 boot 的 `parsePatchList` 并导出该函数，保留新 `Context.root`、写入和回滚代码。真实 boot 与 ConfigEditor 模块能共同导入；9 项 parser 回归通过，包括中文/空格、绝对/相对/URL/包名、insert+edit identity、后续覆盖、嵌套组、literal assertion、!!js和异常输入。两个模块语法通过、prefix unchanged；检查器 `validate-config-editor-path.py` 已接入 migration_report。完整Host热重载/失败回滚未在这组测试中执行。十份候选有序扫描 **164 applies /102 blocked**，下一条 `zzz-title-cache-refresh.diff`；alpha.2 已将 listMetadata reader 所有权移到 sessionQuery，移植不可恢复旧字段或覆盖新版列表逻辑。
+
 ## NodeMobile 候选与剩余工作
 
 [NodeMobile 候选来源](../runtime/sources/nodemobile-candidate/source.json) 指向完整 Node `24.22.3` Git 源码与固定 mobile recipe；20 个补丁、overlay、POSIX mode/symlink 和 Git tree 都有检查。当前审核 tree 为 `ac5acdaa0a758cd48944c49ed627c0087d29bdb8`。先前裁剪版 Node dist 输入及未归一化树证据已经废止，不作为发行依据。
