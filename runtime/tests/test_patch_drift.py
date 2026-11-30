@@ -100,6 +100,20 @@ class PatchDrift(unittest.TestCase):
             port_map.write_text('first.diff=candidate.diff\n', encoding='utf-8')
             self.assertEqual(self.drift.load_ports(port_map, repo), {'first.diff': root / 'candidate.diff'})
 
+    def test_repeated_file_headers_do_not_silently_discard_earlier_hunks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            repo, prefix = self.fixture(root, second_diff_matches=True)
+            candidate = root / 'repeated.diff'
+            candidate.write_text(
+                '--- a/lib/x.js\n+++ b/lib/x.js\n@@ -1 +1 @@\n-old line\n+first line\n'
+                '--- a/lib/x.js\n+++ b/lib/x.js\n@@ -1 +1 @@\n-first line\n+second line\n',
+                encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'Repeated file headers'):
+                self.drift.walk(self.drift.load_rtbuild(repo), repo, prefix, 'ohos',
+                                ports={'first.diff': candidate})
+            self.assertEqual((prefix / 'lib/x.js').read_text(), 'old line\n')
+
     def test_unknown_stop_is_an_error(self):
         with tempfile.TemporaryDirectory() as directory:
             repo, prefix = self.fixture(Path(directory), second_diff_matches=True)

@@ -67,6 +67,9 @@ def walk(rtbuild, repo, prefix, target, *, ports=None, stop_before=None,
         source = ports.get(name, repo / 'runtime/patches' / name)
         text = source.read_text(encoding='utf-8')
         parsed = rtbuild.parse_unified_diff(text)
+        paths = [relative for relative, _ in parsed]
+        if len(paths) != len(set(paths)):
+            raise ValueError('Repeated file headers in patch; merge hunks under one header: ' + name)
         staged = {}
         problem = None
         for relative, hunks in parsed:
