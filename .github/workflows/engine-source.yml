@@ -250,6 +250,18 @@ jobs:
           python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-session-deletion.py \
             --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
             --report "$RUNNER_TEMP/deletion-alpha2-validation.json"
+      - name: Validate alpha.2 MCP resource scope lookup on the lock tree
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-mcp-resource-lookup.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/mcp-lookup-alpha2-validation.json"
+      - name: Record and validate lock-tree upstream-satisfied evidence
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-lock-upstream.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --record --evidence "$RUNNER_TEMP/lock-upstream-decisions.json"
       - name: Keep the lock-tree assessment
         if: always() && inputs.migration_report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -271,6 +283,8 @@ jobs:
             ${{ runner.temp }}/glob-alpha2-validation.json
             ${{ runner.temp }}/input-recovery-alpha2-validation.json
             ${{ runner.temp }}/workspace-grant-alpha2-validation.json
+            ${{ runner.temp }}/mcp-lookup-alpha2-validation.json
+            ${{ runner.temp }}/lock-upstream-decisions.json
           if-no-files-found: warn
           retention-days: 14
       - name: Keep the migration gate report
