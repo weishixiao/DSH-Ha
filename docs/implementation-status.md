@@ -100,6 +100,8 @@ Direct runtime 也已移植为 [zz-direct-runtime-alpha2.diff](../runtime/source
 
 [zzzz-plugin-config-readability-alpha2.diff](../runtime/sources/deepseek-harness/patches-alpha2/zzzz-plugin-config-readability-alpha2.diff) 已移植三模块：boot只读退休bundle过滤与ConfigEditor.canWrite沿用原逻辑，webserver改在新版HTTP admission拒绝分支仅为插件配置503写JSON，保留route候选的Peer/abort和其他HTTP/upgrade路径。11项真实文件canWrite/readOnly回归与10项实际WebServer监听器回归通过（含HEAD、精确子树边界、401/503区分）；旧测试profile.overlays夹具已按alpha.2改为overlayPaths真实文件。三模块语法、独立应用和候选叠加通过，prefix unchanged；`validate-plugin-config-readability.py`已接入Linux lock CI。十二份候选有序扫描为 **167 applies /99 blocked**，首阻断为 `zzzzzz-session-deletion.diff`（JSONL persistence hunk3）。尚未核验完整Host和设备；composition/pins仍未改。
 
+会话删除候选 [zzzzzz-session-deletion-alpha2.diff](../runtime/sources/deepseek-harness/patches-alpha2/zzzzzz-session-deletion-alpha2.diff) 已通过九模块语法、独立应用与有序链验证；十三份候选扫描 **171 applies /95 blocked**，首阻断 `zzzzzzz-atomic-claim-write-failure.diff`。移植保留新JSONL parentSource种子append/flush/close流程、listed identity/revision、agent lifetimeSignal；factory已不再传parentAgent，改用companion现有 `assertParent(session.header)` 检查父会话；projection guard上下文收窄以兼容前序refresh方法。8项实际源码方法回归通过。独立硬链接测试prefix已按31条前序patch应用并复制删除companion，每次写入原子replace，原prefix未改。Windows运行完整core/inbox/inherited时目录fsync报EPERM并停止，**完整持久化/租约删除尚未验证**；未放宽目录同步。`validate-session-deletion.py` 在POSIX构造隔离树运行原三套测试，Windows明确报告未运行，CI失败仍上传报告；等待Linux结果再判断完整删除兼容性。
+
 ## NodeMobile 候选与剩余工作
 
 [NodeMobile 候选来源](../runtime/sources/nodemobile-candidate/source.json) 指向完整 Node `24.22.3` Git 源码与固定 mobile recipe；20 个补丁、overlay、POSIX mode/symlink 和 Git tree 都有检查。当前审核 tree 为 `ac5acdaa0a758cd48944c49ed627c0087d29bdb8`。先前裁剪版 Node dist 输入及未归一化树证据已经废止，不作为发行依据。

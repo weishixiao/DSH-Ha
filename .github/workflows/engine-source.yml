@@ -214,8 +214,14 @@ jobs:
           python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-plugin-config-readability.py \
             --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
             --report "$RUNNER_TEMP/readability-alpha2-validation.json"
-      - name: Keep the lock-tree assessment
+      - name: Validate alpha.2 deletion lifecycle and writer leases
         if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-session-deletion.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/deletion-alpha2-validation.json"
+      - name: Keep the lock-tree assessment
+        if: always() && inputs.migration_report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: engine-source-lock-assessment
@@ -229,6 +235,7 @@ jobs:
             ${{ runner.temp }}/config-editor-alpha2-validation.json
             ${{ runner.temp }}/title-cache-alpha2-validation.json
             ${{ runner.temp }}/readability-alpha2-validation.json
+            ${{ runner.temp }}/deletion-alpha2-validation.json
           if-no-files-found: warn
           retention-days: 14
       - name: Keep the migration gate report
