@@ -1,0 +1,12 @@
+--- a/node_modules/@deepseek-ai/dsh-client-hmr/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-client-hmr/lib/index.js
+@@ -135,6 +135,9 @@
+ 			const follower = new Follower(principalOf(this.ctx.invocation));
+ 			this.followers.add(follower);
+ 			const abort = () => {
++				// A transport may stop requesting frames after disconnecting. Do not
++				// retain its closed follower until the generator resumes its finally.
++				this.followers.delete(follower);
+ 				follower.close();
+ 			};
+ 			signal.addEventListener("abort", abort, { once: true });

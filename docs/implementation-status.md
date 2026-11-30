@@ -84,6 +84,14 @@ OHOS 行的数字是本页编写时用 `python3 -I runtime/lib/engine_source.py 
 
 另修复一个实际特化回归：共享网络 bootstrap 在 `8143065` 改为版本对表后，iOS `DIAGNOSTIC_EDITS` 仍寻找旧的完整版本文案，实际输入触发 `ValueError: iOS diagnostic differs from composed input: runtime/ohos/net/bootstrap.mjs`。现按当前固定文案做精确替换，DSH/Undici 版本对表和错误码保持原样。新增真实源文件回归测试先红后绿，并接入 iOS compile；该测试加 seam/patch-drift 测试共 8 项通过。这仅证明该锚点修复，完整 iOS prepare/compile 结果仍以 CI 为准。
 
+### 后续客户端移植（2026-11-30）
+
+- [client-hmr-closed-response-alpha2.diff](../runtime/sources/deepseek-harness/patches-alpha2/client-hmr-closed-response-alpha2.diff) 将旧 SSE 已断开订阅保护迁移到 Remote `follow(signal)`：取消立即从 followers 集合移除，避免 generator 停在 baseline yield 后不再恢复时持续保留/接收帧。新增真实方法回归在 pristine 上 **6 pass / 1 fail**，移植后 **7 pass / 0 fail**，同时保留原 finally、close 与 Peer principal 路径。未退役/删除旧补丁。
+- [client-modules-manifest-read-alpha2.diff](../runtime/sources/deepseek-harness/patches-alpha2/client-modules-manifest-read-alpha2.diff) 复用定位时第一次读取的 manifest，同时保留 alpha.2 的 unreadable-manifest catch。文件在两次读取间被替换的回归在 pristine 复现，移植后元数据快照与 malformed child/ancestor 两项测试通过。
+- [web-composer-mobile-newline-alpha2.diff](../runtime/sources/deepseek-harness/patches-alpha2/web-composer-mobile-newline-alpha2.diff) 针对压缩版客户端的唯一 Enter callback 位置插入原移动换行条件，其余 bundle 字节保持原样。Acorn 解析实际 bundle 回调后执行的 7 项测试通过：移动换行、Ctrl/Meta 加速提交、桌面提交、弹层、IME/Shift 与 repeat/不可提交。pristine 移动 Enter 用例先失败。
+
+三份候选均通过语法与有序链验证，原 prefix 未改；`validate-hmr-closed-response.py` / `validate-client-ports.py` 已接入 opt-in lock 树 CI，并输出 before/after/patch/test 摘要与回归日志。八份候选替换后的扫描为 **162 applies / 104 blocked**，首个阻断前移到 `zz-direct-runtime.diff`（`dsh-fs-local/lib/index.js` hunk2）。正式 composition/pins 仍未改变，完整链与 alpha.2 iOS runtime.zip 尚未完成。
+
 ## NodeMobile 候选与剩余工作
 
 [NodeMobile 候选来源](../runtime/sources/nodemobile-candidate/source.json) 指向完整 Node `24.22.3` Git 源码与固定 mobile recipe；20 个补丁、overlay、POSIX mode/symlink 和 Git tree 都有检查。当前审核 tree 为 `ac5acdaa0a758cd48944c49ed627c0087d29bdb8`。先前裁剪版 Node dist 输入及未归一化树证据已经废止，不作为发行依据。

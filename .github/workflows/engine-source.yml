@@ -178,6 +178,18 @@ jobs:
           python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-route-guard.py \
             --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
             --report "$RUNNER_TEMP/route-guard-alpha2-validation.json"
+      - name: Validate alpha.2 HMR cancelled-follower cleanup
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-hmr-closed-response.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/hmr-alpha2-validation.json"
+      - name: Validate alpha.2 client manifest and mobile newline ports
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-client-ports.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/client-ports-alpha2-validation.json"
       - name: Keep the lock-tree assessment
         if: inputs.migration_report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -187,6 +199,8 @@ jobs:
             ${{ runner.temp }}/lock-assessment.json
             ${{ runner.temp }}/patch-drift.json
             ${{ runner.temp }}/route-guard-alpha2-validation.json
+            ${{ runner.temp }}/hmr-alpha2-validation.json
+            ${{ runner.temp }}/client-ports-alpha2-validation.json
           if-no-files-found: warn
           retention-days: 14
       - name: Keep the migration gate report
