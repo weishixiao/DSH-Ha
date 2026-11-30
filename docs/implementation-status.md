@@ -102,6 +102,10 @@ Direct runtime 也已移植为 [zz-direct-runtime-alpha2.diff](../runtime/source
 
 会话删除候选 [zzzzzz-session-deletion-alpha2.diff](../runtime/sources/deepseek-harness/patches-alpha2/zzzzzz-session-deletion-alpha2.diff) 已通过九模块语法、独立应用与有序链验证；十三份候选扫描 **171 applies /95 blocked**，首阻断 `zzzzzzz-atomic-claim-write-failure.diff`。移植保留新JSONL parentSource种子append/flush/close流程、listed identity/revision、agent lifetimeSignal；factory已不再传parentAgent，改用companion现有 `assertParent(session.header)` 检查父会话；projection guard上下文收窄以兼容前序refresh方法。8项实际源码方法回归通过。独立硬链接测试prefix已按31条前序patch应用并复制删除companion，每次写入原子replace，原prefix未改。Windows运行完整core/inbox/inherited时目录fsync报EPERM并停止，**完整持久化/租约删除尚未验证**；未放宽目录同步。`validate-session-deletion.py` 在POSIX构造隔离树运行原三套测试，Windows明确报告未运行，CI失败仍上传报告；等待Linux结果再判断完整删除兼容性。
 
+Linux首轮删除验证 [46382420192](https://github.com/weishixiao/DSH-Ha/actions/runs/46382420192) 的接口8项、删除核心24项通过，但真实inbox超时/继承失败，报告prefix未变。原因分别是lock安装 `--omit=optional` 缺少native flock包，以及旧测试引用已改名的experimental-agent-team。验证器现仅在隔离测试prefix按同一lock的URL+SHA512提取平台native包，继承测试临时副本只换新team包名，断言不改；未伪造lease或放松fsync，等待重跑。
+
+下一原子写补丁直接复用历史审核的 `atomic-claim-write-failure.diff`，以 [zzzzzzz-atomic-claim-write-failure-alpha2.diff](../runtime/sources/deepseek-harness/patches-alpha2/zzzzzzz-atomic-claim-write-failure-alpha2.diff) 接入系列替换；两份diff字节完全一致，lock树模块before/after SHA与原metadata完全一致。新增validator `--lock-tree` 核真实repo lock清单而非伪造source-build receipt，默认source-build分支不变；只对检出文本CRLF归一化核test/lock来源，补丁与实际模块仍精确SHA。Windows边界6/6通过，原7项为4pass/1mode差异fail/2Linux-only skip，精确匹配历史平台记录，Linux完整测试仍需CI。十四份候选扫描 **172 applies /94 blocked**，下个 `zzzzzzz-bundle-membership.diff` plugin-manager hunk1。composition与pins仍未改。
+
 ## NodeMobile 候选与剩余工作
 
 [NodeMobile 候选来源](../runtime/sources/nodemobile-candidate/source.json) 指向完整 Node `24.22.3` Git 源码与固定 mobile recipe；20 个补丁、overlay、POSIX mode/symlink 和 Git tree 都有检查。当前审核 tree 为 `ac5acdaa0a758cd48944c49ed627c0087d29bdb8`。先前裁剪版 Node dist 输入及未归一化树证据已经废止，不作为发行依据。

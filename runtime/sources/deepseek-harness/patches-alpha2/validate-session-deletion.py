@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Validate deletion source seams; POSIX additionally exercises real lifecycle/leases."""
 import argparse
+import base64
+import io
+import platform
+import tarfile
+import urllib.request
 import hashlib
 import importlib.util
 import json
@@ -23,6 +28,39 @@ def run(command,env):
         return {'command':command,'exitCode':124,'stdout':text(exc.stdout),'stderr':text(exc.stderr),'timedOut':True}
 
 
+def provision_native_lock(prefix, isolated):
+    if platform.system() != 'Linux' or platform.machine() not in ('x86_64', 'aarch64'):
+        raise ValueError('Native deletion lease test requires reviewed Linux architecture')
+    cpu = 'x64' if platform.machine() == 'x86_64' else 'arm64'
+    relative = 'node_modules/@deepseek-ai/node-addon-system-linux-' + cpu
+    lock = json.loads((prefix / 'package-lock.json').read_text(encoding='utf-8'))
+    entry = lock['packages'][relative]
+    destination = isolated / relative
+    if destination.exists():
+        return {'package': relative, 'provisioned': False}
+    with urllib.request.urlopen(entry['resolved'], timeout=30) as response:
+        payload = response.read()
+    algorithm, encoded = entry['integrity'].split('-', 1)
+    if algorithm != 'sha512' or base64.b64encode(hashlib.sha512(payload).digest()).decode() != encoded:
+        raise ValueError('Native optional dependency integrity differs from lock')
+    destination.mkdir(parents=True)
+    with tarfile.open(fileobj=io.BytesIO(payload), mode='r:gz') as bundle:
+        for member in bundle.getmembers():
+            name = Path(member.name)
+            if not name.parts or name.parts[0] != 'package' or member.issym() or member.islnk():
+                raise ValueError('Unexpected native package tar member')
+            target = destination.joinpath(*name.parts[1:])
+            if not target.resolve().is_relative_to(destination.resolve()):
+                raise ValueError('Native package tar path escapes')
+            if member.isdir(): target.mkdir(parents=True, exist_ok=True)
+            elif member.isfile():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with bundle.extractfile(member) as source: target.write_bytes(source.read())
+                target.chmod(member.mode)
+            else: raise ValueError('Unsupported native package member')
+    return {'package': relative, 'provisioned': True, 'integrity': entry['integrity']}
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--prefix',type=Path,required=True);p.add_argument('--node',required=True);p.add_argument('--report',type=Path,required=True)
@@ -31,7 +69,7 @@ def main():
     if version!='0.2.3-alpha.2':p.error('requires alpha.2 lock prefix')
     spec=importlib.util.spec_from_file_location('deletion_rtbuild',REPO/'runtime/lib/rtbuild.py')
     rt=importlib.util.module_from_spec(spec);spec.loader.exec_module(rt)
-    patch=HERE/'zzzzzz-session-deletion-alpha2.diff'; originals={}; syntax=[]; tests=[];applied=[]
+    patch=HERE/'zzzzzz-session-deletion-alpha2.diff'; originals={}; syntax=[]; tests=[];applied=[];native=None
     with tempfile.TemporaryDirectory(prefix='alpha2-deletion-') as temporary:
         root=Path(temporary);modules=root/'modules';modules.mkdir()
         for relative,hunks in rt.parse_unified_diff(patch.read_text(encoding='utf-8')):
@@ -59,15 +97,24 @@ def main():
                 if name=='zzzzzz-session-deletion.diff':break
             companion=isolated/'node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/dsh-go-deletion.mjs'
             shutil.copyfile(REPO/'runtime/session-deletion/core.mjs',companion)
+            native = provision_native_lock(prefix, isolated)
             env['DSH_PREFIX']=str(isolated)
             for name in ('session-deletion-core.test.mjs','session-deletion-inbox.test.mjs','session-deletion-inherited.test.mjs'):
-                tests.append(run([args.node,'--test','--test-reporter=tap',str(REPO/'runtime/tests'/name)],env))
+                test_path = REPO/'runtime/tests'/name
+                if name == 'session-deletion-inherited.test.mjs':
+                    text = test_path.read_text(encoding='utf-8')
+                    old = "await load('dsh-experimental-agent-team', 'lib/types/projection.js')"
+                    if text.count(old) != 1: raise ValueError('Inherited test fixture team import changed')
+                    test_path = root / name
+                    test_path.write_text(text.replace(old, "await load('dsh-agent-team', 'lib/types/projection.js')"), encoding='utf-8')
+                tests.append(run([args.node,'--test','--test-reporter=tap',str(test_path)],env))
     unchanged=all((prefix/rel).read_bytes()==raw for rel,raw in originals.items())
     passed=unchanged and len(syntax)==9 and all(row['exitCode']==0 for row in syntax+tests)
     result={'schema':1,'dshVersion':version,'passed':passed,'prefixUnchanged':unchanged,
             'patchSha256':hashlib.sha256(patch.read_bytes()).hexdigest(),
             'companionSha256':hashlib.sha256((REPO/'runtime/session-deletion/core.mjs').read_bytes()).hexdigest(),
             'posixPersistenceTests':'executed' if os.name!='nt' else 'not-run: Windows directory fsync EPERM',
+            'nativeTestDependency':native,'inheritedFixtureAdaptation':'dsh-experimental-agent-team -> dsh-agent-team; assertions unchanged',
             'appliedToIsolatedPrefix':applied,'syntax':syntax,'tests':tests}
     args.report.write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
     print(json.dumps({'passed':passed,'prefixUnchanged':unchanged,'tests':[r['exitCode'] for r in tests],'posixPersistenceTests':result['posixPersistenceTests']}))
