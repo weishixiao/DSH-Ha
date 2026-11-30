@@ -92,6 +92,8 @@ OHOS 行的数字是本页编写时用 `python3 -I runtime/lib/engine_source.py 
 
 三份候选均通过语法与有序链验证，原 prefix 未改；`validate-hmr-closed-response.py` / `validate-client-ports.py` 已接入 opt-in lock 树 CI，并输出 before/after/patch/test 摘要与回归日志。八份候选替换后的扫描为 **162 applies / 104 blocked**，首个阻断前移到 `zz-direct-runtime.diff`（`dsh-fs-local/lib/index.js` hunk2）。正式 composition/pins 仍未改变，完整链与 alpha.2 iOS runtime.zip 尚未完成。
 
+Direct runtime 也已移植为 [zz-direct-runtime-alpha2.diff](../runtime/sources/deepseek-harness/patches-alpha2/zz-direct-runtime-alpha2.diff)，涉及九个模块。alpha.2 的 `FsTargetKey` 品牌构造已换为 `brandString`，PTY 加载器为 `loadNodePty`；工作目录方法文档与 sandbox-policy 根选择也发生重排。移植保持新版的 session root 优先级、无效根错误、进程取消和 owner 清理流程，只在原 typed boundary 加入 Direct 映射；未改 additional writable grants。九个实际模块语法通过，九项源方法边界测试通过（映射、无Direct对照、symlink/ancestor越界、proot-only、missing目标、cwd回退、executable与取消、policy根选择），prefix字节未变。真实PTY启动与设备验证尚未执行。`validate-direct-runtime.py` 已接入lock树CI；九份候选的有序扫描为 **163 applies / 103 blocked**，下一条为 `zzz-config-editor-path.diff`。其alpha.2 ConfigEditor使用 `parseEntryYaml` 取代旧 `yaml.load`，下轮须保留新的Context root与恢复流程并复用boot parser。
+
 ## NodeMobile 候选与剩余工作
 
 [NodeMobile 候选来源](../runtime/sources/nodemobile-candidate/source.json) 指向完整 Node `24.22.3` Git 源码与固定 mobile recipe；20 个补丁、overlay、POSIX mode/symlink 和 Git tree 都有检查。当前审核 tree 为 `ac5acdaa0a758cd48944c49ed627c0087d29bdb8`。先前裁剪版 Node dist 输入及未归一化树证据已经废止，不作为发行依据。
