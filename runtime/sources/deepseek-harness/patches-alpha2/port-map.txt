@@ -30,3 +30,6 @@ zzzzzzzzz-developer-header-lookup.diff=zzzzzzzzz-developer-header-lookup-alpha2.
 zzzzzzzzz-session-event-admission.diff=zzzzzzzzz-session-event-admission-alpha2.diff
 zzzzzzzzzz-plugin-manager-log-write-all.diff=zzzzzzzzzz-plugin-manager-log-write-all-alpha2.diff
 install-log-redaction.diff=install-log-redaction-alpha2.diff
+zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-loader-entry-lifecycle.diff=zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-loader-entry-lifecycle-alpha2.diff
+input-trigger-source-recovery.diff=input-trigger-source-recovery-alpha2.diff
+web-preset-save-freshness.diff=web-preset-save-freshness-alpha2.diff

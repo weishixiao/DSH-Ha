@@ -1,0 +1,17 @@
+--- a/node_modules/@deepseek-ai/cordis-plugin-loader/lib/index.js
++++ b/node_modules/@deepseek-ai/cordis-plugin-loader/lib/index.js
+@@ -608,7 +608,12 @@
+ 		} catch (error) {
+ 			this._reportImport(error);
+ 			return;
+ 		}
++		// Import and patch-context hooks may finish after this entry was disabled or removed.
++		if (this.parent.tree.store[this.options.id] !== this || this.disabled) return;
++		this.parent.ctx.fiber.assertActive();
+ 		const plugin = this.loader.unwrapExports(moduleNamespace);
+ 		await this._patchContext([]);
++		if (this.parent.tree.store[this.options.id] !== this || this.disabled) return;
++		this.parent.ctx.fiber.assertActive();
+ 		this.loader.showLog(this, "apply");
+ 		this.fiber = this.ctx.registry.plugin(plugin, this.options.config, this.getOuterStack);
+ 		this.moduleNamespace = moduleNamespace;
