@@ -226,6 +226,12 @@ jobs:
           python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-bundle-membership.py \
             --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
             --report "$RUNNER_TEMP/membership-alpha2-validation.json"
+      - name: Validate alpha.2 glob metadata retention
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-glob-card-retention.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/glob-alpha2-validation.json"
       - name: Validate alpha.2 deletion lifecycle and writer leases
         if: inputs.migration_report
         run: |
@@ -250,6 +256,7 @@ jobs:
             ${{ runner.temp }}/deletion-alpha2-validation.json
             ${{ runner.temp }}/atomic-lock-alpha2-validation.json
             ${{ runner.temp }}/membership-alpha2-validation.json
+            ${{ runner.temp }}/glob-alpha2-validation.json
           if-no-files-found: warn
           retention-days: 14
       - name: Keep the migration gate report

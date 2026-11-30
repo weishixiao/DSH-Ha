@@ -1,0 +1,17 @@
+--- a/node_modules/@deepseek-ai/dsh-tool-fs-search/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-tool-fs-search/lib/index.js
+@@ -416,12 +416,13 @@
+ * @returns the `paths`-shaped search metadata.
+ */
+ function globSearchMeta(retained, maxMetaBytes) {
+-	return capMetaBytes({
++	const meta = capMetaBytes({
+ 		shape: "paths",
+ 		paths: retained.items.map(detachText),
+ 		truncated: retained.truncated,
+ 		total: retained.seen
+ 	}, maxMetaBytes);
++	return meta.paths.length < meta.total ? structuredClone(meta) : meta;
+ }
+ /** Whether `value` is a valid {@link SearchLineMatch} (defensive narrowing from opaque `meta`). */
+ function isSearchLineMatch(value) {
