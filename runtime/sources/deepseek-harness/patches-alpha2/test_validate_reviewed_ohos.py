@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Failure-path tests for the reviewed OHOS acceptance runner (no runtime writes)."""
+import contextlib
+import importlib.util
+import io
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.dont_write_bytecode = True
+SPEC = importlib.util.spec_from_file_location('reviewed_ohos', Path(__file__).with_name('validate-reviewed-ohos.py'))
+v = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(v)
+
+
+class ReviewedOhosTests(unittest.TestCase):
+    def test_exact_counts_exit_and_zero_skips(self):
+        good = dict(tests=2, **{'pass': 2, 'fail': 0, 'cancelled': 0, 'skipped': 0, 'todo': 0})
+        self.assertTrue(v.accepted({'exitCode': 0, 'counts': good}, 2))
+        for field in good:
+            self.assertFalse(v.accepted({'exitCode': 0, 'counts': {**good, field: good[field] + 1}}, 2))
+        for code in [1, None, -1]:
+            self.assertFalse(v.accepted({'exitCode': code, 'counts': good}, 2))
+        self.assertFalse(v.accepted({'exitCode': 0}, 2))
+
+    def test_tap_requires_each_summary_exactly_once(self):
+        text = '\n'.join('# %s %d' % (k, n) for k, n in [('tests', 2), ('pass', 2), ('fail', 0), ('cancelled', 0), ('skipped', 0), ('todo', 0)])
+        self.assertEqual(v.counts(text)['tests'], 2)
+        for bad in ['', '# tests 2\n', text + '\n# tests 2\n']:
+            with self.assertRaises(ValueError):
+                v.counts(bad)
+
+    def test_clean_environment_excludes_injection_and_credentials(self):
+        with patch.dict(os.environ, {'PATH': 'fixture', 'NODE_OPTIONS': '--import evil', 'DSH_PREFIX': 'evil',
+                                     'OHOS_TEST_DSH_PREFIX': 'evil', 'API_KEY': 'fixture-secret',
+                                     'NODE_V8_COVERAGE': 'evil', 'NODE_COMPILE_CACHE': 'evil', 'HTTP_PROXY': 'evil'}, clear=True):
+            self.assertEqual(v.clean_environment(), {'PATH': 'fixture'})
+
+    def test_fingerprint_detects_add_remove_and_mutation(self):
+        with tempfile.TemporaryDirectory() as root:
+            p = Path(root)
+            empty = v.fingerprint(p)
+            (p / 'x').write_bytes(b'one')
+            one = v.fingerprint(p)
+            (p / 'x').write_bytes(b'two')
+            self.assertNotEqual(one, v.fingerprint(p))
+            (p / 'x').unlink()
+            self.assertEqual(empty, v.fingerprint(p))
+
+    def test_absolute_paths_only(self):
+        with self.assertRaises(Exception):
+            v.absolute('relative')
+
+    def test_complete_staging_and_stop_before_contract(self):
+        class Chain:
+            def walk(self, rt, repo, prefix, target, **kwargs):
+                self.kwargs = kwargs
+                kwargs['overlay_out'].update({'a.js': 'before-a', 'b.cjs': 'before-b'})
+                return [{'patch': 'predecessor', 'status': 'blocked'}]
+        class Runtime:
+            def parse_unified_diff(self, text):
+                return [('a.js', [('before-a', 'after-a')]), ('b.cjs', [('before-b', 'after-b')])]
+            def apply_hunks(self, raw, hunks, label):
+                old, new = hunks[0]
+                if old != raw:
+                    raise SystemExit('bad hunk')
+                return new
+        with tempfile.TemporaryDirectory() as root:
+            p = Path(root)
+            candidate = p / 'candidate.diff'
+            candidate.write_text('fixture')
+            chain = Chain()
+            overlay, staged, rows = v.stage(chain, Runtime(), p, {}, 'target.diff', candidate)
+            self.assertEqual(staged, {'a.js': 'after-a', 'b.cjs': 'after-b'})
+            self.assertEqual(overlay, staged)
+            self.assertTrue(chain.kwargs['strict_ports'])
+            self.assertEqual(chain.kwargs['stop_before'], 'target.diff')
+            self.assertEqual(rows[0]['status'], 'blocked')
+            with patch.object(Runtime, 'apply_hunks', side_effect=SystemExit('bad hunk')):
+                with self.assertRaises(SystemExit):
+                    v.stage(chain, Runtime(), p, {}, 'target.diff', candidate)
+
+    def test_actual_module_hook_keeps_cjs_format_and_requires_hit(self):
+        script = v.script_for(Path.cwd(), {'node_modules/test.cjs': 'module.exports=1;'},
+                              'node_modules/test.cjs', Path(__file__).resolve())
+        self.assertIn('commonjs', script)
+        self.assertIn('hits!==1', script)
+        self.assertIn('REVIEWED_OHOS_MODULE', script)
+
+    def test_syntax_failure_and_timeout_are_nonzero_acceptance(self):
+        with tempfile.TemporaryDirectory() as root:
+            p = Path(root)
+            with patch.object(v.subprocess, 'run', side_effect=v.subprocess.TimeoutExpired(['node'], 0.1)):
+                result = v.execute(p / 'node', '', p, 0.1)
+            self.assertIsNone(result['exitCode'])
+            self.assertFalse(v.accepted(result, 2))
+
+    def test_main_failures_report_nonzero_with_hashes(self):
+        with tempfile.TemporaryDirectory() as root:
+            p = Path(root)
+            prefix = p / 'prefix'
+            package = prefix / 'node_modules/@deepseek-ai/dsh/package.json'
+            package.parent.mkdir(parents=True)
+            package.write_text(json.dumps({'version': '0.2.3-alpha.2'}))
+            node = p / 'node'
+            node.touch()
+            report = p / 'report.json'
+            argv = ['--prefix', str(prefix), '--node', str(node), '--report', str(report), '--work-dir', str(p / 'work')]
+            for failure in [SystemExit('candidate does not apply'), ValueError('unregistered port')]:
+                with patch.object(v, 'validate', side_effect=failure), contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(v.main(argv), 1)
+                doc = json.loads(report.read_text())
+                self.assertFalse(doc['passed'])
+                self.assertTrue(doc['prefixUnchanged'])
+                self.assertEqual(doc['prefixBeforeSha256'], doc['prefixAfterSha256'])
+                self.assertIn(str(failure), doc['error'])
+
+    def test_main_rejects_output_inside_prefix(self):
+        with tempfile.TemporaryDirectory() as root:
+            p = Path(root)
+            node = p / 'node'
+            node.touch()
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                v.main(['--prefix', str(p), '--node', str(node), '--report', str(p / 'report'), '--work-dir', str(p / 'work')])
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)
