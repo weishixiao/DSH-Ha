@@ -262,6 +262,30 @@ jobs:
           python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-lock-upstream.py \
             --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
             --record --evidence "$RUNNER_TEMP/lock-upstream-decisions.json"
+      - name: Validate alpha.2 pi-ai developer-tool memoized lookup on the lock tree
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-piai-developer-tools.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/piai-devtools-alpha2-validation.json"
+      - name: Validate alpha.2 plugin list index and metadata inventory on the lock tree
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-plugin-list-index.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/plugin-list-index-alpha2-validation.json"
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-plugin-manager-metadata-inventory.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/metadata-inventory-alpha2-validation.json"
+      - name: Validate alpha.2 developer header lookup and session event admission on the lock tree
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-developer-header-lookup.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/developer-header-alpha2-validation.json"
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-session-event-admission.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/session-event-admission-alpha2-validation.json"
       - name: Keep the lock-tree assessment
         if: always() && inputs.migration_report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -285,6 +309,11 @@ jobs:
             ${{ runner.temp }}/workspace-grant-alpha2-validation.json
             ${{ runner.temp }}/mcp-lookup-alpha2-validation.json
             ${{ runner.temp }}/lock-upstream-decisions.json
+            ${{ runner.temp }}/piai-devtools-alpha2-validation.json
+            ${{ runner.temp }}/plugin-list-index-alpha2-validation.json
+            ${{ runner.temp }}/metadata-inventory-alpha2-validation.json
+            ${{ runner.temp }}/developer-header-alpha2-validation.json
+            ${{ runner.temp }}/session-event-admission-alpha2-validation.json
           if-no-files-found: warn
           retention-days: 14
       - name: Keep the migration gate report
