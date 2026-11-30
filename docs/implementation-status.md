@@ -96,6 +96,8 @@ Direct runtime 也已移植为 [zz-direct-runtime-alpha2.diff](../runtime/source
 
 配置编辑器路径补丁已移植为 [zzz-config-editor-path-alpha2.diff](../runtime/sources/deepseek-harness/patches-alpha2/zzz-config-editor-path-alpha2.diff)：alpha.2 使用 `parseEntryYaml` 取代旧 `yaml.load`，候选改为 boot 的 `parsePatchList` 并导出该函数，保留新 `Context.root`、写入和回滚代码。真实 boot 与 ConfigEditor 模块能共同导入；9 项 parser 回归通过，包括中文/空格、绝对/相对/URL/包名、insert+edit identity、后续覆盖、嵌套组、literal assertion、!!js和异常输入。两个模块语法通过、prefix unchanged；检查器 `validate-config-editor-path.py` 已接入 migration_report。完整Host热重载/失败回滚未在这组测试中执行。十份候选有序扫描 **164 applies /102 blocked**，下一条 `zzz-title-cache-refresh.diff`；alpha.2 已将 listMetadata reader 所有权移到 sessionQuery，移植不可恢复旧字段或覆盖新版列表逻辑。
 
+[zzz-title-cache-refresh-alpha2.diff](../runtime/sources/deepseek-harness/patches-alpha2/zzz-title-cache-refresh-alpha2.diff) 已完成四模块移植：保留 alpha.2 的 sessionQuery reader 所有权，不恢复移除的 `listMetadata` 字段，其他刷新/并发逻辑沿用已审查补丁。改造原回归的模块加载方式，让候选仅在临时目录执行、原prefix不改；原 Domain/list/JSON 回归与8组真实磁盘/stat/队列回归全部通过（外部替换、等长+恢复mtime、读后替换、异常数据、排队写/失败写/批量删除等），四模块语法通过。检查器 `validate-title-cache-refresh.py` 已接入Linux lock CI。十一份候选的扫描 **166 applies /100 blocked**，首阻断为 `zzzz-plugin-config-readability.diff` 的webserver hunk1；该补丁与新route-guard共用模块，下一步须在候选叠加状态核对新认证/Peer流程。
+
 ## NodeMobile 候选与剩余工作
 
 [NodeMobile 候选来源](../runtime/sources/nodemobile-candidate/source.json) 指向完整 Node `24.22.3` Git 源码与固定 mobile recipe；20 个补丁、overlay、POSIX mode/symlink 和 Git tree 都有检查。当前审核 tree 为 `ac5acdaa0a758cd48944c49ed627c0087d29bdb8`。先前裁剪版 Node dist 输入及未归一化树证据已经废止，不作为发行依据。
