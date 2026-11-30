@@ -93,7 +93,9 @@ OHOS 行的数字是本页编写时用 `python3 -I runtime/lib/engine_source.py 
 - 两个切片 `ios-arm64`（二进制 93,358,456 字节，sha256 `5c6b013aed824901f70647b263a2200454b7b68b157b3a05f1d6b8b1b50ab550`）与 `ios-arm64-simulator`（93,815,264 字节，sha256 `2337238d37b1896dcad09c4045c7ec429ec1815ee57732f6ad698e29a421b5a9`）；
 - `include/node/node_version.h` 为 **24.22.3**，满足 alpha.2 的 `^24.22.3`；`include/node/node.h` 存在；`Node-LICENSE`/`recipe-LICENSE`/`recipe-NOTICE.md` 齐全。
 
-注意这仍只是候选 framework：它**没有**接入默认链——`tooling/ios/prepare-engine.sh` 仍 pin 24.22.1、`EngineRuntime.swift` 仍要求 `nodeVersion == "24.22.1"`，且 alpha.2 的 iOS `runtime.zip` 还不存在。顺序上要先让 OH 补丁链在 alpha.2 上端到端可应用，再一起改这两处。
+2026-11-30 已再次完整下载并本地核验 artifact `15267986422`：外层 ZIP 62,889,202 字节，SHA-256 `08b4a6a2c73d3ea8f8a7f4f8b87111f2ebe4dc410d6e29673318ade39f3a8d70`；内层 tar、两片二进制摘要与上方一致，导出 `include/node/node.h`、`node_version.h=24.22.3` 及三份许可文件通过，报告 `problems=[]`。framework 自身不带 `Headers/node.h`，构建使用核验过的独立导出 include。
+
+`prepare-engine.sh` 现在按组成 contract 选 NodeMobile，并保留 **24.22.1 / 24.22.3 两个精确 SHA 条目**；新条目正确解开 GitHub ZIP 内的 framework tar、再次校验 tar SHA、复制 notices。Swift 清单 consumer 在同一变更中保留旧版本支持，并只为 DSH `0.2.3-alpha.2` 接受新增的 Node `24.22.3`。24.22.3 的 GitHub artifact 接口需要认证，可由 CI 预先下载，或通过 `DSH_IOS_NODE_MOBILE_ARTIFACT` 传入已完整下载的 ZIP；本地供给同样强制复算固定 SHA。当前 composition 仍为旧版本，所以默认选中的仍是 24.22.1，alpha.2 的完整 iOS `runtime.zip` 尚未产出。Windows 本机未运行 Bash/Swift 编译，Bash 语法检查已接入 macOS iOS compile，完整编译以 CI 为准。
 当前尚未完成：新版候选进入默认移动链、全部必要补丁的新 pins、匹配 framework 的完整 IPA 回归，以及 iOS 17.1 目标设备安装与运行验证。热更新仍是方案讨论，尚未实现或部署新版引擎热更新通道。
 
-English: the verified unsigned IPA uses the existing mobile engine. Vendored alpha.2 source builds and individual patch candidates are upgrade evidence, not a deployed mobile upgrade. The NodeMobile candidate is still building; no target-device or hot-update completion is claimed.
+English: the verified unsigned IPA still uses the old mobile engine. The NodeMobile 24.22.3 framework has been downloaded and verified, and its pin plus matching Swift manifest support are present together; the default composition has not switched. Five alpha.2 patch ports and regression evidence are upgrade progress, not a deployed mobile upgrade. No target-device or hot-update completion is claimed.

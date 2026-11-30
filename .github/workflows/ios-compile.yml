@@ -120,6 +120,11 @@ jobs:
 
       - name: Check where the engine looks for its addons
         run: |
+          bash -n tooling/ios/prepare-engine.sh
+          manifest_test="$(mktemp -d)"
+          cp tooling/ios/tests/runtime_manifest_versions.swift "$manifest_test/main.swift"
+          swiftc app/ios/Runner/EngineRuntime.swift "$manifest_test/main.swift" -o "$manifest_test/check-manifest"
+          "$manifest_test/check-manifest"
           python3 -B tooling/ios/test-native-loader.py -v
           python3 -B tooling/ios/test-network-specialization.py -v
           python3 -B tooling/ios/test-guest-embedding.py -v

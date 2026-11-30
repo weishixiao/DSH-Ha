@@ -13,9 +13,26 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUT="$ROOT/app/ios/Engine"
 WORK="${DSH_IOS_ENGINE_WORK:-$HOME/Library/Caches/dsh-ios-engine}"
 
-NODE_VERSION=24.22.1
-NODE_MOBILE_URL=https://github.com/fogtape/nodejs-mobile/releases/download/v24.22.1-0/nodejs-mobile-ios-24.22.1-0.zip
-NODE_MOBILE_SHA256=3fa1b8fb0720768b01c2e0dae3a17e788476e8c1613a1d9a54e206793b45326e
+PYTHON="${PYTHON:-python3}"
+NODE_VERSION="$("$PYTHON" -c 'import json, sys; print(json.load(open(sys.argv[1]))["nodeVersion"])' \
+  "$ROOT/runtime/ohos/package/composition.json")"
+case "$NODE_VERSION" in
+  24.22.1)
+    NODE_MOBILE_URL=https://github.com/fogtape/nodejs-mobile/releases/download/v24.22.1-0/nodejs-mobile-ios-24.22.1-0.zip
+    NODE_MOBILE_SHA256=3fa1b8fb0720768b01c2e0dae3a17e788476e8c1613a1d9a54e206793b45326e
+    NODE_MOBILE_LAYOUT=framework-zip
+    ;;
+  24.22.3)
+    # Run 46132412391 / artifact 15267986422; verified device + simulator slices.
+    # GitHub artifact downloads require authentication. CI may provision this ZIP
+    # separately and pass DSH_IOS_NODE_MOBILE_ARTIFACT; its hash is still mandatory.
+    NODE_MOBILE_URL=https://api.github.com/repos/weishixiao/DSH-Ha/actions/artifacts/15267986422/zip
+    NODE_MOBILE_SHA256=08b4a6a2c73d3ea8f8a7f4f8b87111f2ebe4dc410d6e29673318ade39f3a8d70
+    NODE_MOBILE_TAR_SHA256=0a0660db1d5d6f0a6d9ad3f5a882282a9b8fe47b355577ba8ee650ad3ab40254
+    NODE_MOBILE_LAYOUT=candidate-artifact
+    ;;
+  *) printf 'No pinned NodeMobile for %s\n' "$NODE_VERSION" >&2; exit 1 ;;
+esac
 ADDON_COMMIT=a58d3599a2e551d7d706d1ff796c9fd4bbaff63c
 ADDON_URL="https://codeload.github.com/deepseek-ai/dsh-node-addon-require-builtin/tar.gz/$ADDON_COMMIT"
 ADDON_SHA256=286616f15e4f12013988e45ad27a69b4968a9f059c8bd351e412505230577948
@@ -27,7 +44,6 @@ case "$(uname -s)-$(uname -m)" in
   *) printf 'Unsupported build host: %s\n' "$(uname -sm)" >&2; exit 1 ;;
 esac
 
-PYTHON="${PYTHON:-python3}"
 "$PYTHON" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' || {
   printf 'prepare-engine needs python3 >= 3.11; set PYTHON to one\n' >&2
   exit 1
@@ -72,7 +88,17 @@ if [[ "$("$NPM" --version)" != "$NPM_VERSION" ]]; then
   NPM="$WORK/npm-$NPM_VERSION/node_modules/.bin/npm"
 fi
 
-fetch "$NODE_MOBILE_URL" "$NODE_MOBILE_SHA256" "$WORK/nodemobile.zip"
+if [[ -n "${DSH_IOS_NODE_MOBILE_ARTIFACT:-}" ]]; then
+  [[ "$(sha256 "$DSH_IOS_NODE_MOBILE_ARTIFACT")" == "$NODE_MOBILE_SHA256" ]] || {
+    printf 'NodeMobile local artifact checksum mismatch\n' >&2
+    exit 1
+  }
+  cp "$DSH_IOS_NODE_MOBILE_ARTIFACT" "$STEP/nodemobile.zip"
+  NODE_MOBILE_ARCHIVE="$STEP/nodemobile.zip"
+else
+  fetch "$NODE_MOBILE_URL" "$NODE_MOBILE_SHA256" "$WORK/nodemobile-$NODE_VERSION.zip"
+  NODE_MOBILE_ARCHIVE="$WORK/nodemobile-$NODE_VERSION.zip"
+fi
 fetch "$ADDON_URL" "$ADDON_SHA256" "$WORK/require-builtin.tar.gz"
 
 # Input preparation refuses an existing directory and a path inside the repository.
@@ -116,7 +142,21 @@ ARCHIVE="$STEP/ios-composed/runtime.zip"
 STAGE="$STEP/Engine"
 mkdir -p "$STAGE/addons/flock" "$STAGE/addons/require-builtin"
 cp "$ARCHIVE" "$STAGE/runtime.zip"
-(cd "$STAGE" && unzip -q "$WORK/nodemobile.zip" 'NodeMobile.xcframework/*' 'include/*')
+if [[ "$NODE_MOBILE_LAYOUT" == framework-zip ]]; then
+  (cd "$STAGE" && unzip -q "$NODE_MOBILE_ARCHIVE" 'NodeMobile.xcframework/*' 'include/*')
+else
+  mkdir -p "$STEP/nodemobile-candidate"
+  unzip -q "$NODE_MOBILE_ARCHIVE" '_temp/NodeMobile-candidate.xcframework.tar.gz' \
+    '_temp/nodemobile/notices/*' -d "$STEP/nodemobile-candidate"
+  candidate="$STEP/nodemobile-candidate/_temp/NodeMobile-candidate.xcframework.tar.gz"
+  [[ "$(sha256 "$candidate")" == "$NODE_MOBILE_TAR_SHA256" ]] || {
+    printf 'NodeMobile candidate tar checksum mismatch\n' >&2
+    exit 1
+  }
+  tar xzf "$candidate" -C "$STAGE" NodeMobile.xcframework include
+  mkdir -p "$STAGE/notices/nodemobile"
+  cp "$STEP/nodemobile-candidate/_temp/nodemobile/notices/"* "$STAGE/notices/nodemobile/"
+fi
 FLOCK="$STEP/inputs/dsh/node_modules/@deepseek-ai/node-addon-system"
 cp "$FLOCK/src/flock.c" "$STAGE/addons/flock/"
 tar xzf "$WORK/require-builtin.tar.gz" --strip-components=3 -C "$STAGE/addons/require-builtin" \
