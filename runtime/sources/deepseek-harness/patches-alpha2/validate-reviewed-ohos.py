@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Strict, read-only acceptance for reviewed MCP and workspace OHOS candidates.
+"""Strict, read-only acceptance for reviewed MCP, workspace and HMR OHOS candidates.
 
 Node registerHooks loads complete predecessor/candidate modules in memory. This
 is finite desktop module acceptance, not a complete OHOS runtime/device gate.
@@ -24,6 +24,8 @@ CASES = {
                         'reviewed-ohos-mcp-start-close.test.mjs', 2),
     'workspace-changes': ('ohos-workspace-changes.diff', 'ohos-workspace-changes-alpha2.diff',
                           'reviewed-ohos-workspace-changes.test.mjs', 2),
+    'client-hmr-idle': ('ohos-client-hmr-idle.diff', 'ohos-client-hmr-idle-alpha2.diff',
+                        'reviewed-ohos-hmr-idle.test.mjs', 4),
 }
 
 
@@ -57,7 +59,7 @@ def counts(output):
 
 
 def accepted(run, expected):
-    return run.get('exitCode') == 0 and run.get('counts') == {
+    return not run.get('error') and run.get('exitCode') == 0 and run.get('counts') == {
         'tests': expected, 'pass': expected, 'fail': 0, 'cancelled': 0, 'skipped': 0, 'todo': 0,
     }
 
@@ -83,7 +85,11 @@ def execute(node, script, work, timeout, *, syntax=False, commonjs=False):
         if not syntax:
             try:
                 result['counts'] = counts(run.stdout)
-            except ValueError as error:
+                records = re.findall(r'^# REVIEWED_OHOS_HOOK (.+)$', run.stdout, re.MULTILINE)
+                if len(records) != 1:
+                    raise ValueError('Missing or duplicate module-hook evidence')
+                result.update(json.loads(records[0]))
+            except (ValueError, json.JSONDecodeError) as error:
                 result['error'] = str(error)
         return result
     except subprocess.TimeoutExpired:
@@ -103,13 +109,14 @@ def script_for(prefix, overlay, target, fixture, *, workspace=False):
     wanted = unquote((prefix / target).as_uri()).casefold()
     return ("import { registerHooks } from 'node:module';\n"
             + 'const modules = ' + json.dumps(modules, ensure_ascii=True) + ';\n'
-            + 'const wanted = ' + json.dumps(wanted) + '; let hits = 0;\n'
+            + 'const wanted = ' + json.dumps(wanted) + '; let hits = 0; const loaded = new Set();\n'
             + "registerHooks({load(url, context, next){const key=decodeURIComponent(url).toLowerCase();"
-              "if(Object.hasOwn(modules,key)){if(key===wanted)hits++;"
+              "if(Object.hasOwn(modules,key)){loaded.add(key);if(key===wanted)hits++;"
               "return {...modules[key],shortCircuit:true};}return next(url,context);}});\n"
             + 'process.env.REVIEWED_OHOS_MODULE=' + json.dumps((prefix / target).as_uri()) + ';\n'
             + 'await import(' + json.dumps(fixture.as_uri()) + ');\n'
-            + "process.on('exit',()=>{if(hits!==1){console.error('CANDIDATE_HOOK_MISS',hits);process.exitCode=1;}});\n")
+            + "process.on('exit',()=>{console.log('# REVIEWED_OHOS_HOOK '+JSON.stringify({moduleHookHits:hits,loadedOverlayUrls:[...loaded]}));"
+              "if(hits!==1){console.error('CANDIDATE_HOOK_MISS',hits);process.exitCode=1;}});\n")
 
 
 def stage(chain, rt, prefix, ports, original, candidate):
@@ -152,26 +159,35 @@ def validate(prefix, node, work, timeout):
         overlay, staged, predecessors = stage(chain, rt, prefix, ports, original, candidate)
         syntax = {rel: execute(node, source, work, timeout, syntax=True, commonjs=rel.endswith('.cjs'))
                   for rel, source in staged.items()}
-        targets = (sorted(staged) if name == 'mcp-start-close' else
-                   ['node_modules/@deepseek-ai/dsh-workspace-changes/lib/index.js'])
-        if name == 'mcp-start-close' and set(targets) != {
-                'node_modules/@modelcontextprotocol/client/dist/stdio.mjs',
-                'node_modules/@modelcontextprotocol/client/dist/stdio.cjs'}:
-            raise ValueError('MCP candidate must include both stdio formats')
-        if name == 'workspace-changes' and set(staged) != set(targets):
-            raise ValueError('Unexpected workspace candidate targets')
+        targets = sorted(staged)
+        expected_targets = ({
+            'node_modules/@modelcontextprotocol/client/dist/stdio.mjs',
+            'node_modules/@modelcontextprotocol/client/dist/stdio.cjs',
+        } if name == 'mcp-start-close' else {
+            'node_modules/@deepseek-ai/'
+            + ('dsh-client-hmr' if name == 'client-hmr-idle' else 'dsh-workspace-changes')
+            + '/lib/index.js',
+        })
+        if set(targets) != expected_targets:
+            raise ValueError('Unexpected reviewed candidate targets: ' + name)
         behavior = {}
         for target in targets:
             script = script_for(prefix, overlay, target, fixture, workspace=name == 'workspace-changes')
             behavior[target] = execute(node, script, work, timeout)
+        required_dependency = unquote((prefix / 'node_modules/@deepseek-ai/cordis/lib/index.js').as_uri()).casefold()
+        behavior_passed = all(accepted(r, expected) and r.get('moduleHookHits') == 1
+                              for r in behavior.values())
+        if name == 'client-hmr-idle':
+            behavior_passed = behavior_passed and all(
+                required_dependency in r.get('loadedOverlayUrls', []) for r in behavior.values())
         rows.append({'name': name, 'original': original, 'candidate': str(candidate),
                      'candidateSha256': hashlib.sha256(candidate.read_bytes()).hexdigest(),
                      'fixture': str(fixture), 'fixtureSha256': hashlib.sha256(fixture.read_bytes()).hexdigest(),
                      'stagedSha256': {r: hashlib.sha256(s.encode()).hexdigest() for r, s in staged.items()},
+                     'overlaySha256': {r: hashlib.sha256(s.encode()).hexdigest() for r, s in overlay.items()},
                      'predecessors': predecessors, 'syntax': syntax, 'behavior': behavior,
                      'expectedTestsPerModule': expected,
-                     'passed': all(r['exitCode'] == 0 for r in syntax.values())
-                               and all(accepted(r, expected) for r in behavior.values())})
+                     'passed': all(r['exitCode'] == 0 for r in syntax.values()) and behavior_passed})
     return rows
 
 
@@ -194,7 +210,7 @@ def main(argv=None):
         parser.error('--timeout must be positive')
     if report.is_relative_to(prefix) or work.is_relative_to(prefix):
         parser.error('Report and work directory must be outside prefix')
-    document = {'schema': 1, 'scope': 'Finite desktop MCP ESM/CJS and workspace module acceptance; not full OHOS/device proof',
+    document = {'schema': 1, 'scope': 'Finite desktop MCP ESM/CJS, workspace and real HMR stream lifecycle acceptance; not full OHOS/device proof',
                 'prefix': str(prefix), 'node': str(node), 'repo': str(REPO), 'cases': [], 'passed': False}
     before_hash, before = fingerprint(prefix)
     document['prefixBeforeSha256'] = before_hash

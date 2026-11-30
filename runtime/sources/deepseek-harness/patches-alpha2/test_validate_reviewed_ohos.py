@@ -91,6 +91,40 @@ class ReviewedOhosTests(unittest.TestCase):
         self.assertIn('hits!==1', script)
         self.assertIn('REVIEWED_OHOS_MODULE', script)
 
+    def test_hmr_case_has_fixed_count_and_persistent_real_stream_fixture(self):
+        original, candidate, fixture, expected = v.CASES['client-hmr-idle']
+        self.assertEqual(original, 'ohos-client-hmr-idle.diff')
+        self.assertEqual(candidate, 'ohos-client-hmr-idle-alpha2.diff')
+        self.assertEqual(expected, 4)
+        self.assertTrue((v.HERE / fixture).is_file())
+
+    def test_hook_script_contains_full_predecessor_modules(self):
+        dependency = 'node_modules/@deepseek-ai/cordis/lib/index.js'
+        target = 'node_modules/@deepseek-ai/dsh-client-hmr/lib/index.js'
+        script = v.script_for(Path.cwd(), {dependency: 'export const predecessor=42;',
+                                          target: 'export const target=1;'},
+                              target, Path(__file__).resolve())
+        self.assertIn('predecessor=42', script)
+        self.assertIn('target=1', script)
+        self.assertIn('loadedOverlayUrls', script)
+        self.assertIn('moduleHookHits', script)
+
+    def test_execute_records_hook_evidence_and_rejects_missing_evidence(self):
+        text = '\n'.join('# %s %d' % (k, n) for k, n in [('tests', 4), ('pass', 4), ('fail', 0), ('cancelled', 0), ('skipped', 0), ('todo', 0)])
+        evidence = {'moduleHookHits': 1, 'loadedOverlayUrls': ['file:///fixture/cordis.js']}
+        run = v.subprocess.CompletedProcess(['node'], 0,
+                    text + '\n# REVIEWED_OHOS_HOOK ' + json.dumps(evidence) + '\n', '')
+        with patch.object(v.subprocess, 'run', return_value=run):
+            result = v.execute(Path('/node'), '', Path.cwd(), 1)
+        self.assertEqual(result['moduleHookHits'], 1)
+        self.assertEqual(result['loadedOverlayUrls'], evidence['loadedOverlayUrls'])
+        for output in [text, run.stdout + '# REVIEWED_OHOS_HOOK {}\n']:
+            run.stdout = output
+            with patch.object(v.subprocess, 'run', return_value=run):
+                result = v.execute(Path('/node'), '', Path.cwd(), 1)
+            self.assertIn('error', result)
+            self.assertFalse(v.accepted(result, 4))
+
     def test_syntax_failure_and_timeout_are_nonzero_acceptance(self):
         with tempfile.TemporaryDirectory() as root:
             p = Path(root)
