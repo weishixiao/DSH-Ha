@@ -312,6 +312,14 @@ jobs:
             --evidence "$RUNNER_TEMP/retirement-decisions.json"
           python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test-retirement-negatives.py \
             --prefix "$RUNNER_TEMP/lock-prefix"
+      - name: Validate reviewed UI ports against strict predecessor states
+        if: inputs.migration_report
+        run: |
+          REVIEWED_UI_NODE="$(command -v node)" python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_ui.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-ui.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-ui-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-ui-validation-work"
       - name: Keep the lock-tree assessment
         if: always() && inputs.migration_report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -344,6 +352,7 @@ jobs:
             ${{ runner.temp }}/model-defaults-alpha2-validation.json
             ${{ runner.temp }}/schedule-authorization-alpha2-validation.json
             ${{ runner.temp }}/retirement-decisions.json
+            ${{ runner.temp }}/reviewed-ui-validation.json
           if-no-files-found: warn
           retention-days: 14
       - name: Keep the migration gate report
