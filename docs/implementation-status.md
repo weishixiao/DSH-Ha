@@ -106,6 +106,16 @@ Linux首轮删除验证 [46382420192](https://github.com/weishixiao/DSH-Ha/actio
 
 下一原子写补丁直接复用历史审核的 `atomic-claim-write-failure.diff`，以 [zzzzzzz-atomic-claim-write-failure-alpha2.diff](../runtime/sources/deepseek-harness/patches-alpha2/zzzzzzz-atomic-claim-write-failure-alpha2.diff) 接入系列替换；两份diff字节完全一致，lock树模块before/after SHA与原metadata完全一致。新增validator `--lock-tree` 核真实repo lock清单而非伪造source-build receipt，默认source-build分支不变；只对检出文本CRLF归一化核test/lock来源，补丁与实际模块仍精确SHA。Windows边界6/6通过，原7项为4pass/1mode差异fail/2Linux-only skip，精确匹配历史平台记录，Linux完整测试仍需CI。十四份候选扫描 **172 applies /94 blocked**，下个 `zzzzzzz-bundle-membership.diff` plugin-manager hunk1。composition与pins仍未改。
 
+### 并行续接与删除验证闭环（2026-11-30）
+
+工作拆为独立补丁链、fs/工作目录、iOS组成和CI核查后整合：membership保留alpha.2 readProfileState快照，原公开listBundles八项回归通过（包括2000bundle规模、JSON own属性与新错误cause）；glob候选保留上游map(detachText)并加最终省略页clone，实际glob/grep两项回归通过；input-recovery保留原agent-loop恢复，controller使用上游durable增量receipt而非恢复旧扫描，12项真实fold/facade/receipt回归通过。十七份替换扫描 **178 applies /88 blocked**，首阻断mcp-resource-lookup；仅扫描前移，整链仍未完成。
+
+删除Linux [46400642956](https://github.com/weishixiao/DSH-Ha/actions/runs/46400642956) **success**，job141785929041；lock-assessment artifact15369474846报告prefixUnchanged=true。接口8/core24/inbox5/inherited15共 **52/52 pass、0skip**。第二次失败定位后，临时旧测试夹具按新catalog第四参数name和retired lifetime wakeDriver无副作用契约适配，仍测试其他删除输入抛错、无模型调用和无driver重启；运行时未放宽租约或fsync。
+
+独立iOS入口 `tooling/ios/compose-alpha2.py` 接受已组成expanded payload，严格验证alpha.2/24.22.3清单、字节和身份，复用Composer/archive并在最终imports审计后原子发布。Office锚点仅对alpha.2已移除包精确处理；9项入口fixture测试、网络1项通过。真实完整mobile specializer/imports未端到端执行，部分测试mock大型seam，**没有完整alpha.2 runtime.zip**。prepare/compose新增可选--contract，默认contract/receipt原字节保持，override绑定receipt摘要并仍要求正式pins；五项contract测试、旧archive12项及迁移检查器10项通过。正式contract/pins未改。
+
+另验收三模块 `ohos-workspace-grant-paths-alpha2.diff`：保留alpha.2 access waterfall、missing-directory factory和workspace-root/change事件，FS品牌改brandString，并缩小get上下文以兼容Direct候选。九项源码路径/取消/授权seam测试通过，原prefix未变；未宣称原生OH或设备验证。十八份候选整合后 **179 applies /87 blocked**，当前首阻断 `zzzzzzz-mcp-resource-lookup.diff`。CR+parent-kind另有30项上游满足证据，但尚未纳入正式版本化退役消费，不跳过旧补丁凑绿。
+
 ## NodeMobile 候选与剩余工作
 
 [NodeMobile 候选来源](../runtime/sources/nodemobile-candidate/source.json) 指向完整 Node `24.22.3` Git 源码与固定 mobile recipe；20 个补丁、overlay、POSIX mode/symlink 和 Git tree 都有检查。当前审核 tree 为 `ac5acdaa0a758cd48944c49ed627c0087d29bdb8`。先前裁剪版 Node dist 输入及未归一化树证据已经废止，不作为发行依据。

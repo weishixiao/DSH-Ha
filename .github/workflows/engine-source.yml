@@ -238,6 +238,12 @@ jobs:
           python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-input-recovery.py \
             --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
             --report "$RUNNER_TEMP/input-recovery-alpha2-validation.json"
+      - name: Validate alpha.2 workspace grant paths
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-workspace-grant-paths.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/workspace-grant-alpha2-validation.json"
       - name: Validate alpha.2 deletion lifecycle and writer leases
         if: inputs.migration_report
         run: |
@@ -264,6 +270,7 @@ jobs:
             ${{ runner.temp }}/membership-alpha2-validation.json
             ${{ runner.temp }}/glob-alpha2-validation.json
             ${{ runner.temp }}/input-recovery-alpha2-validation.json
+            ${{ runner.temp }}/workspace-grant-alpha2-validation.json
           if-no-files-found: warn
           retention-days: 14
       - name: Keep the migration gate report
