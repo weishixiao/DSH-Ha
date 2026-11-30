@@ -416,11 +416,23 @@ def deletion_variants(repo: Path, prefix: Path, output: Path):
     return report
 
 
+def compose_node_identity(composer, repo, staging, node_version, contract_selected):
+    if not contract_selected:
+        composer.add(repo / 'runtime/ohos/node-version.json', repo, 'repository', 'runtime/ohos/node-version.json')
+    else:
+        node_identity = staging / 'generated/node-version.json'
+        node_identity.parent.mkdir(parents=True, exist_ok=True)
+        node_identity.write_bytes(json_bytes(node_version))
+        composer.add(node_identity, staging / 'generated', 'generated-node-identity', 'runtime/ohos/node-version.json')
+
+
 def assemble(args):
     repo = Path(__file__).resolve().parents[3]
     required = required_entries(repo)
-    config_path = Path(__file__).with_name('composition.json')
-    config = json.loads(config_path.read_text())
+    input_spec = importlib.util.spec_from_file_location('ohos_prepared_inputs', Path(__file__).with_name('prepare-inputs.py'))
+    input_module = importlib.util.module_from_spec(input_spec)
+    input_spec.loader.exec_module(input_module)
+    config_path, config = input_module.load_contract(getattr(args, 'contract', None))
     if config['schema'] != 1 or args.target != config['target']:
         raise ValueError('Unsupported composition target/schema')
     dsh = args.dsh_prefix.resolve(strict=True)
@@ -436,10 +448,8 @@ def assemble(args):
                 'process': checked_lock(process, config['processLockSha256']),
                 'bridge': checked_lock(bridge_prefix, digest(
                     (repo / 'runtime/bridge/dsh-go-bridge/package-lock.json').read_bytes()))}
-    input_spec = importlib.util.spec_from_file_location('ohos_prepared_inputs', Path(__file__).with_name('prepare-inputs.py'))
-    input_module = importlib.util.module_from_spec(input_spec)
-    input_spec.loader.exec_module(input_module)
-    receipt_identity = input_module.verify_inputs(args.prepared_inputs, config, dsh, process)
+    receipt_identity = input_module.verify_inputs(args.prepared_inputs, config, dsh, process,
+                                                  contract_path=getattr(args, 'contract', None))
     patch_identity = check_patches(repo, dsh, args.target_report, config['dshVersion'])
     regex = args.regex_artifact.resolve(strict=True)
     if digest(regex.read_bytes()) != config['regexSha256']:
@@ -468,8 +478,9 @@ def assemble(args):
         if args.python_bundle:
             compose_python(composer, args.python_bundle, source_runtime, repo)
         linux_assets = compose_linux_assets(composer, args.linux_assets) if args.linux_assets else None
-        for name in ('preload.mjs', 'node-version.json'):
-            composer.add(source_runtime / name, repo, 'repository', 'runtime/ohos/' + name)
+        composer.add(source_runtime / 'preload.mjs', repo, 'repository', 'runtime/ohos/preload.mjs')
+        compose_node_identity(composer, repo, staging, config['nodeVersion'],
+                              getattr(args, 'contract', None) is not None)
         composer.add(source_runtime / 'linux/native/THIRD-PARTY-NOTICES.txt', repo, 'repository',
                      'runtime/ohos/licenses/tinyemu-2019-12-21-NOTICES.txt')
         helper = source_runtime / 'native/hap-loader'
@@ -592,6 +603,7 @@ def assemble(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--target', choices=['ohos'], required=True)
+    parser.add_argument('--contract', type=Path, help='Independent shared contract; default remains composition.json')
     for name in ('dsh-prefix', 'process-prefix', 'target-report', 'prepared-inputs', 'regex-artifact', 'esbuild-prefix', 'imports-report', 'out'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--python-bundle', type=Path, help='Verified CPython bundle from prepare-bundle.py; optional')

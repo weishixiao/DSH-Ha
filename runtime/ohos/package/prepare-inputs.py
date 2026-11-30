@@ -11,6 +11,7 @@ from pathlib import Path
 import shutil
 import stat
 import subprocess
+import sys
 
 
 def digest(data):
@@ -43,8 +44,22 @@ def prefix_files(prefix):
     return sorted(rows, key=lambda row: row['path'])
 
 
-def verify_inputs(receipt_path, config, dsh, process):
+def load_contract(path=None):
+    selected = Path(path) if path is not None else Path(__file__).with_name('composition.json')
+    config = json.loads(selected.read_text(encoding='utf-8'))
+    if config.get('schema') != 1 or config.get('target') != 'ohos':
+        raise ValueError('Unsupported shared composition contract target/schema')
+    for key in ('dshVersion', 'nodeVersion'):
+        value = config.get(key)
+        if not isinstance(value, str) or not value or '/' in value or '\\' in value or value in ('.', '..'):
+            raise ValueError('Invalid contract version: ' + key)
+    return selected.resolve(strict=True), config
+
+
+def verify_inputs(receipt_path, config, dsh, process, contract_path=None):
     receipt = json.loads(receipt_path.read_text())
+    if contract_path is not None and receipt.get('compositionSha256') != digest(Path(contract_path).read_bytes()):
+        raise ValueError('Prepared input contract differs from the selected contract')
     if receipt.get('schema') != 1 or receipt.get('installation') != config['installation']:
         raise ValueError('Input installation recipe differs from composition.json')
     if receipt.get('nodeVersion') != config['nodeVersion']:
@@ -64,9 +79,14 @@ def main():
     parser.add_argument('--cache', type=Path, required=True)
     parser.add_argument('--offline', action='store_true')
     parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--contract', type=Path, help='Independent shared contract; default remains composition.json')
     args = parser.parse_args()
+    prepare(args)
+
+
+def prepare(args):
     repo = Path(__file__).resolve().parents[3]
-    config = json.loads(Path(__file__).with_name('composition.json').read_text())
+    contract_path, config = load_contract(getattr(args, 'contract', None))
     output = args.out.absolute()
     if output.exists() or output.is_relative_to(repo):
         raise ValueError('Use a new input directory outside the repository')
@@ -100,7 +120,7 @@ def main():
         if args.offline:
             command.append('--offline')
         run(name + '-npm-ci', command, prefix)
-    run('ohos-patches', ['python3', '-I', '-B', str(repo / 'runtime/lib/rtbuild.py'), 'patch-dsh',
+    run('ohos-patches', [sys.executable, '-I', '-B', str(repo / 'runtime/lib/rtbuild.py'), 'patch-dsh',
         '--prefix', str(output / 'dsh'), '--dsh-version', config['dshVersion'], '--target', 'ohos',
         '--out', str(output / 'patch-results.json'), '--target-report', str(output / 'target-report.json')], repo)
     helper = output / 'dsh/node_modules/@dsh-go/ohos-native'
@@ -110,6 +130,8 @@ def main():
     shutil.copyfile(repo / 'LICENSE', helper / 'LICENSE')
     receipt = {'schema': 1, 'nodeVersion': config['nodeVersion'], 'installation': config['installation'],
                'files': {name: prefix_files(output / name) for name in ('dsh', 'process', 'bridge')}}
+    if getattr(args, 'contract', None) is not None:
+        receipt['compositionSha256'] = digest(contract_path.read_bytes())
     (output / 'prepared-inputs.json').write_bytes(encoded(receipt))
     print(json.dumps({'status': 'PREPARED', 'receiptSha256': digest(encoded(receipt)),
                       'dshFiles': len(receipt['files']['dsh']), 'processFiles': len(receipt['files']['process']),
