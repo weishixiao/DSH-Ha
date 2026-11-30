@@ -231,6 +231,20 @@ def diagnostics_for_ios(name, original):
     return data
 
 
+REMOVED_ALPHA2_OFFICE = 'node_modules/@deepseek-ai/dsh-office-to-pdf/lib/index.js'
+
+
+def diagnostic_edits_for_manifest(manifest, files):
+    """Only alpha.2 retires the removed Office package; all other seams stay exact."""
+    edits = dict(DIAGNOSTIC_EDITS)
+    entries = {row['path'] for row in manifest['files']}
+    if manifest.get('dshVersion') == '0.2.3-alpha.2':
+        if REMOVED_ALPHA2_OFFICE in entries or (files / REMOVED_ALPHA2_OFFICE).exists():
+            raise ValueError('alpha.2 composition still contains the retired Office package')
+        del edits[REMOVED_ALPHA2_OFFICE]
+    return edits
+
+
 def specialize(expanded, out, composer):
     expanded = expanded.resolve(strict=True)
     output = out.resolve()
@@ -248,7 +262,8 @@ def specialize(expanded, out, composer):
                 for name in ACTIVITY_EDITS}
     clock = (Path(__file__).resolve().parents[2] / ACTIVITY_CLOCK).read_bytes()
     diagnostics = {}
-    for name in DIAGNOSTIC_EDITS:
+    diagnostic_edits = diagnostic_edits_for_manifest(manifest, expanded / 'files')
+    for name in diagnostic_edits:
         data = attachments if name == ATTACHMENTS else (expanded / 'files' / name).read_bytes()
         diagnostics[name] = diagnostics_for_ios(name, data)
     guest_spec = importlib.util.spec_from_file_location('ios_guest_specialization', Path(__file__).with_name('guest-specialization.py'))
@@ -281,7 +296,7 @@ def specialize(expanded, out, composer):
     relocation.update(guest_overrides)
     relocation['runtime/ios/guest/overrides.json'] = composer.json_bytes(guest_mapping)
     relocation['runtime/ohos/preload-guest.mjs'] = ("await import('../ios/guest/overrides.mjs');\n" + guest_boot).encode()
-    for name in (HELPER, PROVENANCE, ATTACHMENTS, PRELOAD, *DIAGNOSTIC_EDITS, *guest.EDITS):
+    for name in (HELPER, PROVENANCE, ATTACHMENTS, PRELOAD, *diagnostic_edits, *guest.EDITS):
         data = (expanded / 'files' / name).read_bytes()
         if entries[name]['sha256'] != composer.digest(data) or entries[name]['size'] != len(data):
             raise ValueError('iOS specialization input differs from shared manifest: ' + name)
