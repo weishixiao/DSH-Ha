@@ -90,6 +90,46 @@ class ReviewedUiTests(unittest.TestCase):
         self.assertIn('registerHooks', script)
         self.assertIn('hits!==1', script)
 
+    def test_credentials_baseline_requires_exact_notification_assertion(self):
+        title = 'public credential reconcile notifies changed own __proto__ JSON field'
+        output = ('not ok 1 - ' + title + '\n  ---\n'
+                  '  error: record change notification is independent of successful read/durability\n'
+                  "  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  operator: 'deepStrictEqual'\n  ...\n")
+        run = {'exitCode': 1, 'stdout': output,
+               'counts': {'tests': 3, 'pass': 2, 'fail': 1, 'cancelled': 0, 'skipped': 0, 'todo': 0}}
+        self.assertTrue(v.baseline_accepted('credentials-record-own-key', run, 3, 1))
+        self.assertFalse(v.baseline_accepted('credentials-record-own-key', {**run, 'stderr': 'LOADER_HOOK_MISS 0'}, 3, 1))
+        for bad in (output.replace('record change notification is independent of successful read/durability', 'fixture failure'),
+                    output.replace('ERR_ASSERTION', 'MODULE_NOT_FOUND'),
+                    output.replace('AssertionError', 'TypeError'),
+                    output.replace('deepStrictEqual', 'strictEqual'),
+                    output.replace('__proto__ JSON field', 'ordinary changed grant'),
+                    output + 'not ok 2 - another failure\n'):
+            self.assertFalse(v.baseline_accepted('credentials-record-own-key', {**run, 'stdout': bad}, 3, 1))
+
+    def test_credentials_uses_memory_module_hook(self):
+        script = v.script_for('credentials-record-own-key', Path.cwd(),
+                              {'node_modules/@deepseek-ai/dsh-credentials-local/lib/index.js': 'export const synthetic=1'},
+                              Path(__file__).resolve())
+        self.assertIn('registerHooks', script)
+        self.assertIn('hits!==1', script)
+        self.assertIn('dsh-credentials-local', script)
+        self.assertNotIn('cordis-plugin-loader/lib/index.js', script)
+
+    def test_execute_overrides_prefix_and_temporary_environment(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as root:
+            work = Path(root)
+            with patch.dict(os.environ, {'DSH_TEST_PREFIX': 'wrong', 'NODE_OPTIONS': '--bad',
+                                         'TMP': 'wrong', 'TEMP': 'wrong', 'TMPDIR': 'wrong'}):
+                with patch.object(v.subprocess, 'run', return_value=SimpleNamespace(returncode=1, stdout='', stderr='')) as run:
+                    v.execute(work / 'node', '// synthetic', work / 'prefix', work, 1)
+                env = run.call_args.kwargs['env']
+                self.assertEqual(env['DSH_TEST_PREFIX'], str(work / 'prefix'))
+                self.assertNotIn('NODE_OPTIONS', env)
+                for key in ('TMP', 'TEMP', 'TMPDIR'):
+                    self.assertEqual(env[key], str(work / 'synthetic-test-storage'))
+
     @unittest.skipUnless(os.environ.get('REVIEWED_UI_NODE'), 'REVIEWED_UI_NODE required for real subprocess timeout')
     def test_actual_node_timeout(self):
         with tempfile.TemporaryDirectory() as root:

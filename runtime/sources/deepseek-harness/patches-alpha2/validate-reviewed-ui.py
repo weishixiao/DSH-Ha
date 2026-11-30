@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Read-only, strict predecessor-state validation of the three reviewed UI ports.
+"""Read-only, strict predecessor-state validation of reviewed runtime ports.
 
 Requires Node with module.registerHooks (Node 22.15+). All four path arguments
 must be absolute. The report and work directory must be outside the prefix.
-No prefix writes, staged tests, junctions, credentials, or inherited test prefix.
+No prefix writes, staged tests, junctions, or inherited test prefix. Credentials
+public tests use synthetic grant records in temporary directories under work.
 """
 import argparse
 import hashlib
@@ -22,6 +23,7 @@ REPO = HERE.parents[3]
 CASES = {
     'loader-entry-lifecycle': ('zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-loader-entry-lifecycle.diff', 6, 4),
     'input-trigger-source-recovery': ('input-trigger-source-recovery.diff', 4, 2),
+    'credentials-record-own-key': ('zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-credentials-record-own-key.diff', 3, 1),
     'web-preset-save-freshness': ('web-preset-save-freshness.diff', 5, 2),
 }
 
@@ -59,13 +61,32 @@ def counts(output):
 
 def accepted(run, expected, baseline_failures=0):
     values = run.get('counts', {})
-    return (run.get('exitCode') == (1 if baseline_failures else 0)
+    return ('LOADER_HOOK_MISS' not in run.get('stderr', '')
+            and run.get('exitCode') == (1 if baseline_failures else 0)
             and values == {'tests': expected, 'pass': expected - baseline_failures,
                            'fail': baseline_failures, 'cancelled': 0, 'skipped': 0, 'todo': 0})
 
 
+def baseline_accepted(name, run, expected, failures):
+    if not accepted(run, expected, failures):
+        return False
+    if name != 'credentials-record-own-key':
+        return True
+    # A first-case loader/fixture failure is not evidence of the comparator bug.
+    title = 'public credential reconcile notifies changed own __proto__ JSON field'
+    output = run.get('stdout', '')
+    failed = re.findall(r'^not ok (\d+) - (.+)$', output, re.MULTILINE)
+    block = re.search(r'^not ok 1 - ' + re.escape(title) + r'\r?\n(.*?)(?=^  \.\.\.)',
+                      output, re.MULTILINE | re.DOTALL)
+    return (failed == [('1', title)] and block is not None
+            and 'record change notification is independent of successful read/durability' in block[1]
+            and re.search(r"^  code: ['\"]?ERR_ASSERTION['\"]?\s*$", block[1], re.MULTILINE) is not None
+            and re.search(r"^  name: ['\"]?AssertionError['\"]?\s*$", block[1], re.MULTILINE) is not None
+            and re.search(r"^  operator: ['\"]?deepStrictEqual['\"]?\s*$", block[1], re.MULTILINE) is not None)
+
+
 def script_for(name, prefix, overlay, test):
-    if name != 'loader-entry-lifecycle':
+    if name not in ('loader-entry-lifecycle', 'credentials-record-own-key'):
         relative = ('node_modules/@deepseek-ai/dsh-client-ui-input-trigger/lib/client.js'
                     if name == 'input-trigger-source-recovery' else
                     'node_modules/@deepseek-ai/dsh-client-ui-agent-preset/lib/client.js')
@@ -78,7 +99,10 @@ def script_for(name, prefix, overlay, test):
     # really came through the hook, avoiding an accidentally pristine import.
     modules = {unquote((prefix / rel).as_uri()).casefold(): text
                for rel, text in overlay.items() if rel.endswith(('.js', '.mjs'))}
-    candidate_url = unquote((prefix / 'node_modules/@deepseek-ai/cordis-plugin-loader/lib/index.js').as_uri()).casefold()
+    target = ('node_modules/@deepseek-ai/cordis-plugin-loader/lib/index.js'
+              if name == 'loader-entry-lifecycle' else
+              'node_modules/@deepseek-ai/dsh-credentials-local/lib/index.js')
+    candidate_url = unquote((prefix / target).as_uri()).casefold()
     return ("import { registerHooks } from 'node:module';\n"
             + 'const modules = ' + json.dumps(modules, ensure_ascii=True) + ';\n'
             + 'const wanted = ' + json.dumps(candidate_url) + '; let hits = 0;\n'
@@ -93,7 +117,12 @@ def execute(node, script, prefix, work, timeout):
     env = dict(os.environ)
     for key in ('DSH_PREFIX', 'DSH_TEST_PREFIX', 'NODE_OPTIONS', 'NODE_V8_COVERAGE', 'NODE_COMPILE_CACHE'):
         env.pop(key, None)
-    env.update(DSH_PREFIX=str(prefix), DSH_TEST_PREFIX=str(prefix))
+    temporary = work / 'synthetic-test-storage'
+    temporary.mkdir(parents=True, exist_ok=True)
+    if not temporary.resolve().is_relative_to(work.resolve()):
+        raise ValueError('Synthetic storage escapes private work directory')
+    env.update(DSH_PREFIX=str(prefix), DSH_TEST_PREFIX=str(prefix),
+               TMP=str(temporary), TEMP=str(temporary), TMPDIR=str(temporary))
     try:
         run = subprocess.run([str(node), '--test-reporter=tap', '--input-type=module', '-'],
                              input=script, encoding='utf-8', errors='replace',
@@ -137,7 +166,10 @@ def validate(prefix, node, work, timeout, selected):
                      'candidateSha256': hashlib.sha256(candidate.read_bytes()).hexdigest(),
                      'test': str(test), 'testSha256': hashlib.sha256(test.read_bytes()).hexdigest(),
                      'predecessors': predecessors, 'baseline': baseline, 'fixed': fixed,
-                     'passed': accepted(baseline, expected, baseline_failures) and accepted(fixed, expected)})
+                     'proofScope': ('Synthetic public modifyRecord/readRecord reconcile, disk durability, restart and notification; no real user credentials, watcher, Host or browser proof'
+                                    if name == 'credentials-record-own-key' else
+                                    'Original public lifecycle/controller fixture; no browser or device proof'),
+                     'passed': baseline_accepted(name, baseline, expected, baseline_failures) and accepted(fixed, expected)})
     return rows
 
 

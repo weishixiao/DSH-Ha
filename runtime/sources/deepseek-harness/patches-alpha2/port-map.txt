@@ -36,3 +36,4 @@ web-preset-save-freshness.diff=web-preset-save-freshness-alpha2.diff
 ohos-mcp-start-close.diff=ohos-mcp-start-close-alpha2.diff
 ohos-workspace-changes.diff=ohos-workspace-changes-alpha2.diff
 ohos-client-hmr-idle.diff=ohos-client-hmr-idle-alpha2.diff
+zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-credentials-record-own-key.diff=zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-credentials-record-own-key-alpha2.diff
