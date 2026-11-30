@@ -29,13 +29,43 @@ def load_rtbuild(repo):
     return module
 
 
-def walk(rtbuild, repo, prefix, target):
+def load_ports(path, repo):
+    """Read explicit original=candidate basenames; never guess z-prefixes."""
+    order = set(load_rtbuild(repo).patch_names(str(repo / 'runtime/patches')))
+    ports = {}
+    for number, line in enumerate(path.read_text(encoding='utf-8-sig').splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith('#'):
+            continue
+        if line.count('=') != 1:
+            raise ValueError('Invalid port map line %d' % number)
+        name, candidate = (part.strip() for part in line.split('=', 1))
+        if name not in order or name in ports:
+            raise ValueError('Unknown or duplicate port: ' + name)
+        if (not candidate.endswith('.diff') or '/' in candidate or '\\' in candidate
+                or candidate in ('.', '..') or ':' in candidate):
+            raise ValueError('Port must name a candidate basename: ' + candidate)
+        source = (path.parent / candidate).resolve(strict=True)
+        if source.parent != path.parent.resolve():
+            raise ValueError('Candidate escapes port map directory')
+        ports[name] = source
+    return ports
+
+
+def walk(rtbuild, repo, prefix, target, *, ports=None, stop_before=None,
+         strict_ports=False, overlay_out=None):
     pins = json.loads((repo / 'runtime/patches/pins.json').read_text(encoding='utf-8'))
     names, _ = rtbuild.select_dsh_patches(pins, str(repo / 'runtime/patches'), target)
+    ports = ports or {}
+    if stop_before is not None and stop_before not in names:
+        raise ValueError('Stop patch is not selected for target: ' + stop_before)
     overlay = {}
     rows = []
     for name in names:
-        text = (repo / 'runtime/patches' / name).read_text(encoding='utf-8')
+        if name == stop_before:
+            break
+        source = ports.get(name, repo / 'runtime/patches' / name)
+        text = source.read_text(encoding='utf-8')
         parsed = rtbuild.parse_unified_diff(text)
         staged = {}
         problem = None
@@ -57,7 +87,11 @@ def walk(rtbuild, repo, prefix, target):
             overlay.update(staged)
             rows.append({'patch': name, 'status': 'applies'})
         else:
+            if strict_ports and name in ports:
+                raise ValueError('Registered port failed: %s :: %s' % (name, problem['reason']))
             rows.append({'patch': name, 'status': 'blocked', **problem})
+    if overlay_out is not None:
+        overlay_out.update(overlay)
     return rows
 
 
@@ -67,10 +101,15 @@ def main():
     parser.add_argument('--repo', type=Path, default=DEFAULT_REPO)
     parser.add_argument('--target', default='ohos', choices=['android', 'ohos'])
     parser.add_argument('--report', type=Path)
+    parser.add_argument('--port-map', type=Path, help='Explicit candidate substitution map; does not change pins')
+    parser.add_argument('--stop-before', help='Return the state immediately before this selected patch')
+    parser.add_argument('--strict-ports', action='store_true', help='Fail immediately if a registered candidate fails')
     args = parser.parse_args()
     repo = args.repo.resolve(strict=True)
     prefix = args.prefix.resolve(strict=True)
-    rows = walk(load_rtbuild(repo), repo, prefix, args.target)
+    ports = load_ports(args.port_map.resolve(strict=True), repo) if args.port_map else {}
+    rows = walk(load_rtbuild(repo), repo, prefix, args.target, ports=ports,
+                stop_before=args.stop_before, strict_ports=args.strict_ports)
     blocked = [row for row in rows if row['status'] == 'blocked']
     document = {'schema': 1, 'prefix': str(prefix), 'target': args.target,
                 'patches': rows,
