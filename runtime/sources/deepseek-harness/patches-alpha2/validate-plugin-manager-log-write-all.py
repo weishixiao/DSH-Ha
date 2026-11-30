@@ -14,27 +14,23 @@ def load(name, path):
 
 
 def chain_state(rt, tree, rel, repo, skip):
-    """Replay the ordered walk for one file: alpha.2 port when one exists, else the original."""
+    """Replay the ordered walk for one file: alpha.2 port when the port map says so, else the original."""
     pins = json.loads((repo / 'runtime/patches/pins.json').read_text(encoding='utf-8'))
     ohos = set(pins['targetSets']['ohos'])
     series = [l.strip() for l in (repo / 'runtime/patches/series').read_text(encoding='utf-8').splitlines() if l.strip()]
     ports_dir = repo / 'runtime/sources/deepseek-harness/patches-alpha2'
-    cands = {p.name for p in ports_dir.glob('*.diff')}
-
-    def stem_of(name):
-        return name[:-len('.diff')] if name.endswith('.diff') else name
-
+    port_map = {}
+    map_file = ports_dir / 'port-map.txt'
+    if map_file.is_file():
+        for line in map_file.read_text(encoding='utf-8').splitlines():
+            if line.strip():
+                k, v = line.split('=', 1)
+                port_map[k] = ports_dir / v
     raw = (tree / rel).read_text(encoding='utf-8', errors='surrogateescape')
     for name in series:
         if name not in ohos or name == skip:
             continue
-        stem = stem_of(name)
-        port = None
-        for cand in cands:
-            if cand == name or cand == stem + '-alpha2.diff' or cand == stem + '.diff':
-                port = ports_dir / cand
-                break
-        src = port if (port is not None and port.is_file()) else (repo / 'runtime/patches' / name)
+        src = port_map.get(name) or (repo / 'runtime/patches' / name)
         if not src.is_file():
             continue
         for r, hunks in rt.parse_unified_diff(src.read_text(encoding='utf-8')):
