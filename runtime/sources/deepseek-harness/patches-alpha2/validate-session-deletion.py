@@ -101,12 +101,24 @@ def main():
             env['DSH_PREFIX']=str(isolated)
             for name in ('session-deletion-core.test.mjs','session-deletion-inbox.test.mjs','session-deletion-inherited.test.mjs'):
                 test_path = REPO/'runtime/tests'/name
-                if name == 'session-deletion-inherited.test.mjs':
+                if name in ('session-deletion-inherited.test.mjs', 'session-deletion-inbox.test.mjs'):
                     text = test_path.read_text(encoding='utf-8')
-                    old = "await load('dsh-experimental-agent-team', 'lib/types/projection.js')"
-                    if text.count(old) != 1: raise ValueError('Inherited test fixture team import changed')
+                    if name == 'session-deletion-inherited.test.mjs':
+                        old = "await load('dsh-experimental-agent-team', 'lib/types/projection.js')"
+                        if text.count(old) != 1: raise ValueError('Inherited test fixture team import changed')
+                        text = text.replace(old, "await load('dsh-agent-team', 'lib/types/projection.js')")
+                        old = "establishCatalogChild(session, child.header, { mode: 'continuable', label: 'Synthetic child' })"
+                        if text.count(old) != 1: raise ValueError('Inherited test catalog fixture changed')
+                        text = text.replace(old, "establishCatalogChild(session, child.header, { mode: 'continuable', label: 'Synthetic child' }, 'synthetic-child')")
+                    else:
+                        old = '() => agent.inject(message()), () => agent.wakeDriver(), () => agent.runMaintenance(async () => {})'
+                        if text.count(old) != 1: raise ValueError('Inbox retirement test fixture changed')
+                        text = text.replace(old, '() => agent.inject(message()), () => agent.runMaintenance(async () => {})')
+                        anchor = "    assert.equal(agent.phase.kind, 'idle');\n    assert.equal(f.modelCalls, 0);"
+                        if text.count(anchor) != 1: raise ValueError('Inbox retirement assertion changed')
+                        text = text.replace(anchor, "    assert.equal(agent.lifetimeSignal.aborted, true);\n    assert.equal(agent.wakeDriver(), undefined);\n" + anchor)
                     test_path = root / name
-                    test_path.write_text(text.replace(old, "await load('dsh-agent-team', 'lib/types/projection.js')"), encoding='utf-8')
+                    test_path.write_text(text, encoding='utf-8')
                 tests.append(run([args.node,'--test','--test-reporter=tap',str(test_path)],env))
     unchanged=all((prefix/rel).read_bytes()==raw for rel,raw in originals.items())
     passed=unchanged and len(syntax)==9 and all(row['exitCode']==0 for row in syntax+tests)
@@ -114,7 +126,8 @@ def main():
             'patchSha256':hashlib.sha256(patch.read_bytes()).hexdigest(),
             'companionSha256':hashlib.sha256((REPO/'runtime/session-deletion/core.mjs').read_bytes()).hexdigest(),
             'posixPersistenceTests':'executed' if os.name!='nt' else 'not-run: Windows directory fsync EPERM',
-            'nativeTestDependency':native,'inheritedFixtureAdaptation':'dsh-experimental-agent-team -> dsh-agent-team; assertions unchanged',
+            'nativeTestDependency':native,'inheritedFixtureAdaptation':'team package renamed; catalog receives required child name',
+            'inboxFixtureAdaptation':'retired lifetime wakeDriver is inert; other deleted input still throws',
             'appliedToIsolatedPrefix':applied,'syntax':syntax,'tests':tests}
     args.report.write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
     print(json.dumps({'passed':passed,'prefixUnchanged':unchanged,'tests':[r['exitCode'] for r in tests],'posixPersistenceTests':result['posixPersistenceTests']}))
