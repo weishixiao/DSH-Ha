@@ -586,6 +586,22 @@ jobs:
           compression-level: 0
           retention-days: 14
 
+      # Artifacts are invisible on the Releases page and expire; publish the
+      # unsigned device build there too, so a phone user can see and fetch it.
+      - name: Publish the unsigned IPA to Releases
+        if: ${{ !inputs.regression_only && success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && hashFiles('app/ios/Runner.xcworkspace') }}
+        permissions:
+          contents: write
+        run: |
+          if [ -f "$RUNNER_TEMP/DSH-Ha-unsigned.ipa" ]; then
+            gh release create "ios-${{ github.sha }}" "$RUNNER_TEMP/DSH-Ha-unsigned.ipa" \
+              --title "DSH-Ha iOS ${{ github.ref_name }} (${{ github.sha }}) — unsigned" \
+              --notes "Unsigned device build of main. Sign it (Xcode or an Apple ID tool) before installing on a phone." \
+              --latest=false || echo "::warning title=release::the release already exists or publishing failed"
+          else
+            echo "::warning title=release::no unsigned IPA was produced; nothing to publish"
+          fi
+
       - name: Keep the launch screenshot
         if: ${{ !inputs.regression_only && always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

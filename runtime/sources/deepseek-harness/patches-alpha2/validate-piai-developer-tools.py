@@ -10,7 +10,7 @@ import subprocess
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
-WORK = Path(r'E:\default-workspace\artifacts\piai-devtools-alpha2-work')
+WORK = Path(os.environ.get('RUNNER_TEMP') or '.') / 'piai-devtools-alpha2-work'
 
 
 def main():
@@ -60,7 +60,7 @@ def main():
               'beforeSha256': hashlib.sha256(original).hexdigest(),
               'afterSha256': hashlib.sha256(candidate.encode()).hexdigest(),
               'preservedContract': 'alpha.2 undeclared-tool LlmError INVALID_REQUEST; first block keeps one find scan, later blocks use the memoized cursor index',
-              'syntaxExitCode': syntax.returncode,
+              'syntaxExitCode': syntax.returncode, 'syntaxStderr': syntax.stderr[:2000],
               'tests': {'exitCode': tests.returncode, 'output': tests.stdout, 'stderr': tests.stderr}}
     args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     print(json.dumps({'passed': passed, 'prefixUnchanged': unchanged, 'tests': tests.returncode}))
