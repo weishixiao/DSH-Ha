@@ -78,6 +78,12 @@ OHOS 行的数字是本页编写时用 `python3 -I runtime/lib/engine_source.py 
 
 这两份清单现在也由 CI 产出机器证据：`engine-source.yml` 的 `workflow_dispatch` 加了 `migration_report` 开关，打开后在 Linux 构建出的 prefix 上跑两个检查器并上传 `engine-source-migration-gates`。[run 46130022266](https://github.com/weishixiao/DSH-Ha/actions/runs/46130022266)（artifact id `15257377902`）的结果与本地一致：composition `{stale: 2, missing: 2, ok: 2, info: 2}`；seam `{ok: 42, stale-anchor: 21, missing-target: 2}`，按作用域是 diagnostic 31 ok/16 stale/2 missing、attachment 3 ok/4 stale、activity 7 ok/1 stale、preload 1 ok。默认的 `main` 推送不跑这两步，所以不会把还在迁移中的缺口变成红灯。
 
+2026-11-30 续接：前三份 alpha.2 候选基础上，新增 [plugin-manager-cancel-tree-confirmation-alpha2.diff](../runtime/sources/deepseek-harness/patches-alpha2/plugin-manager-cancel-tree-confirmation-alpha2.diff)。四份候选均能对 lock 树逐条唯一应用；有序链为 **158 applies / 108 blocked**，首个阻断已移到 `route-guard.diff`。第四份保留 alpha.2 新增的 `expected` 参数、透传和 unexpected-package 检查，守卫新增/删除代码与旧补丁的差异仅为该参数的兼容。实际生成的 alpha.2 模块通过 Node 语法检查及 `plugin-manager-cancel-tree.test.mjs` 的 14 项守卫测试；`test_patch_drift.py` 的 3 项测试通过。仍未登记 alpha.2 pins，默认组成版本未切换。
+
+下一个阻断需要按新接口移植：alpha.2 `dsh-host-webserver` 已统一通过 `authorize(request, auth)` 执行 HTTP/upgrade admission 并传递 `peer`，`dsh-client-connection` 通过 `webserver/authorize` hook 执行 Host/Origin 和凭据检查。旧补丁调用的 `connection.requestRejection(req)` 已不存在，不能只调整 hunk 上下文后照搬调用。
+
+另修复一个实际特化回归：共享网络 bootstrap 在 `8143065` 改为版本对表后，iOS `DIAGNOSTIC_EDITS` 仍寻找旧的完整版本文案，实际输入触发 `ValueError: iOS diagnostic differs from composed input: runtime/ohos/net/bootstrap.mjs`。现按当前固定文案做精确替换，DSH/Undici 版本对表和错误码保持原样。新增真实源文件回归测试先红后绿，并接入 iOS compile；该测试加 seam/patch-drift 测试共 8 项通过。这仅证明该锚点修复，完整 iOS prepare/compile 结果仍以 CI 为准。
+
 ## NodeMobile 候选与剩余工作
 
 [NodeMobile 候选来源](../runtime/sources/nodemobile-candidate/source.json) 指向完整 Node `24.22.3` Git 源码与固定 mobile recipe；20 个补丁、overlay、POSIX mode/symlink 和 Git tree 都有检查。当前审核 tree 为 `ac5acdaa0a758cd48944c49ed627c0087d29bdb8`。先前裁剪版 Node dist 输入及未归一化树证据已经废止，不作为发行依据。
