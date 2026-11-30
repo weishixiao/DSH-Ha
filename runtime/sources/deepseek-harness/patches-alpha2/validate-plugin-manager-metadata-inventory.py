@@ -6,7 +6,7 @@ import subprocess
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
-MODULE_DIR = Path(r'E:\default-workspace\artifacts\pm-alpha2-metadata-modules')
+MODULE_DIR = (Path(os.environ.get('RUNNER_TEMP') or HERE.parent / '.work') / 'pm-metadata-inventory-modules').resolve()
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
