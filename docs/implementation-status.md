@@ -98,6 +98,8 @@ Direct runtime 也已移植为 [zz-direct-runtime-alpha2.diff](../runtime/source
 
 [zzz-title-cache-refresh-alpha2.diff](../runtime/sources/deepseek-harness/patches-alpha2/zzz-title-cache-refresh-alpha2.diff) 已完成四模块移植：保留 alpha.2 的 sessionQuery reader 所有权，不恢复移除的 `listMetadata` 字段，其他刷新/并发逻辑沿用已审查补丁。改造原回归的模块加载方式，让候选仅在临时目录执行、原prefix不改；原 Domain/list/JSON 回归与8组真实磁盘/stat/队列回归全部通过（外部替换、等长+恢复mtime、读后替换、异常数据、排队写/失败写/批量删除等），四模块语法通过。检查器 `validate-title-cache-refresh.py` 已接入Linux lock CI。十一份候选的扫描 **166 applies /100 blocked**，首阻断为 `zzzz-plugin-config-readability.diff` 的webserver hunk1；该补丁与新route-guard共用模块，下一步须在候选叠加状态核对新认证/Peer流程。
 
+[zzzz-plugin-config-readability-alpha2.diff](../runtime/sources/deepseek-harness/patches-alpha2/zzzz-plugin-config-readability-alpha2.diff) 已移植三模块：boot只读退休bundle过滤与ConfigEditor.canWrite沿用原逻辑，webserver改在新版HTTP admission拒绝分支仅为插件配置503写JSON，保留route候选的Peer/abort和其他HTTP/upgrade路径。11项真实文件canWrite/readOnly回归与10项实际WebServer监听器回归通过（含HEAD、精确子树边界、401/503区分）；旧测试profile.overlays夹具已按alpha.2改为overlayPaths真实文件。三模块语法、独立应用和候选叠加通过，prefix unchanged；`validate-plugin-config-readability.py`已接入Linux lock CI。十二份候选有序扫描为 **167 applies /99 blocked**，首阻断为 `zzzzzz-session-deletion.diff`（JSONL persistence hunk3）。尚未核验完整Host和设备；composition/pins仍未改。
+
 ## NodeMobile 候选与剩余工作
 
 [NodeMobile 候选来源](../runtime/sources/nodemobile-candidate/source.json) 指向完整 Node `24.22.3` Git 源码与固定 mobile recipe；20 个补丁、overlay、POSIX mode/symlink 和 Git tree 都有检查。当前审核 tree 为 `ac5acdaa0a758cd48944c49ed627c0087d29bdb8`。先前裁剪版 Node dist 输入及未归一化树证据已经废止，不作为发行依据。
