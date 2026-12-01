@@ -54,3 +54,4 @@ ohos-piai-text-preabort.diff=ohos-piai-text-preabort-alpha2.diff
 webserver-resource-abort.diff=webserver-resource-abort-alpha2.diff
 zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-str-editor-bom.diff=reviewed-str-editor-bom-alpha2.diff
 tool-schema-keyword-types.diff=tool-schema-keyword-types-alpha2.diff
+zzzzzzzzzzzzzzzzzzzz-session-list-isolation.diff=reviewed-session-list-isolation-alpha2.diff
