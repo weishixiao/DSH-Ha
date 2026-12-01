@@ -387,6 +387,14 @@ jobs:
             --attachment-candidate "$GITHUB_WORKSPACE/runtime/sources/deepseek-harness/patches-alpha2/deepseek-attachment-error-alpha2.diff" \
             --work-dir "$RUNNER_TEMP/reviewed-llm-small-work" \
             --report "$RUNNER_TEMP/reviewed-llm-small-validation.json"
+      - name: Validate WebServer entry abort guard and authenticated HTTP resources
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_webserver.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-webserver.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-webserver-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-webserver-work"
       - name: Keep the lock-tree assessment
         if: always() && inputs.migration_report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -428,6 +436,7 @@ jobs:
             ${{ runner.temp }}/reviewed-attachment-validation.json
             ${{ runner.temp }}/reviewed-pm-update-validation.json
             ${{ runner.temp }}/reviewed-llm-small-validation.json
+            ${{ runner.temp }}/reviewed-webserver-validation.json
           if-no-files-found: warn
           retention-days: 14
       - name: Keep the migration gate report

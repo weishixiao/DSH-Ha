@@ -51,3 +51,4 @@ zzzzzzzzzzzzz-plugin-update-hmr-precondition.diff=zzzzzzzzzzzzzz-plugin-update-h
 ohos-market-git-unavailable.diff=ohos-market-git-unavailable-alpha2.diff
 deepseek-attachment-error.diff=deepseek-attachment-error-alpha2.diff
 ohos-piai-text-preabort.diff=ohos-piai-text-preabort-alpha2.diff
+webserver-resource-abort.diff=webserver-resource-abort-alpha2.diff
