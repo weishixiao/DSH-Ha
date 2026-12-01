@@ -82,3 +82,4 @@ ohos-provider-stream-body-timeout.diff=ohos-provider-stream-body-timeout-alpha2.
 provider-discovery-headers.diff=provider-discovery-headers-alpha2-candidate-v3.diff
 ohos-virtual-process.diff=ohos-virtual-process-alpha2.diff
 zzzzzzzzz-ohos-search-confinement.diff=zzzzzzzzz-ohos-search-confinement-alpha2.diff
+piai-dashscope-system-role.diff=piai-dashscope-system-role-alpha2.diff
