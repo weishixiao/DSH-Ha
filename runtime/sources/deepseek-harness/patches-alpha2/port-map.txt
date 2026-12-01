@@ -79,3 +79,4 @@ ohos-mcp-stdio-unavailable.diff=ohos-mcp-stdio-unavailable-alpha2.diff
 ohos-mcp-command-router.diff=ohos-mcp-command-router-alpha2.diff
 ohos-piai-empty-models.diff=ohos-piai-empty-models-alpha2.diff
 ohos-provider-stream-body-timeout.diff=ohos-provider-stream-body-timeout-alpha2.diff
+provider-discovery-headers.diff=provider-discovery-headers-alpha2-candidate-v3.diff
