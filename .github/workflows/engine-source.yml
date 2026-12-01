@@ -453,6 +453,14 @@ jobs:
             --stage all --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
             --report "$RUNNER_TEMP/reviewed-phone-lifecycle-validation.json" \
             --work-dir "$RUNNER_TEMP/reviewed-phone-lifecycle-work"
+      - name: Validate public schema intrinsic and pair contracts
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_tool_schema_intrinsics.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-tool-schema-intrinsics.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-schema-intrinsics-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-schema-intrinsics-work"
       - name: Keep the lock-tree assessment
         if: always() && inputs.migration_report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -502,6 +510,7 @@ jobs:
             ${{ runner.temp }}/reviewed-liveshare-validation.json
             ${{ runner.temp }}/reviewed-llm-validation.json
             ${{ runner.temp }}/reviewed-phone-lifecycle-validation.json
+            ${{ runner.temp }}/reviewed-schema-intrinsics-validation.json
           if-no-files-found: warn
           retention-days: 14
       - name: Keep the migration gate report

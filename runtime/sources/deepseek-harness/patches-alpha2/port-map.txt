@@ -66,3 +66,6 @@ zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-phone-run-end.diff=phone-run-end
 zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-phone-run-end-schema.diff=phone-run-end-schema-alpha2.diff
 zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-phone-run-end-retry.diff=phone-run-end-retry-alpha2.diff
 zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-phone-run-end-live-retry.diff=phone-run-end-live-retry-alpha2.diff
+tool-schema-intrinsic-source.diff=tool-schema-intrinsic-source-alpha2.diff
+tool-schema-rule-pair-fields.diff=tool-schema-rule-pair-fields-alpha2.diff
+tool-schema-local-intrinsic-identity.diff=tool-schema-local-intrinsic-identity-alpha2.diff
