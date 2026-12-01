@@ -32,6 +32,14 @@ def tap(patched=False):
 
 
 class TerminalValidatorTests(unittest.TestCase):
+    def test_reviewed_fixture_identity_is_checkout_newline_independent(self):
+        raw = v.TEST.read_bytes()
+        lf = raw.replace(b'\r\n', b'\n')
+        crlf = lf.replace(b'\n', b'\r\n')
+        self.assertEqual(v.sha(lf), v.EXPECTED_TEST_SHA256)
+        self.assertEqual(v.sha(crlf.replace(b'\r\n', b'\n')), v.EXPECTED_TEST_SHA256)
+        self.assertNotEqual(v.sha(lf), v.sha(crlf))
+
     def test_stage_freezes_one_full_predecessor_overlay(self):
         chain = Mock()
         dependency = 'node_modules/dependency/lib/index.js'

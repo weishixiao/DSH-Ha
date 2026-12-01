@@ -23,7 +23,7 @@ ORIGINAL = 'terminal-job-cancel.diff'
 CANDIDATE = 'terminal-job-cancel-alpha2.diff'
 TARGET = 'node_modules/@deepseek-ai/dsh-tool-terminal/lib/index.js'
 TEST = REPO / 'runtime/tests/terminal-job-cancel.test.mjs'
-EXPECTED_TEST_SHA256 = '03e4cd20abc90031a8777317a558f0cf9ad26bc67662d361946764e9cbcdbf7a'
+EXPECTED_TEST_SHA256 = '609c4e039674e6c03cbc178702de3dd081449744833f777e3f4b3046dd70ec2e'
 FAILURES = {
     'background job forwards one successful cancellation before operation completion': (1, 2),
     'synchronous cancellation errors keep retrying until a normal false return': (3, 4),
@@ -183,7 +183,9 @@ def execute(node, script, prefix, work, label, timeout):
 
 def validate(prefix, node, work, timeout):
     candidate = HERE / CANDIDATE
-    if sha(TEST.read_bytes()) != EXPECTED_TEST_SHA256:
+    # Bind repository text independent of Git's CRLF checkout conversion.
+    canonical_test_hash = sha(TEST.read_bytes().replace(b'\r\n', b'\n'))
+    if canonical_test_hash != EXPECTED_TEST_SHA256:
         raise ValueError('Original five-test fixture hash changed; review before accepting')
     chain = load_chain()
     rt = chain.load_rtbuild(REPO)
@@ -199,7 +201,7 @@ def validate(prefix, node, work, timeout):
         result['passed'] = accepted(result, label)
         results[label] = result
     return {'candidateSha256': sha(candidate.read_bytes()),
-            'testSha256': sha(TEST.read_bytes()), 'test': str(TEST),
+            'testSha256': sha(TEST.read_bytes()), 'testCanonicalSha256': canonical_test_hash, 'test': str(TEST),
             'runnerSha256': sha(Path(__file__).read_bytes()),
             'sharedWalkerSha256': sha((HERE / 'list-patch-drift.py').read_bytes()),
             'portMapSha256': sha((HERE / 'port-map.txt').read_bytes()),
