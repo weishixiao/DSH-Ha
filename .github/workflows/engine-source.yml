@@ -421,6 +421,22 @@ jobs:
             --predecessor-map "$GITHUB_WORKSPACE/runtime/sources/deepseek-harness/patches-alpha2/port-map.txt" \
             --report "$RUNNER_TEMP/reviewed-session-list-validation.json" \
             --work-dir "$RUNNER_TEMP/reviewed-session-list-work"
+      - name: Validate phone caller and companion result protocols
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_tools_protocol.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-tools-protocol.py \
+            --case all --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-tools-protocol-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-tools-protocol-work"
+      - name: Validate LiveShare owner availability with synthetic peers
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_liveshare.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-liveshare.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-liveshare-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-liveshare-work"
       - name: Keep the lock-tree assessment
         if: always() && inputs.migration_report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -466,6 +482,8 @@ jobs:
             ${{ runner.temp }}/reviewed-editor-bom-validation.json
             ${{ runner.temp }}/reviewed-tool-schema-validation.json
             ${{ runner.temp }}/reviewed-session-list-validation.json
+            ${{ runner.temp }}/reviewed-tools-protocol-validation.json
+            ${{ runner.temp }}/reviewed-liveshare-validation.json
           if-no-files-found: warn
           retention-days: 14
       - name: Keep the migration gate report

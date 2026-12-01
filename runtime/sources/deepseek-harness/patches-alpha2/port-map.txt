@@ -55,3 +55,6 @@ webserver-resource-abort.diff=webserver-resource-abort-alpha2.diff
 zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-str-editor-bom.diff=reviewed-str-editor-bom-alpha2.diff
 tool-schema-keyword-types.diff=tool-schema-keyword-types-alpha2.diff
 zzzzzzzzzzzzzzzzzzzz-session-list-isolation.diff=reviewed-session-list-isolation-alpha2.diff
+zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-phone-caller.diff=phone-caller-alpha2.diff
+zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-companion-signals.diff=companion-signals-alpha2.diff
+ohos-liveshare-owner-unavailable.diff=ohos-liveshare-owner-unavailable-alpha2.diff
