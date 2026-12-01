@@ -75,3 +75,5 @@ zzzzzzzzzzzzzz-ohos-plugin-packages.diff=zzzzzzzzzzzzzzz-ohos-plugin-packages-al
 ohos-plugin-hmr-transaction.diff=ohos-plugin-hmr-transaction-alpha2.diff
 ohos-plugin-remove-rollback.diff=ohos-plugin-remove-rollback-alpha2.diff
 config-editor-lock-order.diff=config-editor-lock-order-alpha2.diff
+ohos-mcp-stdio-unavailable.diff=ohos-mcp-stdio-unavailable-alpha2.diff
+ohos-mcp-command-router.diff=ohos-mcp-command-router-alpha2.diff
