@@ -395,6 +395,22 @@ jobs:
             --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
             --report "$RUNNER_TEMP/reviewed-webserver-validation.json" \
             --work-dir "$RUNNER_TEMP/reviewed-webserver-work"
+      - name: Validate editor BOM preservation through public tool dispatch
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_editor_bom.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-editor-bom.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-editor-bom-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-editor-bom-work"
+      - name: Validate public schema keyword checker on the alpha.2 chunk
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_tool_schema.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-tool-schema.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-tool-schema-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-tool-schema-work"
       - name: Keep the lock-tree assessment
         if: always() && inputs.migration_report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -437,6 +453,8 @@ jobs:
             ${{ runner.temp }}/reviewed-pm-update-validation.json
             ${{ runner.temp }}/reviewed-llm-small-validation.json
             ${{ runner.temp }}/reviewed-webserver-validation.json
+            ${{ runner.temp }}/reviewed-editor-bom-validation.json
+            ${{ runner.temp }}/reviewed-tool-schema-validation.json
           if-no-files-found: warn
           retention-days: 14
       - name: Keep the migration gate report
