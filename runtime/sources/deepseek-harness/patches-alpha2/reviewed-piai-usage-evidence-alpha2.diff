@@ -1,0 +1,96 @@
+--- a/node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js
+@@ -1483,10 +1483,47 @@
+ * @returns harness counts with pi-ai's exact total; cache fields appear only
+ *   when non-zero (pi-ai reports zeros, not absence).
+ */
+-function mapUsage(usage) {
++function observedPiUsage(event, evidence) {
++	const raw = event?.response?.usage ?? event?.usage ?? event?.choices?.[0]?.usage ??
++		(event?.type === "message_start" ? event.message?.usage : undefined);
++	function field(key, value) {
++		if (value !== undefined) evidence[key] = Number.isSafeInteger(value) && value >= 0 ? value : -1;
++	}
++	if (raw != null && typeof raw === "object") {
++		if (Object.hasOwn(raw, "prompt_tokens")) evidence.hasNormalizedInput = true;
++		if (Object.hasOwn(raw, "input_tokens")) {
++			if (event?.type === "message_start" || event?.type === "message_delta") {
++				field("inputTokens", raw.input_tokens);
++				field("cacheReadTokens", raw.cache_read_input_tokens);
++				field("cacheWriteTokens", raw.cache_creation_input_tokens);
++			} else evidence.hasNormalizedInput = true;
++		}
++		field("outputTokens", raw.completion_tokens);
++		if (event?.type !== "message_start") field("outputTokens", raw.output_tokens);
++	}
++	if (event?.usageMetadata != null) {
++		const metadata = event.usageMetadata;
++		if (metadata.promptTokenCount !== undefined) evidence.hasNormalizedInput = true;
++		if (metadata.candidatesTokenCount !== undefined || metadata.thoughtsTokenCount !== undefined) {
++			const parts = [metadata.candidatesTokenCount, metadata.thoughtsTokenCount].filter(n => n !== undefined);
++			field("outputTokens", parts.every(n => Number.isSafeInteger(n) && n >= 0) ? parts.reduce((a, b) => a + b, 0) : -1);
++		}
++	}
++}
++function mapUsage(usage, evidence) {
++	const { hasNormalizedInput, ...reported } = evidence;
++	if (hasNormalizedInput) {
++		reported.inputTokens = usage.input;
++		reported.cacheReadTokens = usage.cacheRead;
++		reported.cacheWriteTokens = usage.cacheWrite;
++	}
++	// Adapters without a raw-frame hook can still prove a non-zero count.
++	if (reported.outputTokens === undefined && usage.output > 0) reported.outputTokens = usage.output;
++	if (reported.inputTokens === undefined && usage.input > 0) reported.inputTokens = usage.input;
+ 	return {
+ 		inputTokens: usage.input,
+ 		outputTokens: usage.output,
++		reported,
+ 		totalTokens: usage.totalTokens,
+ 		...usage.cacheRead > 0 ? { cacheReadTokens: usage.cacheRead } : {},
+ 		...usage.cacheWrite > 0 ? { cacheWriteTokens: usage.cacheWrite } : {}
+@@ -1586,7 +1623,7 @@
+ *   `MALFORMED_RESPONSE` when completed tool arguments are invalid. Length-limited
+ *   output retains its terminal reason so the assembler can discard incomplete calls.
+ */
+-async function* toStreamChunks(events, contextWindow, callerSignal, requestedModel, prefixDigest) {
++async function* toStreamChunks(events, contextWindow, callerSignal, requestedModel, prefixDigest, usageEvidence) {
+ 	const toolIds = /* @__PURE__ */ new Map();
+ 	let argumentsError;
+ 	for await (const event of events) switch (event.type) {
+@@ -1684,7 +1721,7 @@
+ 		case "done":
+ 			yield {
+ 				type: "usage",
+-				usage: mapUsage(event.message.usage)
++				usage: mapUsage(event.message.usage, usageEvidence)
+ 			};
+ 			if (argumentsError !== void 0 && event.message.stopReason !== "length") throw new LlmError(argumentsError, "MALFORMED_RESPONSE");
+ 			yield {
+@@ -1696,7 +1733,7 @@
+ 		case "error":
+ 			yield {
+ 				type: "usage",
+-				usage: mapUsage(event.error.usage)
++				usage: mapUsage(event.error.usage, usageEvidence)
+ 			};
+ 			yield {
+ 				type: "finish",
+@@ -2153,14 +2190,16 @@
+ 						count
+ 					});
+ 				});
++				const usageEvidence = {};
+ 				const iterator = toStreamChunks(snapshot.models.streamSimple(model, context, {
++					onProviderStreamEvent: event => observedPiUsage(event, usageEvidence),
+ 					...profileOptions(profile, reasoning, apiKey),
+ 					...options.temperature === void 0 ? {} : { temperature: options.temperature },
+ 					...options.maxTokens === void 0 ? {} : { maxTokens: options.maxTokens },
+ 					...options.sessionId === void 0 ? {} : { sessionId: String(options.sessionId) },
+ 					signal: watchdog.signal,
+ 					headers: requestHeaders(profile.headers, options, model.baseUrl, this.config.prepareHeaders)
+-				}), model.contextWindow, options.signal, model.id, digest)[Symbol.asyncIterator]();
++				}), model.contextWindow, options.signal, model.id, digest, usageEvidence)[Symbol.asyncIterator]();
+ 				let exhausted = false;
+ 				try {
+ 					while (true) {
