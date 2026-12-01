@@ -40,3 +40,5 @@ zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-credentials-record-own-key.diff=zz
 terminal-job-cancel.diff=terminal-job-cancel-alpha2.diff
 zzzzzzzzzz-terminal-readiness-clock.diff=zzzzzzzzzz-terminal-readiness-clock-alpha2.diff
 web-search-key-write-result.diff=web-search-key-write-result-alpha2.diff
+ohos-network-transport.diff=ohos-network-transport-alpha2.diff
+ohos-web-converter-lazy.diff=ohos-web-converter-lazy-alpha2.diff

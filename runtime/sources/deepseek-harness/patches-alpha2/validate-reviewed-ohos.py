@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Strict, read-only acceptance for reviewed MCP, workspace and HMR OHOS candidates.
+"""Strict, read-only acceptance for five reviewed OHOS candidate groups.
 
 Node registerHooks loads complete predecessor/candidate modules in memory. This
 is finite desktop module acceptance, not a complete OHOS runtime/device gate.
@@ -26,6 +26,19 @@ CASES = {
                           'reviewed-ohos-workspace-changes.test.mjs', 2),
     'client-hmr-idle': ('ohos-client-hmr-idle.diff', 'ohos-client-hmr-idle-alpha2.diff',
                         'reviewed-ohos-hmr-idle.test.mjs', 4),
+    'network-transport': ('ohos-network-transport.diff', 'ohos-network-transport-alpha2.diff',
+                          'reviewed-ohos-network.test.mjs', 7),
+    'web-converter-lazy': ('ohos-web-converter-lazy.diff', 'ohos-web-converter-lazy-alpha2.diff',
+                           'reviewed-ohos-web-converter.test.mjs', 3),
+}
+TARGETS = {
+    'mcp-start-close': ('node_modules/@modelcontextprotocol/client/dist/stdio.mjs',
+                        'node_modules/@modelcontextprotocol/client/dist/stdio.cjs'),
+    'workspace-changes': ('node_modules/@deepseek-ai/dsh-workspace-changes/lib/index.js',),
+    'client-hmr-idle': ('node_modules/@deepseek-ai/dsh-client-hmr/lib/index.js',),
+    'network-transport': ('node_modules/@deepseek-ai/dsh-http-proxy/lib/index.js',
+                          'node_modules/@deepseek-ai/dsh-web-fetch-http/lib/index.js'),
+    'web-converter-lazy': ('node_modules/@deepseek-ai/dsh-tool-web/lib/index.js',),
 }
 
 
@@ -64,6 +77,11 @@ def accepted(run, expected):
     }
 
 
+def module_hits_match(run, prefix, targets):
+    expected = {unquote((prefix / rel).as_uri()).casefold(): 1 for rel in targets}
+    return run.get('requiredModuleHookHits') == expected
+
+
 def clean_environment():
     # Allow only OS process-launch necessities. No credentials, Node injection,
     # proxy settings or inherited test/prefix selectors enter the fixture process.
@@ -81,7 +99,8 @@ def execute(node, script, work, timeout, *, syntax=False, commonjs=False):
     try:
         run = subprocess.run(argv, input=script, encoding='utf-8', errors='replace',
                              capture_output=True, cwd=work, env=clean_environment(), timeout=timeout)
-        result = {'argv': argv, 'exitCode': run.returncode, 'stdout': run.stdout, 'stderr': run.stderr}
+        result = {'argv': argv, 'scriptSha256': hashlib.sha256(script.encode()).hexdigest(),
+                  'exitCode': run.returncode, 'stdout': run.stdout, 'stderr': run.stderr}
         if not syntax:
             try:
                 result['counts'] = counts(run.stdout)
@@ -96,7 +115,7 @@ def execute(node, script, work, timeout, *, syntax=False, commonjs=False):
         return {'argv': argv, 'exitCode': None, 'error': 'test timeout', 'timeoutSeconds': timeout}
 
 
-def script_for(prefix, overlay, target, fixture, *, workspace=False):
+def script_for(prefix, overlay, target, fixture, *, workspace=False, required_targets=None):
     modules = {}
     for relative, source in overlay.items():
         if not relative.endswith(('.js', '.mjs', '.cjs')):
@@ -107,16 +126,19 @@ def script_for(prefix, overlay, target, fixture, *, workspace=False):
             'format': 'commonjs' if relative.endswith('.cjs') else 'module', 'source': source,
         }
     wanted = unquote((prefix / target).as_uri()).casefold()
+    required = [unquote((prefix / rel).as_uri()).casefold() for rel in (required_targets or [target])]
     return ("import { registerHooks } from 'node:module';\n"
             + 'const modules = ' + json.dumps(modules, ensure_ascii=True) + ';\n'
             + 'const wanted = ' + json.dumps(wanted) + '; let hits = 0; const loaded = new Set();\n'
+            + 'const requiredHits = Object.fromEntries(' + json.dumps(required) + '.map(url=>[url,0]));\n'
             + "registerHooks({load(url, context, next){const key=decodeURIComponent(url).toLowerCase();"
               "if(Object.hasOwn(modules,key)){loaded.add(key);if(key===wanted)hits++;"
+              "if(Object.hasOwn(requiredHits,key))requiredHits[key]++;"
               "return {...modules[key],shortCircuit:true};}return next(url,context);}});\n"
             + 'process.env.REVIEWED_OHOS_MODULE=' + json.dumps((prefix / target).as_uri()) + ';\n'
             + 'await import(' + json.dumps(fixture.as_uri()) + ');\n'
-            + "process.on('exit',()=>{console.log('# REVIEWED_OHOS_HOOK '+JSON.stringify({moduleHookHits:hits,loadedOverlayUrls:[...loaded]}));"
-              "if(hits!==1){console.error('CANDIDATE_HOOK_MISS',hits);process.exitCode=1;}});\n")
+            + "process.on('exit',()=>{console.log('# REVIEWED_OHOS_HOOK '+JSON.stringify({moduleHookHits:hits,requiredModuleHookHits:requiredHits,loadedOverlayUrls:[...loaded]}));"
+              "if(hits!==1||Object.values(requiredHits).some(count=>count!==1)){console.error('CANDIDATE_HOOK_MISS',hits);process.exitCode=1;}});\n")
 
 
 def stage(chain, rt, prefix, ports, original, candidate):
@@ -160,23 +182,19 @@ def validate(prefix, node, work, timeout):
         syntax = {rel: execute(node, source, work, timeout, syntax=True, commonjs=rel.endswith('.cjs'))
                   for rel, source in staged.items()}
         targets = sorted(staged)
-        expected_targets = ({
-            'node_modules/@modelcontextprotocol/client/dist/stdio.mjs',
-            'node_modules/@modelcontextprotocol/client/dist/stdio.cjs',
-        } if name == 'mcp-start-close' else {
-            'node_modules/@deepseek-ai/'
-            + ('dsh-client-hmr' if name == 'client-hmr-idle' else 'dsh-workspace-changes')
-            + '/lib/index.js',
-        })
-        if set(targets) != expected_targets:
+        if set(targets) != set(TARGETS[name]):
             raise ValueError('Unexpected reviewed candidate targets: ' + name)
         behavior = {}
-        for target in targets:
-            script = script_for(prefix, overlay, target, fixture, workspace=name == 'workspace-changes')
+        run_targets = TARGETS[name][:1] if name == 'network-transport' else targets
+        for target in run_targets:
+            required = TARGETS[name] if name == 'network-transport' else [target]
+            script = script_for(prefix, overlay, target, fixture, workspace=name == 'workspace-changes',
+                                required_targets=required)
             behavior[target] = execute(node, script, work, timeout)
         required_dependency = unquote((prefix / 'node_modules/@deepseek-ai/cordis/lib/index.js').as_uri()).casefold()
         behavior_passed = all(accepted(r, expected) and r.get('moduleHookHits') == 1
-                              for r in behavior.values())
+                              and module_hits_match(r, prefix, TARGETS[name] if name == 'network-transport' else [target])
+                              for target, r in behavior.items())
         if name == 'client-hmr-idle':
             behavior_passed = behavior_passed and all(
                 required_dependency in r.get('loadedOverlayUrls', []) for r in behavior.values())
@@ -189,6 +207,17 @@ def validate(prefix, node, work, timeout):
                      'expectedTestsPerModule': expected,
                      'passed': all(r['exitCode'] == 0 for r in syntax.values()) and behavior_passed})
     return rows
+
+
+def input_fingerprint(node):
+    paths = {Path(__file__).resolve(), node, HERE / 'list-patch-drift.py', HERE / 'port-map.txt',
+             REPO / 'runtime/lib/rtbuild.py', REPO / 'runtime/patches/series', REPO / 'runtime/patches/pins.json'}
+    paths.update((REPO / 'runtime/patches').glob('*.diff'))
+    chain = load_chain()
+    paths.update(chain.load_ports(HERE / 'port-map.txt', REPO).values())
+    for _, candidate, fixture, _ in CASES.values():
+        paths.update((HERE / candidate, HERE / fixture))
+    return {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(paths)}
 
 
 def absolute(value):
@@ -210,11 +239,14 @@ def main(argv=None):
         parser.error('--timeout must be positive')
     if report.is_relative_to(prefix) or work.is_relative_to(prefix):
         parser.error('Report and work directory must be outside prefix')
-    document = {'schema': 1, 'scope': 'Finite desktop MCP ESM/CJS, workspace and real HMR stream lifecycle acceptance; not full OHOS/device proof',
+    document = {'schema': 1, 'scope': 'Finite desktop MCP ESM/CJS, workspace, HMR lifecycle, stubbed network and real Web converter acceptance; not full OHOS/device proof',
                 'prefix': str(prefix), 'node': str(node), 'repo': str(REPO), 'cases': [], 'passed': False}
     before_hash, before = fingerprint(prefix)
     document['prefixBeforeSha256'] = before_hash
+    inputs_before = None
     try:
+        inputs_before = input_fingerprint(node)
+        document['inputsBeforeSha256'] = inputs_before
         version = json.loads((prefix / 'node_modules/@deepseek-ai/dsh/package.json').read_text(encoding='utf-8'))['version']
         if version != '0.2.3-alpha.2':
             raise ValueError('Requires 0.2.3-alpha.2 prefix')
@@ -228,7 +260,15 @@ def main(argv=None):
         document['prefixAfterSha256'] = after_hash
         document['prefixUnchanged'] = before == after
         document['changedPaths'] = [p for p in sorted(before.keys() | after.keys()) if before.get(p) != after.get(p)]
+        try:
+            inputs_after = input_fingerprint(node)
+            document['inputsAfterSha256'] = inputs_after
+            document['inputsUnchanged'] = inputs_before is not None and inputs_before == inputs_after
+        except (Exception, SystemExit) as error:
+            document['inputsUnchanged'] = False
+            document['inputHashError'] = str(error)
     document['passed'] = (not document.get('error') and document['prefixUnchanged']
+                          and document['inputsUnchanged']
                           and len(document['cases']) == len(CASES)
                           and all(row['passed'] for row in document['cases']))
     report.parent.mkdir(parents=True, exist_ok=True)

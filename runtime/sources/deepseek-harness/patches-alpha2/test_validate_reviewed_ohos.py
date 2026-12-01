@@ -145,13 +145,65 @@ class ReviewedOhosTests(unittest.TestCase):
             report = p / 'report.json'
             argv = ['--prefix', str(prefix), '--node', str(node), '--report', str(report), '--work-dir', str(p / 'work')]
             for failure in [SystemExit('candidate does not apply'), ValueError('unregistered port')]:
-                with patch.object(v, 'validate', side_effect=failure), contextlib.redirect_stdout(io.StringIO()):
+                with patch.object(v, 'validate', side_effect=failure), patch.object(v, 'input_fingerprint', return_value={'fixture': 'hash'}), contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(v.main(argv), 1)
                 doc = json.loads(report.read_text())
                 self.assertFalse(doc['passed'])
                 self.assertTrue(doc['prefixUnchanged'])
                 self.assertEqual(doc['prefixBeforeSha256'], doc['prefixAfterSha256'])
                 self.assertIn(str(failure), doc['error'])
+
+    def test_network_web_fixed_counts_and_targets(self):
+        self.assertEqual(v.CASES['network-transport'][3], 7)
+        self.assertEqual(v.CASES['web-converter-lazy'][3], 3)
+        self.assertEqual(len(v.TARGETS['network-transport']), 2)
+        for name in ['network-transport', 'web-converter-lazy']:
+            self.assertTrue((v.HERE / v.CASES[name][2]).is_file())
+
+    def test_web_table_break_accepts_hard_break_spaces_but_requires_br(self):
+        import re
+        fixture = (v.HERE / 'reviewed-ohos-web-converter.test.mjs').read_text(encoding='utf-8')
+        patterns = re.findall(r'assert\.match\(rendered, /(one[^\n]*two)/\);', fixture)
+        self.assertEqual(len(patterns), 1)
+        pattern = patterns[0]
+        for text in ['| one<br>two |', '| one  <br>two |']:
+            self.assertRegex(text, pattern)
+        for text in ['| onetwo |', '| one two |', '| one  two |', '| one\ntwo |',
+                     '| one <br>two |', '| one   <br>two |']:
+            self.assertNotRegex(text, pattern)
+
+    def test_network_requires_both_real_module_hits_once(self):
+        prefix = Path.cwd()
+        targets = v.TARGETS['network-transport']
+        expected = {v.unquote((prefix / rel).as_uri()).casefold(): 1 for rel in targets}
+        self.assertTrue(v.module_hits_match({'requiredModuleHookHits': expected}, prefix, targets))
+        for bad in [{}, {**expected, next(iter(expected)): 0}, {**expected, next(iter(expected)): 2}]:
+            self.assertFalse(v.module_hits_match({'requiredModuleHookHits': bad}, prefix, targets))
+        overlay = {rel: 'export const fixture=1;' for rel in targets}
+        script = v.script_for(prefix, overlay, targets[0], Path(__file__).resolve(), required_targets=targets)
+        for rel in targets:
+            self.assertIn(v.unquote((prefix / rel).as_uri()).casefold(), script)
+        self.assertIn('requiredModuleHookHits', script)
+
+    def test_input_hash_drift_fails_even_with_green_cases_and_unchanged_prefix(self):
+        with tempfile.TemporaryDirectory() as root:
+            p = Path(root)
+            prefix = p / 'prefix'
+            package = prefix / 'node_modules/@deepseek-ai/dsh/package.json'
+            package.parent.mkdir(parents=True)
+            package.write_text(json.dumps({'version': '0.2.3-alpha.2'}))
+            node = p / 'node'
+            node.touch()
+            report = p / 'report.json'
+            argv = ['--prefix', str(prefix), '--node', str(node), '--report', str(report), '--work-dir', str(p / 'work')]
+            with patch.object(v, 'validate', return_value=[{'passed': True} for _ in v.CASES]), \
+                 patch.object(v, 'input_fingerprint', side_effect=[{'fixture': 'before'}, {'fixture': 'after'}]), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(v.main(argv), 1)
+            doc = json.loads(report.read_text())
+            self.assertTrue(doc['prefixUnchanged'])
+            self.assertFalse(doc['inputsUnchanged'])
+            self.assertFalse(doc['passed'])
 
     def test_main_rejects_output_inside_prefix(self):
         with tempfile.TemporaryDirectory() as root:
