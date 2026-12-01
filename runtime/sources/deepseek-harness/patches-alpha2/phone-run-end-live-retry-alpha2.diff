@@ -1,0 +1,38 @@
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js
+@@ -1218,6 +1218,7 @@
+ function startConnection(ctx, config, policy, status, oauth) {
+ 	const label = `mcp-client(${config.serverName})`;
+ 	const phoneRuns = new Map();
++	let phoneEndRetryTimer;
+ 	const phoneKey = ({sessionId, runId}) => JSON.stringify([sessionId, runId]);
+ 	const phoneEnabled = config.transport === "stdio" && config.dshGoPhoneCaller === true;
+ 	const binding = new McpTemplateBinding(ctx, config);
+@@ -1245,6 +1246,11 @@
+ 		deliverPhoneEnds();
+ 	}) : void 0;
+ 	const phoneEndUndelivered = new Set([SdkErrorCode.NotConnected, SdkErrorCode.ConnectionClosed, SdkErrorCode.SendFailed, SdkErrorCode.RequestTimeout]);
++	function schedulePhoneEndRetry() {
++		if (disposed || phoneEndRetryTimer !== void 0 || current === void 0 || current.connectedAt === void 0 || !isCurrent(current)) return;
++		phoneEndRetryTimer = setTimeout(() => { phoneEndRetryTimer = void 0; deliverPhoneEnds(); }, 1000);
++		phoneEndRetryTimer.unref();
++	}
+ 	function deliverPhoneEnds() {
+ 		const record = current;
+ 		if (record === void 0 || !isCurrent(record) || record.connectedAt === void 0) return;
+@@ -1266,6 +1272,7 @@
+ 				}
+ 				ctx.logger.warn(`${label}: phone run end unacknowledged (${String(error)}); retained for retry`);
+ 				if (current !== record) deliverPhoneEnds();
++				else schedulePhoneEndRetry();
+ 			});
+ 		}
+ 	}
+@@ -1592,6 +1599,7 @@
+ 		async dispose() {
+ 			disposed = true;
+ 			removePhoneEnd?.();
++			if (phoneEndRetryTimer !== void 0) { clearTimeout(phoneEndRetryTimer); phoneEndRetryTimer = void 0; }
+ 			phoneRuns.clear();
+ 			readiness.resolve({ error: /* @__PURE__ */ new Error("MCP client disposed") });
+ 			lifetime.abort(/* @__PURE__ */ new Error("MCP client disposed"));

@@ -1,0 +1,75 @@
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js
+@@ -1238,22 +1238,37 @@
+ 	let checkingCredentials;
+ 	let credentialsDirty = false;
+ 	const isCurrent = (record) => !disposed && current === record && !record.wire.lifetime.signal.aborted;
+-	const removePhoneEnd = phoneEnabled ? ctx.on("dsh-go/phone-run-end", async ({sessionId, runId, completion}) => {
+-		const key = phoneKey({sessionId, runId});
+-		const generation = phoneRuns.get(key);
+-		if (generation === void 0) return;
+-		phoneRuns.delete(key);
+-		if (current?.wire.client !== generation || current.connectedAt === void 0 || !isCurrent(current)) {
+-			ctx.logger.warn(`${label}: phone run end unacknowledged after connection retirement`);
+-			return;
+-		}
+-		try {
+-			await current.wire.run(() => generation.request({method:"dsh-go/phone-run-end",params:{v:1,sessionId,runId,completion}},
+-				specTypeSchemas.EmptyResult, {timeout:config.toolCallTimeoutMs}));
+-		} catch {
+-			ctx.logger.warn(`${label}: phone run end unacknowledged; launch retirement is required for cleanup`);
+-		}
++	const removePhoneEnd = phoneEnabled ? ctx.on("dsh-go/phone-run-end", ({sessionId, runId, completion}) => {
++		const run = phoneRuns.get(phoneKey({sessionId, runId}));
++		if (run === void 0 || run.completion !== void 0) return;
++		run.completion = completion;
++		deliverPhoneEnds();
+ 	}) : void 0;
++	const phoneEndUndelivered = new Set([SdkErrorCode.NotConnected, SdkErrorCode.ConnectionClosed, SdkErrorCode.SendFailed, SdkErrorCode.RequestTimeout]);
++	function deliverPhoneEnds() {
++		const record = current;
++		if (record === void 0 || !isCurrent(record) || record.connectedAt === void 0) return;
++		const generation = record.wire.client;
++		if (generation.getServerCapabilities()?.experimental?.["dsh-go/phone-caller"]?.runLifecycle !== 1) return;
++		for (const [key, run] of phoneRuns) {
++			if (run.completion === void 0 || run.sending) continue;
++			run.sending = true;
++			record.wire.run(() => generation.request({method:"dsh-go/phone-run-end",params:{v:1,sessionId:run.sessionId,runId:run.runId,completion:run.completion}},
++				specTypeSchemas.EmptyResult, {timeout:config.toolCallTimeoutMs})).then(() => {
++				if (phoneRuns.get(key) === run) phoneRuns.delete(key);
++			}, (error) => {
++				run.sending = false;
++				if (phoneRuns.get(key) !== run) return;
++				if (ProtocolError.isInstance(error) || SdkError.isInstance(error) && !phoneEndUndelivered.has(error.code)) {
++					phoneRuns.delete(key);
++					ctx.logger.warn(`${label}: phone run end refused: ${String(error)}`);
++					return;
++				}
++				ctx.logger.warn(`${label}: phone run end unacknowledged (${String(error)}); retained for retry`);
++				if (current !== record) deliverPhoneEnds();
++			});
++		}
++	}
+ 	async function resolveBinding(signal) {
+ 		const resolved = await binding.resolve(signal);
+ 		const grant = oauth !== void 0 && resolved.transport === "streamable-http" ? await oauth.read(new URL(resolved.url).href, signal) : void 0;
+@@ -1322,9 +1337,10 @@
+ 					dshGoPhoneCaller: phoneEnabled,
+ 					onPhoneCall(generation, caller) {
+ 						if (generation.getServerCapabilities()?.experimental?.["dsh-go/phone-caller"]?.runLifecycle === 1) {
++							deliverPhoneEnds();
+ 							const key = phoneKey(caller);
+ 							if (!phoneRuns.has(key) && phoneRuns.size >= 256) throw new Error(`${label}: too many phone runs awaiting an end; restart the local engine`);
+-							phoneRuns.set(key, generation);
++							if (!phoneRuns.has(key)) phoneRuns.set(key, {sessionId:caller.sessionId,runId:caller.runId,completion:void 0,sending:false});
+ 						}
+ 					},
+ 					signal,
+@@ -1507,6 +1523,7 @@
+ 			record.wire.assertOpen();
+ 			serverInstructions = instructions;
+ 			record.connectedAt = Date.now();
++			deliverPhoneEnds();
+ 			status.update({
+ 				state: "connected",
+ 				toolCount: loader?.size ?? disposers.size,

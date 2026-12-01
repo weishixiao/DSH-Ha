@@ -1,0 +1,107 @@
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js
+@@ -648,6 +648,9 @@
+ 				outputSchema: tool.outputSchema,
+ 				taskRequired: tool.execution?.taskSupport === "required",
+ 				call: async (args, execution) => {
++					const caller = opts.dshGoPhoneCaller && execution.phoneCaller !== void 0
++						&& client.getServerCapabilities()?.experimental?.["dsh-go/phone-caller"]?.v === 1 ? execution.phoneCaller : void 0;
++					if (caller !== void 0) opts.onPhoneCall?.(client, caller);
+ 					if (opts.signal.aborted) throw new McpToolError(`mcp-client(${opts.serverName}): server is disconnected`, "MCP_SERVER_UNAVAILABLE");
+ 					if (outputCheck !== void 0 && "compileError" in outputCheck) throw invalidResult(`its output schema cannot be compiled: ${outputCheck.compileError}`);
+ 					let result;
+@@ -655,9 +658,8 @@
+ 						result = await client.callTool({
+ 							name: tool.name,
+ 							arguments: args,
+-							...opts.dshGoPhoneCaller && execution.phoneCaller !== void 0
+-								&& client.getServerCapabilities()?.experimental?.["dsh-go/phone-caller"]?.v === 1
+-								? { _meta: { ["dsh-go/phone-caller"]: { v: 1, ...execution.phoneCaller, callId: execution.callId } } } : {}
++							...caller !== void 0 ? { _meta: { ["dsh-go/phone-caller"]: { v: 1, ...caller, callId: execution.callId,
++								...(client.getServerCapabilities()?.experimental?.["dsh-go/phone-caller"]?.runLifecycle === 1 ? { runLifecycle: 1 } : {}) } } } : {}
+ 						}, {
+ 							signal: AbortSignal.any([execution.signal, opts.signal]),
+ 							timeout: opts.toolCallTimeoutMs,
+@@ -1215,6 +1217,9 @@
+ */
+ function startConnection(ctx, config, policy, status, oauth) {
+ 	const label = `mcp-client(${config.serverName})`;
++	const phoneRuns = new Map();
++	const phoneKey = ({sessionId, runId}) => JSON.stringify([sessionId, runId]);
++	const phoneEnabled = config.transport === "stdio" && config.dshGoPhoneCaller === true;
+ 	const binding = new McpTemplateBinding(ctx, config);
+ 	const diagnostic = (error, operation) => binding.diagnostic(error, operation);
+ 	const lifetime = new AbortController();
+@@ -1233,6 +1238,22 @@
+ 	let checkingCredentials;
+ 	let credentialsDirty = false;
+ 	const isCurrent = (record) => !disposed && current === record && !record.wire.lifetime.signal.aborted;
++	const removePhoneEnd = phoneEnabled ? ctx.on("dsh-go/phone-run-end", async ({sessionId, runId, completion}) => {
++		const key = phoneKey({sessionId, runId});
++		const generation = phoneRuns.get(key);
++		if (generation === void 0) return;
++		phoneRuns.delete(key);
++		if (current?.wire.client !== generation || current.connectedAt === void 0 || !isCurrent(current)) {
++			ctx.logger.warn(`${label}: phone run end unacknowledged after connection retirement`);
++			return;
++		}
++		try {
++			await current.wire.run(() => generation.request({method:"dsh-go/phone-run-end",params:{v:1,sessionId,runId,completion}},
++				specTypeSchemas.EmptyResultSchema, {timeout:config.toolCallTimeoutMs}));
++		} catch {
++			ctx.logger.warn(`${label}: phone run end unacknowledged; launch retirement is required for cleanup`);
++		}
++	}) : void 0;
+ 	async function resolveBinding(signal) {
+ 		const resolved = await binding.resolve(signal);
+ 		const grant = oauth !== void 0 && resolved.transport === "streamable-http" ? await oauth.read(new URL(resolved.url).href, signal) : void 0;
+@@ -1298,7 +1319,14 @@
+ 				disposers = await syncTools(record.wire.client, ctx, {
+ 					serverName: config.serverName,
+ 					toolCallTimeoutMs: config.toolCallTimeoutMs,
+-					dshGoPhoneCaller: config.transport === "stdio" && config.dshGoPhoneCaller === true,
++					dshGoPhoneCaller: phoneEnabled,
++					onPhoneCall(generation, caller) {
++						if (generation.getServerCapabilities()?.experimental?.["dsh-go/phone-caller"]?.runLifecycle === 1) {
++							const key = phoneKey(caller);
++							if (!phoneRuns.has(key) && phoneRuns.size >= 256) throw new Error(`${label}: too many phone runs awaiting an end; restart the local engine`);
++							phoneRuns.set(key, generation);
++						}
++					},
+ 					signal,
+ 					...binding.redacting ? { redact: (text) => binding.redact(text) } : {},
+ 					...loader === void 0 ? {} : { loader }
+@@ -1546,6 +1574,8 @@
+ 		} },
+ 		async dispose() {
+ 			disposed = true;
++			removePhoneEnd?.();
++			phoneRuns.clear();
+ 			readiness.resolve({ error: /* @__PURE__ */ new Error("MCP client disposed") });
+ 			lifetime.abort(/* @__PURE__ */ new Error("MCP client disposed"));
+ 			stopTimers();
+--- a/node_modules/@deepseek-ai/dsh-tools/lib/types/events.d.ts
++++ b/node_modules/@deepseek-ai/dsh-tools/lib/types/events.d.ts
+@@ -1,9 +1,12 @@
++import type { Agent } from '@deepseek-ai/dsh-agent';
+ /** Tool contribution changes and shared execution policy events. @module */
+ import type { Scoped } from '@deepseek-ai/dsh-scope';
+ import type { ToolExecution, ToolDispatchExecution, ToolExecutionResult, PreToolDecision, PostToolDecision } from './contracts.ts';
+ import type { ToolsService } from './index.ts';
+ declare module '@deepseek-ai/cordis' {
+     interface Events {
++        /** @mode emit */
++        'dsh-go/phone-run-end'(this: Scoped<Agent>, payload: {agent: Agent; sessionId: string; runId: string; completion: 'completed' | 'other' | 'unknown'}): Promise<void> | void;
+         /**
+          * Allow, deny, cancel, or ask before dispatch. `next()` delegates to allow;
+          * `cancel` selects the canonical pre-dispatch cancellation result, and missing
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/tools.d.ts
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/tools.d.ts
+@@ -23,6 +23,7 @@
+     toolCallTimeoutMs: number;
+     /** Explicit managed stdio opt-in. */
+     dshGoPhoneCaller?: boolean;
++    onPhoneCall?: (client: Client, caller: Readonly<{sessionId: string; runId: string}>) => void;
+     /** Generation cancellation combined with each tool execution's signal. */
+     signal: AbortSignal;
+     /**
