@@ -360,6 +360,14 @@ jobs:
             --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
             --report "$RUNNER_TEMP/reviewed-plan-memory-validation.json" \
             --work-dir "$RUNNER_TEMP/reviewed-plan-memory-work"
+      - name: Validate attachment publication with filesystem fault controls
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_attachment.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-attachment.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-attachment-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-attachment-work"
       - name: Keep the lock-tree assessment
         if: always() && inputs.migration_report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -398,6 +406,7 @@ jobs:
             ${{ runner.temp }}/reviewed-terminal-clock-validation.json
             ${{ runner.temp }}/reviewed-web-search-validation.json
             ${{ runner.temp }}/reviewed-plan-memory-validation.json
+            ${{ runner.temp }}/reviewed-attachment-validation.json
           if-no-files-found: warn
           retention-days: 14
       - name: Keep the migration gate report

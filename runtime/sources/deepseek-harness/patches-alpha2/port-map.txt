@@ -44,3 +44,4 @@ ohos-network-transport.diff=ohos-network-transport-alpha2.diff
 ohos-web-converter-lazy.diff=ohos-web-converter-lazy-alpha2.diff
 zzzzzzzzzzzz-plan-pending-restore.diff=zzzzzzzzzzzz-plan-pending-restore-alpha2.diff
 zzzzzzzzzzzzz-plan-failed-command-pending.diff=zzzzzzzzzzzzz-plan-failed-command-pending-alpha2.diff
+ohos-attachment-publication.diff=ohos-attachment-publication-alpha2.diff
