@@ -423,8 +423,20 @@ def select_dsh_patches(pins, directory, target):
     return names, sorted(present)
 
 
-def dsh_patch_inputs(pins, directory, names, target, version):
+def retirement_selection(names, version, registry=None, pristine=None):
+    import importlib.util
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location('rt_retirement_consumer', root / 'runtime/lib/engine_retirement_consumer.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.consume(names, version, registry, pristine, root)
+
+
+def dsh_patch_inputs(pins, directory, names, target, version, retirement=None):
     inputs = {"schema": 1, "target": target, "dshVersion": version, "patches": []}
+    if retirement is not None:
+        inputs['retirement'] = retirement
     for name in names:
         inputs["patches"].append({"name": name,
             "sha256": hashlib.sha256(open(os.path.join(directory, name), "rb").read()).hexdigest(),
@@ -446,6 +458,20 @@ def cmd_patch_dsh(args):
     pins_path = getattr(args, "pins", None) or os.path.join(args.patches, "pins.json")
     pins = json.load(open(pins_path)) if os.path.isfile(pins_path) else {}
     names, all_names = select_dsh_patches(pins, args.patches, args.target)
+    names, retirement = retirement_selection(names, args.dsh_version,
+        getattr(args, 'retirement_registry', None), getattr(args, 'retirement_prefix', None))
+    if retirement is not None:
+        from pathlib import Path
+        pristine = Path(args.retirement_prefix).resolve(strict=True)
+        application = Path(args.prefix).resolve(strict=True)
+        if pristine.is_relative_to(application) or application.is_relative_to(pristine):
+            raise ValueError('Retirement pristine and application prefixes must be disjoint')
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('rt_retirement_source', Path(__file__).resolve().with_name('engine_source.py'))
+        source_module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(source_module)
+        if source_module.tree_digest(application) != retirement['identity']['prefixTreeSha256']:
+            raise ValueError('Retirement application must start at the exact evidenced pristine tree')
     print("DSH patch target: %s; selected %d of %d declared patches" % (args.target, len(names), len(all_names)))
     parsed = {name: parse_unified_diff(open(os.path.join(args.patches, name), encoding="utf-8").read()) for name in names}
     # Several independently reviewed patches may touch the same file. Their
@@ -556,7 +582,7 @@ def cmd_patch_dsh(args):
         with open(args.out, "w") as f:
             json.dump(applied, f)
     if args.target_report:
-        inputs, input_hash = dsh_patch_inputs(pins, args.patches, names, args.target, args.dsh_version)
+        inputs, input_hash = dsh_patch_inputs(pins, args.patches, names, args.target, args.dsh_version, retirement)
         with open(args.target_report, "w") as f:
             json.dump({"schema": 1, "target": args.target, "dshVersion": args.dsh_version,
                        "selected": names, "excluded": sorted(set(all_names) - set(names)),
@@ -1920,6 +1946,8 @@ def main():
     p.add_argument("--record", action="store_true", help="write the observed hashes as this version's pins")
     p.add_argument("--pins", help="read and record pins in this file instead of <patches>/pins.json; use a copy while a candidate version is still being ported")
     p.add_argument("--out", help="write the applied patch names (JSON list) here")
+    p.add_argument("--retirement-registry", help="explicit schema-3 evidence; requires a separate pristine prefix")
+    p.add_argument("--retirement-prefix", help="immutable pristine npm tree used to revalidate retirement evidence")
     p.add_argument("--target-report", help="write target, selected, and excluded patch sets as JSON")
     p.set_defaults(fn=cmd_patch_dsh)
 

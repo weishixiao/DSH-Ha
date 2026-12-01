@@ -349,14 +349,18 @@ def required_entries(repo: Path):
     return sorted(set(entries))
 
 
-def check_patches(repo: Path, prefix: Path, target_report: Path, dsh_version: str):
+def check_patches(repo: Path, prefix: Path, target_report: Path, dsh_version: str,
+                  retirement_registry=None, retirement_prefix=None):
     spec = importlib.util.spec_from_file_location('ohos_rtbuild', repo / 'runtime/lib/rtbuild.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     pins = json.loads((repo / 'runtime/patches/pins.json').read_text())
     names, _ = module.select_dsh_patches(pins, str(repo / 'runtime/patches'), 'ohos')
-    _, identity = module.dsh_patch_inputs(pins, str(repo / 'runtime/patches'), names, 'ohos', dsh_version)
+    names, retirement = module.retirement_selection(names, dsh_version, retirement_registry, retirement_prefix)
+    _, identity = module.dsh_patch_inputs(pins, str(repo / 'runtime/patches'), names, 'ohos', dsh_version, retirement)
     report = json.loads(target_report.read_text())
+    if report.get('selected') != names:
+        raise ValueError('Target report selected set differs from composition selection')
     if report.get('target') != 'ohos' or report.get('dshVersion') != dsh_version or report.get('inputSha256') != identity:
         raise ValueError('Requires the current actual --target ohos patch report')
     final = {}
@@ -450,7 +454,8 @@ def assemble(args):
                     (repo / 'runtime/bridge/dsh-go-bridge/package-lock.json').read_bytes()))}
     receipt_identity = input_module.verify_inputs(args.prepared_inputs, config, dsh, process,
                                                   contract_path=getattr(args, 'contract', None))
-    patch_identity = check_patches(repo, dsh, args.target_report, config['dshVersion'])
+    patch_identity = check_patches(repo, dsh, args.target_report, config['dshVersion'],
+        getattr(args, 'retirement_registry', None), getattr(args, 'retirement_prefix', None))
     regex = args.regex_artifact.resolve(strict=True)
     if digest(regex.read_bytes()) != config['regexSha256']:
         raise ValueError('Private RE2 artifact differs from the locked output')
@@ -606,6 +611,8 @@ def main():
     parser.add_argument('--contract', type=Path, help='Independent shared contract; default remains composition.json')
     for name in ('dsh-prefix', 'process-prefix', 'target-report', 'prepared-inputs', 'regex-artifact', 'esbuild-prefix', 'imports-report', 'out'):
         parser.add_argument('--' + name, type=Path, required=True)
+    parser.add_argument('--retirement-registry', type=Path, help='Explicit schema-3 evidence also consumed by patch-dsh')
+    parser.add_argument('--retirement-prefix', type=Path, help='Separate immutable pristine tree for retirement identity')
     parser.add_argument('--python-bundle', type=Path, help='Verified CPython bundle from prepare-bundle.py; optional')
     parser.add_argument('--linux-assets', type=Path, help='Trusted six-file assets directory from build-linux-assets.py; optional')
     parser.add_argument('--node', type=Path, required=True)
