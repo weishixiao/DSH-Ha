@@ -1,0 +1,36 @@
+--- a/node_modules/@deepseek-ai/dsh-plugin-manager/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-plugin-manager/lib/index.js
+@@ -2803,9 +2803,10 @@
+ 				target,
+ 				error: managementError(error)
+ 			}));
+-			const installTarget = () => settled("install", spec, this.installBundle(spec, {
++			const installTarget = (preserveSelection = false) => settled("install", spec, this.installBundle(spec, {
+ 				saveExact,
+ 				enabled,
++				...preserveSelection ? { preserveSelection: true } : {},
+ 				expected: {
+ 					name,
+ 					version
+@@ -2819,7 +2820,7 @@
+ 					from,
+ 					to: version,
+ 					step: "install",
+-					result: await installTarget()
++					result: await installTarget(true)
+ 				};
+ 			}
+ 			const unreachable = target.kind === "git" ? await this.gitHostUnreachable(spec) : void 0;
+@@ -3264,7 +3265,11 @@
+ 				result.target = name;
+ 				result.stage = "enable";
+ 				return this.configure(async () => {
+-					if (options?.enabled !== false) await this.selectBundle(name, true);
++					// In-place updates retain the selection saved while registry checks were pending.
++					const activate = options?.preserveSelection
++						? bundleSelection(readProfileManifest("dsh", this.profile.dir)).includes(name)
++						: options?.enabled !== false;
++					if (activate) await this.selectBundle(name, true);
+ 					if (Object.hasOwn(before, name) && this.ownerContext.get("hmr") === void 0) return;
+ 					const selected = bundleSelection(readProfileManifest("dsh", this.profile.dir)).includes(name);
+ 					Object.assign(result, await this.publishAndReload(selected ? this.bundleRows(name).map((row) => row.id) : []));

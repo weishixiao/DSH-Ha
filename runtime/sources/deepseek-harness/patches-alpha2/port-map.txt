@@ -45,3 +45,6 @@ ohos-web-converter-lazy.diff=ohos-web-converter-lazy-alpha2.diff
 zzzzzzzzzzzz-plan-pending-restore.diff=zzzzzzzzzzzz-plan-pending-restore-alpha2.diff
 zzzzzzzzzzzzz-plan-failed-command-pending.diff=zzzzzzzzzzzzz-plan-failed-command-pending-alpha2.diff
 ohos-attachment-publication.diff=ohos-attachment-publication-alpha2.diff
+zzzzzzzzzz-plugin-update-selection.diff=zzzzzzzzzz-plugin-update-selection-alpha2.diff
+zzzzzzzzzzzz-plugin-update-hmr-selection.diff=zzzzzzzzzzzz-plugin-update-hmr-selection-alpha2.diff
+zzzzzzzzzzzzz-plugin-update-hmr-precondition.diff=zzzzzzzzzzzzzz-plugin-update-hmr-precondition-alpha2.diff
