@@ -70,3 +70,7 @@ tool-schema-intrinsic-source.diff=tool-schema-intrinsic-source-alpha2.diff
 tool-schema-rule-pair-fields.diff=tool-schema-rule-pair-fields-alpha2.diff
 tool-schema-local-intrinsic-identity.diff=tool-schema-local-intrinsic-identity-alpha2.diff
 web-empty-reply-notice.diff=reviewed-web-empty-reply-notice-alpha2.diff
+zzzzzzzzzzzzz-ohos-plugin-install-refusal.diff=zzzzzzzzzzzzzz-ohos-plugin-install-refusal-alpha2.diff
+zzzzzzzzzzzzzz-ohos-plugin-packages.diff=zzzzzzzzzzzzzzz-ohos-plugin-packages-alpha2.diff
+ohos-plugin-hmr-transaction.diff=ohos-plugin-hmr-transaction-alpha2.diff
+ohos-plugin-remove-rollback.diff=ohos-plugin-remove-rollback-alpha2.diff

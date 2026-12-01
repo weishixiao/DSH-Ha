@@ -469,6 +469,14 @@ jobs:
             --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
             --report "$RUNNER_TEMP/reviewed-web-empty-validation.json" \
             --work-dir "$RUNNER_TEMP/reviewed-web-empty-work"
+      - name: Validate OHOS profile recovery and live PM rollback
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_ohos_pm.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-ohos-pm.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-ohos-pm-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-ohos-pm-work"
       - name: Keep the lock-tree assessment
         if: always() && inputs.migration_report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -520,6 +528,7 @@ jobs:
             ${{ runner.temp }}/reviewed-phone-lifecycle-validation.json
             ${{ runner.temp }}/reviewed-schema-intrinsics-validation.json
             ${{ runner.temp }}/reviewed-web-empty-validation.json
+            ${{ runner.temp }}/reviewed-ohos-pm-validation.json
           if-no-files-found: warn
           retention-days: 14
       - name: Keep the migration gate report
