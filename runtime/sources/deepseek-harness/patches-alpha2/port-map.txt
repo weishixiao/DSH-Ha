@@ -1,4 +1,4 @@
-﻿cordis-inspect-catalog-on-query.diff=cordis-inspect-catalog-on-query-alpha2.diff
+cordis-inspect-catalog-on-query.diff=cordis-inspect-catalog-on-query-alpha2.diff
 piai-google-openai-store.diff=piai-google-openai-store-alpha2.diff
 plugin-manager-cancel-tree-confirmation.diff=plugin-manager-cancel-tree-confirmation-alpha2.diff
 route-guard.diff=route-guard-alpha2.diff
@@ -38,3 +38,4 @@ ohos-workspace-changes.diff=ohos-workspace-changes-alpha2.diff
 ohos-client-hmr-idle.diff=ohos-client-hmr-idle-alpha2.diff
 zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-credentials-record-own-key.diff=zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-credentials-record-own-key-alpha2.diff
 terminal-job-cancel.diff=terminal-job-cancel-alpha2.diff
+zzzzzzzzzz-terminal-readiness-clock.diff=zzzzzzzzzz-terminal-readiness-clock-alpha2.diff
