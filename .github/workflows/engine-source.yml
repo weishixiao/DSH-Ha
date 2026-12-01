@@ -509,6 +509,19 @@ jobs:
             --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
             --report "$RUNNER_TEMP/reviewed-provider-stream-validation.json" \
             --work-dir "$RUNNER_TEMP/reviewed-provider-stream-work"
+      - name: Prepare independent platform ripgrep input and validate search boundaries
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_prepare_reviewed_platform_rg.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/prepare-reviewed-platform-rg.py \
+            --source "$RUNNER_TEMP/lock-prefix" --out "$RUNNER_TEMP/reviewed-rg-prefix" \
+            --lock "$RUNNER_TEMP/lock-prefix/package-lock.json" --node "$(command -v node)" \
+            --cache "$RUNNER_TEMP/reviewed-rg-cache" --report "$RUNNER_TEMP/reviewed-rg-preparation.json"
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_ohos_virtual_search.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-ohos-virtual-search.py \
+            --prefix "$RUNNER_TEMP/reviewed-rg-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-virtual-search-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-virtual-search-work"
       - name: Keep the lock-tree assessment
         if: always() && inputs.migration_report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -565,6 +578,8 @@ jobs:
             ${{ runner.temp }}/reviewed-mcp-router-validation.json
             ${{ runner.temp }}/reviewed-empty-models-validation.json
             ${{ runner.temp }}/reviewed-provider-stream-validation.json
+            ${{ runner.temp }}/reviewed-rg-preparation.json
+            ${{ runner.temp }}/reviewed-virtual-search-validation.json
           if-no-files-found: warn
           retention-days: 14
       - name: Keep the migration gate report
