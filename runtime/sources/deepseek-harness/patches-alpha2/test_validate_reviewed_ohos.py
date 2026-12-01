@@ -113,11 +113,14 @@ class ReviewedOhosTests(unittest.TestCase):
         text = '\n'.join('# %s %d' % (k, n) for k, n in [('tests', 4), ('pass', 4), ('fail', 0), ('cancelled', 0), ('skipped', 0), ('todo', 0)])
         evidence = {'moduleHookHits': 1, 'loadedOverlayUrls': ['file:///fixture/cordis.js']}
         run = v.subprocess.CompletedProcess(['node'], 0,
-                    text + '\n# REVIEWED_OHOS_HOOK ' + json.dumps(evidence) + '\n', '')
+                    text + '\n# REVIEWED_OHOS_HOOK ' + json.dumps(evidence) + '\n'
+                    + '# REVIEWED_MARKET_BOUNDARY ' + json.dumps({'execaLoads': 1, 'execaCalls': 6, 'spawnAttempts': 0,
+                        'resolutions': [{'specifier': 'execa', 'parentURL': 'file:///target.mjs'}]}) + '\n', '')
         with patch.object(v.subprocess, 'run', return_value=run):
             result = v.execute(Path('/node'), '', Path.cwd(), 1)
         self.assertEqual(result['moduleHookHits'], 1)
         self.assertEqual(result['loadedOverlayUrls'], evidence['loadedOverlayUrls'])
+        self.assertTrue(v.market_boundary_passed(result))
         for output in [text, run.stdout + '# REVIEWED_OHOS_HOOK {}\n']:
             run.stdout = output
             with patch.object(v.subprocess, 'run', return_value=run):
@@ -171,6 +174,96 @@ class ReviewedOhosTests(unittest.TestCase):
         for text in ['| onetwo |', '| one two |', '| one  two |', '| one\ntwo |',
                      '| one <br>two |', '| one   <br>two |']:
             self.assertNotRegex(text, pattern)
+
+    def test_market_fixed_case_and_export_only_instrumentation(self):
+        original, candidate, fixture, expected = v.CASES['market-git-unavailable']
+        self.assertEqual(original, 'ohos-market-git-unavailable.diff')
+        self.assertEqual(candidate, 'ohos-market-git-unavailable-alpha2.diff')
+        self.assertEqual(expected, 4)
+        target = v.TARGETS['market-git-unavailable'][0]
+        original_source = 'const RepositoryCache = class { async git(repository,args,signal) { return args; } };'
+        script = v.script_for(Path.cwd(), {target: original_source}, target, v.HERE / fixture, market=True)
+        modules = json.loads(script.split('const modules = ', 1)[1].split(';\nconst wanted = ', 1)[0])
+        record = modules[v.unquote((Path.cwd() / target).as_uri()).casefold()]
+        self.assertEqual(record['source'], original_source + '\nexport { RepositoryCache };\n')
+        self.assertEqual(record['format'], 'module')
+        changes = v.instrumentation_for(target, market=True)
+        self.assertEqual(changes[0]['kind'], 'append-export')
+        self.assertEqual(changes[0]['export'], 'RepositoryCache')
+        self.assertEqual(v.instrumentation_for(target), [])
+
+    def test_market_fixture_calls_real_three_argument_commit_with_io_boundaries(self):
+        fixture = (v.HERE / v.CASES['market-git-unavailable'][2]).read_text(encoding='utf-8')
+        self.assertNotIn('new Function', fixture)
+        self.assertNotIn('source.slice(', fixture)
+        self.assertNotIn('RepositoryCache.prototype.', fixture)
+        self.assertNotIn('cache.git =', fixture)
+        self.assertNotIn('cache.commit =', fixture)
+        self.assertIn("cache.commit(repository, { kind: 'head' }, new AbortController().signal)", fixture)
+        self.assertIn("specifier === 'execa'", fixture)
+        self.assertIn("specifier === 'node:fs/promises'", fixture)
+        self.assertIn('boundaryFor(specifier, context.parentURL, moduleUrl)', fixture)
+        self.assertIn('UNMOCKED_PROCESS_TRIPWIRE', fixture)
+        self.assertIn('childProcess.ChildProcess.prototype.spawn', fixture)
+        self.assertIn("['update-ref', 'refs/dsh/' + sha, sha]", fixture)
+
+    def test_market_resolver_handles_actual_parent_import_and_require(self):
+        import shutil
+        import subprocess
+        fixture = (v.HERE / 'reviewed-ohos-market-git.test.mjs').read_text(encoding='utf-8')
+        functions = 'function normalizedModuleUrl' + fixture.split('function normalizedModuleUrl', 1)[1].split('const virtual =', 1)[0]
+        node = shutil.which('node')
+        self.assertIsNotNone(node, 'Node is required for the real dependency resolution contract test')
+        script = functions + r'''
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+const parent = new URL('./logic market parent.mjs', import.meta.url).href;
+const cjsParent = new URL('./logic market require.mjs', import.meta.url).href;
+const wrapper = new URL('./logic execa wrapper.cjs', import.meta.url).href;
+let selected = parent.toUpperCase(), resolutions = [], loads = 0;
+const hook = registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier === parent || specifier === cjsParent) return {url:specifier,shortCircuit:true};
+    const kind = boundaryFor(specifier, context.parentURL, selected);
+    if (kind === 'execa') {
+      resolutions.push({specifier,parentURL:context.parentURL});
+      return {url:wrapper,shortCircuit:true};
+    }
+    return next(specifier, context);
+  },
+  load(url, context, next) {
+    if (url === parent) return {format:'module',shortCircuit:true,
+      source:'import { execa } from "execa"; export default await execa("git");'};
+    if (url === cjsParent) return {format:'module',shortCircuit:true,
+      source:'import {createRequire} from "node:module"; export default await createRequire(import.meta.url)("execa").execa("git");'};
+    if (url === wrapper) { loads++; return {format:'commonjs',shortCircuit:true,
+      source:'exports.execa = async file => ({fixture:true,file});'}; }
+    return next(url, context);
+  }
+});
+try {
+  assert.deepEqual((await import(parent)).default,{fixture:true,file:'git'});
+  selected = cjsParent.toUpperCase();
+  assert.deepEqual((await import(cjsParent)).default,{fixture:true,file:'git'});
+  assert.equal(loads,1);
+  assert.equal(resolutions.length,2);
+  assert.equal(resolutions[0].specifier,'execa');
+  assert.equal(resolutions[0].parentURL,parent);
+  assert.equal(resolutions[1].parentURL,cjsParent);
+  assert.equal(boundaryFor('execa',new URL('./other.mjs',parent).href,selected),undefined);
+} finally { hook.deregister(); }
+'''
+        run = subprocess.run([node, '--input-type=module', '-'], input=script,
+                             encoding='utf-8', capture_output=True, timeout=10, env=v.clean_environment())
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+
+    def test_market_boundary_requires_real_wrapper_calls_and_zero_spawn(self):
+        evidence = {'execaLoads': 1, 'execaCalls': 6, 'spawnAttempts': 0,
+                    'resolutions': [{'specifier': 'execa', 'parentURL': 'file:///actual-parent.mjs'}]}
+        self.assertTrue(v.market_boundary_passed({'marketBoundary': evidence}))
+        for key, value in [('execaLoads', 0), ('execaCalls', 0), ('spawnAttempts', 1), ('resolutions', [])]:
+            self.assertFalse(v.market_boundary_passed({'marketBoundary': {**evidence, key: value}}))
+        self.assertFalse(v.market_boundary_passed({}))
 
     def test_network_requires_both_real_module_hits_once(self):
         prefix = Path.cwd()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Strict, read-only acceptance for five reviewed OHOS candidate groups.
+"""Strict, read-only acceptance for six reviewed OHOS candidate groups.
 
 Node registerHooks loads complete predecessor/candidate modules in memory. This
 is finite desktop module acceptance, not a complete OHOS runtime/device gate.
@@ -30,6 +30,8 @@ CASES = {
                           'reviewed-ohos-network.test.mjs', 7),
     'web-converter-lazy': ('ohos-web-converter-lazy.diff', 'ohos-web-converter-lazy-alpha2.diff',
                            'reviewed-ohos-web-converter.test.mjs', 3),
+    'market-git-unavailable': ('ohos-market-git-unavailable.diff', 'ohos-market-git-unavailable-alpha2.diff',
+                               'reviewed-ohos-market-git.test.mjs', 4),
 }
 TARGETS = {
     'mcp-start-close': ('node_modules/@modelcontextprotocol/client/dist/stdio.mjs',
@@ -39,6 +41,7 @@ TARGETS = {
     'network-transport': ('node_modules/@deepseek-ai/dsh-http-proxy/lib/index.js',
                           'node_modules/@deepseek-ai/dsh-web-fetch-http/lib/index.js'),
     'web-converter-lazy': ('node_modules/@deepseek-ai/dsh-tool-web/lib/index.js',),
+    'market-git-unavailable': ('node_modules/@deepseek-ai/dsh-plugin-market/lib/index.js',),
 }
 
 
@@ -82,6 +85,14 @@ def module_hits_match(run, prefix, targets):
     return run.get('requiredModuleHookHits') == expected
 
 
+def market_boundary_passed(run):
+    evidence = run.get('marketBoundary', {})
+    return (evidence.get('execaLoads') == 1 and evidence.get('execaCalls') == 6
+            and evidence.get('spawnAttempts') == 0
+            and any(row.get('specifier') == 'execa' and row.get('parentURL')
+                    for row in evidence.get('resolutions', [])))
+
+
 def clean_environment():
     # Allow only OS process-launch necessities. No credentials, Node injection,
     # proxy settings or inherited test/prefix selectors enter the fixture process.
@@ -108,6 +119,11 @@ def execute(node, script, work, timeout, *, syntax=False, commonjs=False):
                 if len(records) != 1:
                     raise ValueError('Missing or duplicate module-hook evidence')
                 result.update(json.loads(records[0]))
+                boundaries = re.findall(r'^(?:# )+REVIEWED_MARKET_BOUNDARY (.+)$', run.stdout, re.MULTILINE)
+                if len(boundaries) > 1:
+                    raise ValueError('Duplicate market boundary evidence')
+                if boundaries:
+                    result['marketBoundary'] = json.loads(boundaries[0])
             except (ValueError, json.JSONDecodeError) as error:
                 result['error'] = str(error)
         return result
@@ -115,13 +131,21 @@ def execute(node, script, work, timeout, *, syntax=False, commonjs=False):
         return {'argv': argv, 'exitCode': None, 'error': 'test timeout', 'timeoutSeconds': timeout}
 
 
-def script_for(prefix, overlay, target, fixture, *, workspace=False, required_targets=None):
+def instrumentation_for(target, *, workspace=False, market=False):
+    export = 'workspaceTemporaryRoot' if workspace else 'RepositoryCache' if market else None
+    return ([] if export is None else [
+        {'target': target, 'kind': 'append-export', 'export': export,
+         'scope': 'test visibility only; original methods and branch bodies unchanged'}])
+
+
+def script_for(prefix, overlay, target, fixture, *, workspace=False, market=False, required_targets=None):
     modules = {}
     for relative, source in overlay.items():
         if not relative.endswith(('.js', '.mjs', '.cjs')):
             continue
-        if workspace and relative == target:
-            source += '\nexport { workspaceTemporaryRoot };\n'
+        if relative == target:
+            for change in instrumentation_for(target, workspace=workspace, market=market):
+                source += '\nexport { ' + change['export'] + ' };\n'
         modules[unquote((prefix / relative).as_uri()).casefold()] = {
             'format': 'commonjs' if relative.endswith('.cjs') else 'module', 'source': source,
         }
@@ -189,7 +213,7 @@ def validate(prefix, node, work, timeout):
         for target in run_targets:
             required = TARGETS[name] if name == 'network-transport' else [target]
             script = script_for(prefix, overlay, target, fixture, workspace=name == 'workspace-changes',
-                                required_targets=required)
+                                market=name == 'market-git-unavailable', required_targets=required)
             behavior[target] = execute(node, script, work, timeout)
         required_dependency = unquote((prefix / 'node_modules/@deepseek-ai/cordis/lib/index.js').as_uri()).casefold()
         behavior_passed = all(accepted(r, expected) and r.get('moduleHookHits') == 1
@@ -198,12 +222,19 @@ def validate(prefix, node, work, timeout):
         if name == 'client-hmr-idle':
             behavior_passed = behavior_passed and all(
                 required_dependency in r.get('loadedOverlayUrls', []) for r in behavior.values())
+        if name == 'market-git-unavailable':
+            behavior_passed = behavior_passed and all(market_boundary_passed(r) for r in behavior.values())
         rows.append({'name': name, 'original': original, 'candidate': str(candidate),
                      'candidateSha256': hashlib.sha256(candidate.read_bytes()).hexdigest(),
                      'fixture': str(fixture), 'fixtureSha256': hashlib.sha256(fixture.read_bytes()).hexdigest(),
                      'stagedSha256': {r: hashlib.sha256(s.encode()).hexdigest() for r, s in staged.items()},
                      'overlaySha256': {r: hashlib.sha256(s.encode()).hexdigest() for r, s in overlay.items()},
                      'predecessors': predecessors, 'syntax': syntax, 'behavior': behavior,
+                     'instrumentation': [change for target in targets for change in instrumentation_for(
+                         target, workspace=name == 'workspace-changes', market=name == 'market-git-unavailable')],
+                     'controlledBoundaries': (['target module execa import: recording successful Git responses',
+                                               'target module filesystem imports: existing repository and empty directory walks; no writes',
+                                               'global fetch: outbound tripwire'] if name == 'market-git-unavailable' else []),
                      'expectedTestsPerModule': expected,
                      'passed': all(r['exitCode'] == 0 for r in syntax.values()) and behavior_passed})
     return rows
@@ -239,7 +270,7 @@ def main(argv=None):
         parser.error('--timeout must be positive')
     if report.is_relative_to(prefix) or work.is_relative_to(prefix):
         parser.error('Report and work directory must be outside prefix')
-    document = {'schema': 1, 'scope': 'Finite desktop MCP ESM/CJS, workspace, HMR lifecycle, stubbed network and real Web converter acceptance; not full OHOS/device proof',
+    document = {'schema': 1, 'scope': 'Finite desktop MCP ESM/CJS, workspace, HMR lifecycle, stubbed network, real Web converter and market Git methods with controlled IO; not full OHOS/device proof',
                 'prefix': str(prefix), 'node': str(node), 'repo': str(REPO), 'cases': [], 'passed': False}
     before_hash, before = fingerprint(prefix)
     document['prefixBeforeSha256'] = before_hash
