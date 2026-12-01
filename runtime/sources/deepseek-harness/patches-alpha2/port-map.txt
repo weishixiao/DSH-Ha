@@ -74,3 +74,4 @@ zzzzzzzzzzzzz-ohos-plugin-install-refusal.diff=zzzzzzzzzzzzzz-ohos-plugin-instal
 zzzzzzzzzzzzzz-ohos-plugin-packages.diff=zzzzzzzzzzzzzzz-ohos-plugin-packages-alpha2.diff
 ohos-plugin-hmr-transaction.diff=ohos-plugin-hmr-transaction-alpha2.diff
 ohos-plugin-remove-rollback.diff=ohos-plugin-remove-rollback-alpha2.diff
+config-editor-lock-order.diff=config-editor-lock-order-alpha2.diff
