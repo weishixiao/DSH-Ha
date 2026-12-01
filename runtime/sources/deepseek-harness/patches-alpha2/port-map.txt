@@ -77,3 +77,4 @@ ohos-plugin-remove-rollback.diff=ohos-plugin-remove-rollback-alpha2.diff
 config-editor-lock-order.diff=config-editor-lock-order-alpha2.diff
 ohos-mcp-stdio-unavailable.diff=ohos-mcp-stdio-unavailable-alpha2.diff
 ohos-mcp-command-router.diff=ohos-mcp-command-router-alpha2.diff
+ohos-piai-empty-models.diff=ohos-piai-empty-models-alpha2.diff

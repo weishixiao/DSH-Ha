@@ -493,6 +493,14 @@ jobs:
             --case all --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
             --report "$RUNNER_TEMP/reviewed-mcp-router-validation.json" \
             --work-dir "$RUNNER_TEMP/reviewed-mcp-router-work"
+      - name: Validate model-free provider registration and prepared routes
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_empty_models.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-empty-models.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-empty-models-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-empty-models-work"
       - name: Keep the lock-tree assessment
         if: always() && inputs.migration_report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -547,6 +555,7 @@ jobs:
             ${{ runner.temp }}/reviewed-ohos-pm-validation.json
             ${{ runner.temp }}/reviewed-config-lock-validation.json
             ${{ runner.temp }}/reviewed-mcp-router-validation.json
+            ${{ runner.temp }}/reviewed-empty-models-validation.json
           if-no-files-found: warn
           retention-days: 14
       - name: Keep the migration gate report
