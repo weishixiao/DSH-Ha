@@ -328,6 +328,12 @@ def parse_unified_diff(text):
                 if i >= len(lines):
                     raise ValueError("truncated hunk in %s" % cur[0])
                 body = lines[i]
+                # An over-counted hunk must not consume the next file's header
+                # as removal/addition content and assign its hunks to this file.
+                if (body.startswith("--- a/") and i + 2 < len(lines)
+                        and lines[i + 1].startswith("+++ b/")
+                        and lines[i + 2].startswith("@@")):
+                    raise ValueError("hunk line counts cross the next file header in %s" % cur[0])
                 i += 1
                 if body.startswith("\\"):        # "\ No newline at end of file"
                     continue
