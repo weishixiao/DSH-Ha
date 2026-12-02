@@ -89,3 +89,7 @@ zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-companion-recall-gates.diff=recal
 companion-phone-memory-request.diff=phone-delta-v2.diff
 companion-auxiliary-single-request.diff=aux-reviewed-after-usage-alpha2.diff
 companion-chat-usage-receipts.diff=chat-reviewed-after-usage-alpha2.diff
+companion-public-lookup-observer.diff=companion-public-lookup-observer-alpha2.diff
+zzzzzzz-ohos-session-publication.diff=zzzzzzz-ohos-session-publication-alpha2.diff
+zzzzzzzz-ohos-atomic-publication.diff=zzzzzzzz-ohos-atomic-publication-alpha2.diff
+zzzzzzzzzzzzz-ohos-lifecycle.diff=reviewed-ohos-lifecycle-after-recall-alpha2.diff
