@@ -1,0 +1,10 @@
+import test from'node:test';import assert from'node:assert/strict';import{mkdtemp,rm}from'node:fs/promises';import{join}from'node:path';import{pathToFileURL}from'node:url';
+const {apply}=await import(process.env.REVIEWED_CAPS_ROUTE_URL);
+const prefix=process.env.CAPS_PREFIX;const{Context}=await import(pathToFileURL(join(prefix,'node_modules/@deepseek-ai/cordis/lib/index.js')).href);const{JsonlSessionPersistence}=await import(pathToFileURL(join(prefix,'node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js')).href);
+for(const platform of['openharmony','win32'])test('actual JSONL '+platform+' marker via registered capability GET route',async()=>{
+ const root=await mkdtemp(join(process.env.CAPS_WORK,'caps-'));const prior=Object.getOwnPropertyDescriptor(process,'platform'),key=Symbol.for('dsh.go.ohos.sim');const ctx=new Context();let route;globalThis[key]=true;
+ try{Object.defineProperty(process,'platform',{...prior,value:platform});ctx.provide('webServer',{register(value){route=value;return()=>{}}});ctx.provide('connection',{requestRejection:()=>undefined});const service=new JsonlSessionPersistence(ctx,{root,compression:'none'});apply(ctx);await ctx.fiber;assert(route);assert.equal(route.path,'/dsh-go/v1/runtime-capabilities');
+ let body,status;const res={writeHead(s,h){status=s;assert.equal(h['cache-control'],'no-store')},end(value){body=value}};route.handler({method:'GET'},res);assert.equal(status,200);const first=JSON.parse(body);assert.equal(first.storage.sessionLock,platform==='openharmony'?'main-thread':'unknown');assert.equal(first.nativeModules,null);assert.equal(first.publication.atomic,'unknown');
+ if(platform==='openharmony'){assert(Object.isFrozen(service.dshGoRuntimeCapabilities));assert.throws(()=>{service.dshGoRuntimeCapabilities.sessionLock='kernel'},TypeError)}else assert.equal(service.dshGoRuntimeCapabilities,undefined);
+ }finally{await ctx.fiber.dispose();delete globalThis[key];Object.defineProperty(process,'platform',prior);await rm(root,{recursive:true,force:true})}
+});
