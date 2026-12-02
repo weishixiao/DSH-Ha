@@ -1,0 +1,68 @@
+name: Alpha2 composition experiment
+on:
+  workflow_dispatch:
+    inputs:
+      ios_omissions_path:
+        description: Optional repository-relative reviewed final iOS omissions JSON
+        required: false
+        type: string
+      ios_omissions_sha256:
+        description: Full exact reviewed final iOS omissions SHA256, paired with path
+        required: false
+        type: string
+permissions:
+  contents: read
+jobs:
+  experiment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Install the exact experiment npm driver
+        run: |
+          npm install --prefix "$RUNNER_TEMP/experiment-npm" --ignore-scripts --no-audit --no-fund npm@11.20.0
+          echo "EXPERIMENT_NPM=$RUNNER_TEMP/experiment-npm/node_modules/npm/bin/npm-cli.js" >> "$GITHUB_ENV"
+      - name: Run real composition stages without publishing
+        env:
+          IOS_OMISSIONS_PATH: ${{ inputs.ios_omissions_path }}
+          IOS_OMISSIONS_SHA256: ${{ inputs.ios_omissions_sha256 }}
+        run: |
+          args=()
+          if [[ -n "$IOS_OMISSIONS_PATH" || -n "$IOS_OMISSIONS_SHA256" ]]; then
+            test -n "$IOS_OMISSIONS_PATH" && test -n "$IOS_OMISSIONS_SHA256"
+            args+=(--ios-omissions "$GITHUB_WORKSPACE/$IOS_OMISSIONS_PATH" --ios-omissions-sha "$IOS_OMISSIONS_SHA256")
+          fi
+          python3 -I -B tooling/experiments/alpha2-compose/run-alpha2-compose-experiment.py \
+            --repo "$GITHUB_WORKSPACE" --work "$RUNNER_TEMP/alpha2-compose-experiment" \
+            --node "$(command -v node)" --npm "$EXPERIMENT_NPM" "${args[@]}"
+      - name: Preserve stage logs and review evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: alpha2-compose-experiment-evidence
+          path: |
+            ${{ runner.temp }}/alpha2-compose-experiment/status.json
+            ${{ runner.temp }}/alpha2-compose-experiment/logs/
+            ${{ runner.temp }}/alpha2-compose-experiment/*inputs*.json
+            ${{ runner.temp }}/alpha2-compose-experiment/*target.json
+            ${{ runner.temp }}/alpha2-compose-experiment/*mapping.json
+            ${{ runner.temp }}/alpha2-compose-experiment/*retirement.json
+            ${{ runner.temp }}/alpha2-compose-experiment/*imports*.json
+            ${{ runner.temp }}/alpha2-compose-experiment/*audit*.json
+            ${{ runner.temp }}/alpha2-compose-experiment/*importers*.json
+            ${{ runner.temp }}/alpha2-compose-experiment/*identity*.json
+            ${{ runner.temp }}/alpha2-compose-experiment/*recipe*.json
+            ${{ runner.temp }}/alpha2-compose-experiment/isolated-source-edits.json
+            ${{ runner.temp }}/alpha2-compose-experiment/prepared/prepared-inputs.json
+            ${{ runner.temp }}/alpha2-compose-experiment/shared/*report*.json
+          if-no-files-found: warn
+          retention-days: 14
