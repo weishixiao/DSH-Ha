@@ -23,8 +23,8 @@ CASES = {
                'sha256': '14b8f05765a7bc4ede96e2918c0345b2c6680bc8a32ed895a2c20cb38872a79f',
                'fixture': 'reviewed-phone-caller.test.mjs', 'tests': 4,
                'target': 'node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js'},
-    'signals': {'original': SIGNALS, 'candidate': 'companion-signals-alpha2.diff',
-                'sha256': '3d88cd63dc85f5aeb2a6716012c4a9227d6cf02209c6f6d6dd3fd4c48a9ff3d0',
+    'signals': {'original': SIGNALS, 'candidate': 'companion-signals-reviewed-after-recall-alpha2.diff',
+                'sha256': '0bf1e7301bb65b9f4894ce9f4d7fb203fb367f4a4d939cdcfedf91030feb604d',
                 'fixture': 'reviewed-companion-signals.test.mjs', 'tests': 2,
                 'target': 'node_modules/@deepseek-ai/dsh-tools/lib/index.js'},
 }
