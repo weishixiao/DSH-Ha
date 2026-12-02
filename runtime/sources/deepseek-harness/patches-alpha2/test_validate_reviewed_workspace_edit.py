@@ -59,4 +59,21 @@ class WorkspaceTests(unittest.TestCase):
    self.assertTrue(v.accepted(parsed,label),(label,parsed['failures']))
    for delta in ({'targetHookHits':0},{'targetHookHits':2},{'error':'setup'},{'exitCode':None},{'counts':{**parsed['counts'],'skipped':1}}):self.assertFalse(v.accepted({**parsed,**delta},label))
 
+ def test_derived_control_removes_only_five_consumers(self):
+  source='const support = 1;\n'
+  for name in v.METHODS:
+   source+='\tasync '+name+'(x, withWorkspace) {\n\t\tif (!withWorkspace) {\n\t\tordinary_'+name+'();\n\t\t}\n\n\t\tconst apply = () => transaction();\n\t\ttry { return await withWorkspace(apply); } catch (e) { throw e; }\n\t}\n'
+  source+='\tasync writeTarget(x) { publication(); }\n'
+  fixed={v.LOCAL:source,v.SANDBOX:'sandbox unchanged','dependency':'dependency unchanged'}
+  control=v.derived_missing_consumers(fixed)
+  self.assertEqual(control[v.SANDBOX],fixed[v.SANDBOX]);self.assertEqual(control['dependency'],fixed['dependency'])
+  self.assertNotIn('withWorkspace',control[v.LOCAL]);self.assertIn('publication();',control[v.LOCAL])
+  for method in v.METHODS:self.assertIn('ordinary_'+method+'();',control[v.LOCAL])
+  self.assertTrue(v.unchanged_bodies(control[v.LOCAL],fixed[v.LOCAL]))
+  with self.assertRaises(ValueError):v.derived_missing_consumers({**fixed,v.LOCAL:source.replace('if (!withWorkspace)', 'if (false)',1)})
+ def test_optional_baseline_cli_is_documented(self):
+  source=(HERE/'validate-reviewed-workspace-edit.py').read_text(encoding='utf-8')
+  self.assertIn('derived-fixed-ordinary-bodies',source)
+  self.assertIn("parser.add_argument('--baseline',type=absolute,help=",source)
+
 if __name__=='__main__':unittest.main()

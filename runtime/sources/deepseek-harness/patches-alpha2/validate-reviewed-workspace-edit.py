@@ -46,7 +46,8 @@ def load(path,name):
 
 
 def snapshot(node,candidate,baseline):
- paths={Path(__file__).resolve(),node,candidate,baseline,TEST,PUBLICATION,HERE/'list-patch-drift.py',HERE/'validate-reviewed-terminal.py',HERE/'validate-reviewed-tools-protocol.py',REPO/'runtime/lib/rtbuild.py',HERE/'port-map.txt',REPO/'runtime/patches/pins.json',REPO/'runtime/patches/series'}
+ paths={Path(__file__).resolve(),node,candidate,TEST,PUBLICATION,HERE/'list-patch-drift.py',HERE/'validate-reviewed-terminal.py',HERE/'validate-reviewed-tools-protocol.py',REPO/'runtime/lib/rtbuild.py',HERE/'port-map.txt',REPO/'runtime/patches/pins.json',REPO/'runtime/patches/series'}
+ if baseline is not None:paths.add(baseline)
  paths.update((REPO/'runtime/patches').rglob('*.diff'));paths.update(HERE.rglob('*.diff'))
  files={str(p.resolve()):sha(p.read_bytes()) for p in sorted(paths)}
  return {'files':files,'sha256':sha(json.dumps(files,sort_keys=True).encode())}
@@ -76,12 +77,41 @@ def unchanged_bodies(baseline,fixed):
  return True
 
 
-def stage(chain,rt,prefix,ports,candidate,baseline):
+def derived_missing_consumers(fixed):
+ """Test-only control from the five verbatim no-scope bodies in fixed.
+
+ This is neither an upstream preimage nor a production patch. Keep all other
+ fixed code (including publication fallback) unchanged and disable only the
+ five optional transaction consumers. No JS parser/brace counting guesses.
+ """
+ result=dict(fixed);text=result[LOCAL];names=METHODS+['writeTarget']
+ for index,name in enumerate(METHODS):
+  start=text.index('\tasync '+name+'(');end=text.index('\tasync '+names[index+1]+'(',start)
+  block=text[start:end]
+  marker='\n\t\tif (!withWorkspace) {'
+  boundary='\n\t\t}\n\n'
+  if block.count(marker)!=1 or block.count(boundary)!=1:
+   raise ValueError('Missing/ambiguous preserved ordinary branch: '+name)
+  signature,tail=block.split(marker,1);body,unused=tail.split(boundary,1)
+  if signature.count(', withWorkspace)')!=1 or 'try { return await withWorkspace(apply); }' not in unused:
+   raise ValueError('Incomplete consumer boundary: '+name)
+  original=signature.replace(', withWorkspace)',')',1)+body+'}\n'
+  # body includes the original trailing newline/tab indentation before its
+  # closing brace. Preserve exactly, verified by unchanged_bodies below.
+  text=text[:start]+original+text[end:]
+ result[LOCAL]=text
+ unchanged_bodies(result[LOCAL],fixed[LOCAL])
+ if result[SANDBOX]!=fixed[SANDBOX]:raise ValueError('Sandbox changed during control derivation')
+ return result
+
+
+def stage(chain,rt,prefix,ports,candidate,baseline=None):
  ov={};rows=chain.walk(rt,REPO,prefix,'ohos',ports=ports,strict_ports=True,stop_before=ORIGINAL,overlay_out=ov)
  before=dict(ov)
  for rel in (LOCAL,SANDBOX):
   if rel not in before:before[rel]=(prefix/rel).read_text(encoding='utf-8')
- missing=apply(rt,prefix,before,baseline);fixed=apply(rt,prefix,before,candidate)
+ fixed=apply(rt,prefix,before,candidate)
+ missing=apply(rt,prefix,before,baseline) if baseline is not None else derived_missing_consumers(fixed)
  unchanged_bodies(missing[LOCAL],fixed[LOCAL])
  if missing[SANDBOX]!=fixed[SANDBOX]:raise ValueError('Sandbox five-parameter dispatch changed from baseline')
  return before,missing,fixed,rows
@@ -182,7 +212,7 @@ def execute(common,protocol,node,prefix,work,overlay,label,timeout):
 
 
 def validate(common,protocol,node,prefix,work,candidate,baseline,timeout):
- if sha(candidate.read_bytes())!=CANDIDATE_SHA or sha(baseline.read_bytes())!=BASELINE_SHA:raise ValueError('Frozen explicit candidate/baseline changed')
+ if sha(candidate.read_bytes())!=CANDIDATE_SHA or (baseline is not None and sha(baseline.read_bytes())!=BASELINE_SHA):raise ValueError('Frozen explicit candidate/baseline changed')
  chain=load(HERE/'list-patch-drift.py','workspace_chain');rt=chain.load_rtbuild(REPO);ports=chain.load_ports(HERE/'port-map.txt',REPO)
  _,missing,fixed,rows=stage(chain,rt,prefix,ports,candidate,baseline)
  arms={'baseline':missing,'fixed':fixed,**{name:mutation(fixed,name) for name in METHODS},'bom':mutation(fixed,'bom'),'publication-fixed':fixed,'publication-negative':mutation(fixed,'permission')}
@@ -191,7 +221,7 @@ def validate(common,protocol,node,prefix,work,candidate,baseline,timeout):
   p=subprocess.run([str(node),'--check','--input-type=module','-'],input=ov[LOCAL],capture_output=True,encoding='utf-8',errors='replace',env=common.clean_environment(prefix,work),timeout=timeout)
   syntax[label]={'exitCode':p.returncode,'stderr':p.stderr}
  results={label:execute(common,protocol,node,prefix,work,ov,label,timeout) for label,ov in arms.items()}
- return {'candidateSha256':CANDIDATE_SHA,'baselineSha256':BASELINE_SHA,'baselineRole':'Explicit c692 incomplete-consumer control, NOT pristine upstream regression evidence','predecessors':rows,'nonScopeFiveBodiesVerbatim':True,
+ return {'candidateSha256':CANDIDATE_SHA,'baselineSha256':BASELINE_SHA if baseline is not None else None,'baselineMode':'explicit-c692' if baseline is not None else 'derived-fixed-ordinary-bodies','baselineRole':'Incomplete-consumer test control only, NOT pristine upstream regression evidence','predecessors':rows,'nonScopeFiveBodiesVerbatim':True,
  'sandbox':{'scope':'shape-only, not activated or runtime-tested','sameAsBaseline':True,'fiveDispatchParametersRetained':True,'sourceSha256':sha(fixed[SANDBOX].encode())},
  'syntax':syntax,'runs':results,'passed':all(v['exitCode']==0 for v in syntax.values()) and all(v['passed'] for v in results.values())}
 
@@ -207,9 +237,10 @@ def absolute(value):
 
 def main(argv=None):
  parser=argparse.ArgumentParser(description=__doc__)
- for name in ('prefix','node','candidate','baseline','report','work-dir'):parser.add_argument('--'+name,type=absolute,required=True)
+ for name in ('prefix','node','candidate','report','work-dir'):parser.add_argument('--'+name,type=absolute,required=True)
+ parser.add_argument('--baseline',type=absolute,help='Optional reviewed c692 cross-check; CI derives control from fixed when omitted')
  parser.add_argument('--timeout',type=float,default=45);a=parser.parse_args(argv)
- prefix,node,candidate,baseline=(p.resolve(strict=True) for p in (a.prefix,a.node,a.candidate,a.baseline));work,report=a.work_dir.resolve(),a.report.resolve()
+ prefix,node,candidate=(p.resolve(strict=True) for p in (a.prefix,a.node,a.candidate));baseline=a.baseline.resolve(strict=True) if a.baseline is not None else None;work,report=a.work_dir.resolve(),a.report.resolve()
  if a.timeout<=0 or work.exists() or work.is_relative_to(prefix) or prefix.is_relative_to(work) or report.is_relative_to(prefix):parser.error('Fresh external disjoint work/report required')
  before_inputs=snapshot(node,candidate,baseline);common=load(HERE/'validate-reviewed-terminal.py','workspace_common');protocol=load(HERE/'validate-reviewed-tools-protocol.py','workspace_protocol');before_hash,before=common.fingerprint(prefix)
  doc={'schema':1,'scope':'Finite five actual LocalFileSystem consumers with transaction IO peers and actual low-level publication body with bounded builtin IO; sandbox shape-only, no native SAF/directory inheritance/device claim','prefix':str(prefix),'node':str(node),'prefixBeforeSha256':before_hash,'passed':False}
