@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Limited AUX3 real-adapter gate; remaining AUX contracts remain pending.
+"""Limited AUX6 real-adapter gate; remaining AUX contracts remain pending.
 
-Three cases: real extension dependency bypass; auxiliary stale400 retry spy zero
-with same-fixture ordinary image retry positive; cancellation after actual fetch.
+Six cases: extension bypass; stale400 retry isolation with ordinary positive;
+after-fetch abort; exact auth failure; registration change during auth await;
+abort after prepare before stream. Observer failure and Session isolation pending.
 Visibility is exact-target append-only export, never a business implementation.
 """
 import argparse
 import hashlib
 import importlib.util
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -18,6 +20,30 @@ REPO=HERE.parents[3]
 TEST=HERE/'reviewed-companion-aux.test.mjs'
 DEEP='node_modules/@deepseek-ai/dsh-llm-deepseek/lib/index.js'
 APPEND='\nexport { RequestFiles };\n'
+LLM='node_modules/@deepseek-ai/dsh-llm/lib/index.js'
+CONTROL_RULES={
+ 'withoutRegistrationIdentity':('if (this.adapters.get(config.provider) !== registration) throw new LlmError("Auxiliary provider registration changed", "COMPANION_AUXILIARY_STALE");','/* negative control: omit registration identity check */'),
+ 'withoutPreStreamGuard':('used = true;\n\t\t\t\t\tguard();','used = true;\n\t\t\t\t\t/* negative control: omit synchronous pre-stream guard */'),
+}
+
+def controls(source):
+ result={'fixed':source}
+ for name,(old,new) in CONTROL_RULES.items():
+  if source.count(old)!=1:raise ValueError('Negative-control anchor missing/ambiguous: '+name)
+  result[name]=source.replace(old,new)
+ return result
+
+def negative_accepted(common,name,run):
+ if not common.accepted(run,6,1):return False
+ output=run.get('stdout','')
+ expected={'withoutRegistrationIdentity':(5,'registration changed during actual auth await rejects stale before fetch'),
+           'withoutPreStreamGuard':(6,'abort after prepare but before stream preserves exact reason and performs no auth or fetch')}[name]
+ if re.findall(r'^not ok (\d+) - (.+)$',output,re.MULTILINE)!=[(str(expected[0]),expected[1])]:return False
+ block=re.search(r'^not ok '+str(expected[0])+r' - [^\n]+\n(.*?)(?=^  \.\.\.)',output,re.MULTILINE|re.DOTALL)
+ if block is None or not all(x in block[1] for x in ('ERR_ASSERTION','AssertionError')):return False
+ if any(x in output+run.get('stderr','') for x in ('unhandledRejection','uncaughtException','MODULE_NOT_FOUND','LOADER_HOOK_MISS')):return False
+ if name=='withoutPreStreamGuard' and 'Missing expected exception' not in block[1]:return False
+ return True
 
 def load(name,path):
  spec=importlib.util.spec_from_file_location(name,path);module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
@@ -43,15 +69,23 @@ def validate(common,evidence,gate,prefix,node,work,candidates,timeout):
  exposed=visibility(raw)
  state={**overlay,DEEP:exposed}
  if DEEP not in targets:raise ValueError('Exact visibility target must also be a checked hook target')
- script=evidence.memory_script(prefix,state,TEST,targets)
- run=gate.execute(node,script,prefix,work,timeout,common)
- run['hookEvidence']=evidence.parse_hook_evidence(run,prefix,state,targets)
- return {'stages':stages,'run':run,
+ runs={}
+ for name,llm_source in controls(overlay[LLM]).items():
+  state={**overlay,DEEP:exposed,LLM:llm_source}
+  private=work/name;private.mkdir(exist_ok=False)
+  script=evidence.memory_script(prefix,state,TEST,targets)
+  run=gate.execute(node,script,prefix,private,timeout,common)
+  if LLM not in targets:raise ValueError('Mutated LLM must also be an exact checked hook target')
+  run['hookEvidence']=evidence.parse_hook_evidence(run,prefix,state,targets)
+  run['llmSourceSha256']=hashlib.sha256(llm_source.encode()).hexdigest()
+  runs[name]=run
+ passed=common.accepted(runs['fixed'],6) and all(r['hookEvidence']['passed'] for r in runs.values())
+ passed=passed and all(negative_accepted(common,name,runs[name]) for name in CONTROL_RULES)
+ return {'stages':stages,'run':runs['fixed'],'runs':runs,'controlRules':CONTROL_RULES,
    'visibility':{'target':DEEP,'operation':'append-only','append':APPEND,
      'beforeSha256':hashlib.sha256(raw.encode()).hexdigest(),
      'afterSha256':hashlib.sha256(exposed.encode()).hexdigest(),
-     'unchangedOriginalPrefix':exposed[:-len(APPEND)]==raw},
-   'passed':common.accepted(run,3) and run['hookEvidence']['passed']}
+     'unchangedOriginalPrefix':exposed[:-len(APPEND)]==raw},'passed':passed}
 
 def main(argv=None):
  common=load('aux_common',HERE/'validate-reviewed-ui.py');evidence=load('aux_evidence',HERE/'validate-reviewed-llm.py');gate=load('aux_stage',HERE/'validate-reviewed-companion-chat.py')
@@ -62,8 +96,8 @@ def main(argv=None):
  if args.timeout<=0 or not gate.isolated(prefix,work,report):parser.error('Fresh external work with bidirectional prefix isolation required')
  candidates={key:getattr(args,key+'_candidate').resolve() for key,_ in gate.STAGES}
  doc={'schema':1,'passed':False,'prefix':str(prefix),'repo':str(REPO),
-  'proofScope':'Only AUX3 real extension bypass / real retry spy with ordinary image positive / after-fetch abort. Synthetic HTTP and file-upload metadata boundaries; no paid provider/device. Remaining six AUX contracts pending.',
-  'remainingContracts':'Authentication failure, registration changes, auxiliary observer failure, abort-before-stream, real same-session history/tool isolation and broader owner-route matrix not accepted by this three-case gate'}
+  'proofScope':'Only AUX6: extension bypass, real retry spy and ordinary positive, after-fetch abort, exact auth failure, registration identity during auth await, pre-stream abort. Synthetic HTTP/file metadata; no provider/device proof.',
+  'remainingContracts':'Auxiliary observer failure, registration change before stream, real same-session history/tool isolation and broader owner-route matrix remain pending; no full AUX contract claim'}
  paths={Path(__file__).resolve(),node};before=None
  try:
   paths=inputs(candidates,node,gate,evidence);doc['inputsBefore']=evidence.snapshot_inputs(paths)

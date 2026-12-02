@@ -71,3 +71,49 @@ test('auxiliary cancellation starts one actual fetch then aborts its signal with
   const result=await outcome;assert(result.error instanceof f.engine.llm.LlmError);assert.equal(result.error.code,'ABORTED');
   assert.equal(fetchSignal.aborted,true);assert.equal(f.requests.length,1);assert.equal(result.chunks,undefined);
 });
+
+// Additional reviewed AUX boundary cases; the original first three remain unchanged.
+async function prepare(f,signal){
+  const events=[];let guards=0;
+  const handle=await f.ctx.llm.prepareCompanionAuxiliaryCall({provider:f.route.provider,model:f.route.model,maxTokens:64},signal,
+    {guard(){guards++;},observe(e){events.push(e);}});
+  return {events,get guards(){return guards;},stream:()=>handle.stream({system:'FIXED_AUX_SYSTEM',input:'FIXED_AUX_INPUT'})};
+}
+
+test('actual auth dependency failure is a precise LlmError before any physical dispatch', {timeout:20000},async t=>{
+  let calls=0,sentinel;
+  const f=await createFixture({prefix:process.env.DSH_PREFIX,withRecall:false,
+    deepseekDependencies:{async resolveAuth(){calls++;throw sentinel;}}});
+  t.after(()=>f.dispose());sentinel=new f.engine.llm.LlmError('synthetic missing credential','MISSING_CREDENTIAL');
+  const call=await prepare(f,new AbortController().signal);
+  await assert.rejects(collect(call.stream()),error=>error===sentinel&&error instanceof f.engine.llm.LlmError&&error.code==='MISSING_CREDENTIAL');
+  assert.equal(calls,1);assert.equal(f.requests.length,0);assert.deepEqual(call.events,[]);assert(call.guards>=2);
+});
+
+test('registration changed during actual auth await rejects stale before fetch', {timeout:20000},async t=>{
+  const entered=Promise.withResolvers(),release=Promise.withResolvers();let authCalls=0;
+  const f=await createFixture({prefix:process.env.DSH_PREFIX,withRecall:false,
+    deepseekDependencies:{async resolveAuth(){authCalls++;entered.resolve();await release.promise;return {headers:{authorization:'synthetic-test-only'}};}}});
+  t.after(()=>f.dispose());t.after(()=>release.resolve());
+  const provider='AUX_REGISTRATION_OWNED';const registration=f.ctx.llm.registerAdapter([provider],f.provider);
+  const events=[];const handle=await f.ctx.llm.prepareCompanionAuxiliaryCall({provider,model:f.route.model,maxTokens:64},new AbortController().signal,{guard(){},observe(e){events.push(e);}});
+  const call={events,stream:()=>handle.stream({system:'FIXED_AUX_SYSTEM',input:'FIXED_AUX_INPUT'})};
+  const outcome=collect(call.stream()).then(chunks=>({chunks}),error=>({error}));
+  await entered.promise;assert.equal(f.requests.length,0);
+  const before=f.ctx.llm.adapters.get(provider);
+  registration.replace([provider]);
+  assert.notEqual(f.ctx.llm.adapters.get(provider),before,'actual public replacement changes registration identity');
+  release.resolve();const result=await outcome;
+  assert(result.error instanceof f.engine.llm.LlmError);assert.equal(result.error.code,'COMPANION_AUXILIARY_STALE');
+  assert.equal(authCalls,1);assert.equal(f.requests.length,0);assert.deepEqual(call.events,[]);assert.equal(result.chunks,undefined);
+});
+
+test('abort after prepare but before stream preserves exact reason and performs no auth or fetch', {timeout:20000},async t=>{
+  let authCalls=0;
+  const f=await createFixture({prefix:process.env.DSH_PREFIX,withRecall:false,
+    deepseekDependencies:{async resolveAuth(){authCalls++;return {headers:{authorization:'synthetic-test-only'}};}}});
+  t.after(()=>f.dispose());const controller=new AbortController();const call=await prepare(f,controller.signal);
+  const reason=new f.engine.llm.LlmError('synthetic cancel before stream','ABORTED');controller.abort(reason);
+  assert.throws(()=>call.stream(),error=>error===reason&&error.code==='ABORTED');
+  assert.equal(authCalls,0);assert.equal(f.requests.length,0);assert.deepEqual(call.events,[]);
+});
