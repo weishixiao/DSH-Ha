@@ -1,9 +1,10 @@
 // Independent end-to-end case E: a child that claimed its initial task but was
 // interrupted cold before settling must keep the task durably recoverable with
 // its ORIGINAL id, re-claimed exactly once on cold resume, and never revived
-// after settlement. POSIX only (koffi native persistence).
-// CI runs this file on BOTH sides: pristine must fail (tests 1/pass 0/fail 1),
-// patched must pass (tests 1/pass 1/fail 0/skipped 0).
+// after settlement. POSIX only (platform native system flock writer).
+// CI selects the original E and the independent durable-admission invariant
+// explicitly; each selection must run exactly one test without skipping.
+// Syntax validation on Windows is not POSIX recovery evidence.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { cp, mkdtemp, rm } from 'node:fs/promises';
@@ -20,7 +21,7 @@ const { SessionStore } = await load('dsh-session');
 const { SessionProjectionRegistry } = await load('dsh-session-projection');
 const { AgentRegistry } = await load('dsh-agent');
 const { AgentLoop } = await load('dsh-agent-loop');
-const { LlmRuntime, createUserMessage } = await load('dsh-llm');
+const { LlmRuntime, LlmAdapter, createUserMessage } = await load('dsh-llm');
 const { SystemPrompt } = await load('dsh-system-prompt');
 const { ToolsService } = await load('dsh-tools');
 const NativeExecutor = await load('dsh-tool-executor-native');
@@ -49,7 +50,7 @@ async function bounded(promise, label) {
     })]);
   } finally { clearTimeout(timer); }
 }
-async function openRuntime(storage) {
+async function openRuntime(storage, admissionGate) {
   await mkdirSafe(join(storage, 'work'));
   const ctx = new Context();
   const runtime = { ctx, storage, forks: [], handles: [], closed: false, abort: new AbortController() };
@@ -73,7 +74,31 @@ async function openRuntime(storage) {
   await mount(SessionQueryEngine);
   await mount(Spawn, { providerName: 'spawn' });
   await mount(Fork, { providerName: 'fork' });
-  ctx.llm.prepareCall = () => { throw new FixtureError('unexpected model call'); };
+  if (admissionGate) {
+    // A test adapter at the model peer boundary. LlmRuntime.prepareCall and the
+    // AgentLoop admission/Session writer remain actual production methods.
+    const info = { provider: 'fixture', id: 'fixture', name: 'Controlled admission peer',
+      context: { contextWindow: 8192 }, inputModalities: ['text'], defaultMaxTokens: 64 };
+    const adapter = Object.assign(new LlmAdapter(), {
+      resolveModel: async () => info,
+      prepareCall: async () => ({ model: info, stream: options => (async function* () {
+        admissionGate.entered.resolve(options);
+        let onAbort;
+        try {
+          await Promise.race([admissionGate.release.promise, new Promise((_, reject) => {
+            onAbort = () => reject(options.signal.reason);
+            if (options.signal.aborted) onAbort();
+            else options.signal.addEventListener('abort', onAbort, { once: true });
+          })]);
+          options.signal.throwIfAborted();
+          throw new FixtureError('admission peer released without cancellation');
+        } finally { if (onAbort) options.signal.removeEventListener('abort', onAbort); }
+      })() }),
+    });
+    ctx.llm.registerAdapter(['fixture'], adapter);
+  } else {
+    ctx.llm.prepareCall = () => { throw new FixtureError('unexpected model call'); };
+  }
   return runtime;
 }
 async function closeRuntime(runtime) {
@@ -99,7 +124,13 @@ async function createLead(runtime) {
   return handle.agent;
 }
 
-test('claimed task keeps durable identity across two colds', { skip: process.platform === 'win32' ? 'koffi native unavailable on Windows; Linux CI runs this' : false }, async t => {
+const recoveryCase = process.env.DSH_RECOVERY_CASE ?? 'all';
+assert(['all', 'original', 'admission'].includes(recoveryCase));
+function recoveryTest(kind, name, options, body) {
+  if (recoveryCase === 'all' || recoveryCase === kind) test(name, options, body);
+}
+
+recoveryTest('original', 'claimed task keeps durable identity across two colds', { skip: process.platform === 'win32' ? 'POSIX JSONL writer requires platform native system flock; Windows is syntax-only here' : false }, async t => {
   const root = await mkdtemp(join(tmpdir(), 'dsh-alpha2-cold-e-'));
   let producer, cold1, cold2;
   t.after(async () => {
@@ -221,4 +252,122 @@ test('claimed task keeps durable identity across two colds', { skip: process.pla
     assert.equal(queueCount, 0, 'cold2 leaves no pending copy of the settled id');
     return { ...r, claims, admitted, queueCount };
   })();
+});
+
+// Separate invariant: a durably admitted message must not be reinserted on a
+// second cold. The streaming gate is an explicit fake model peer, not a fake
+// AgentLoop/projection/recovery algorithm. It cannot finish a turn before cut.
+recoveryTest('admission', 'durably admitted original input is not duplicated across the next cold', {
+  skip: process.platform === 'win32' ? 'POSIX JSONL writer requires platform native system flock; Windows is syntax-only here' : false,
+}, async t => {
+  const root = await mkdtemp(join(tmpdir(), 'dsh-alpha2-admitted-cold-'));
+  let producer, first, second;
+  const gated = { entered: deferred(), release: deferred() };
+  t.after(async () => {
+    gated.release.resolve();
+    for (const runtime of [producer, first?.cold, second?.cold].filter(Boolean).reverse()) {
+      await closeRuntime(runtime);
+    }
+    await rm(root, { recursive: true, force: true });
+  });
+  producer = await openRuntime(join(root, 'producer-admitted'));
+  const lead = await createLead(producer), childId = randomUUID();
+  const firstClaim = deferred();
+  producer.ctx.on('agent/inbox/claimed', ({ agent }) => {
+    if (agent.id === childId) firstClaim.resolve();
+  });
+  const receipt = await bounded(producer.ctx.subagents.startActivation({
+    provider: 'spawn', label: 'durable admission child', delivery: 'caller',
+    signal: producer.abort.signal, childId, parent: lead,
+    prompt: [{ type: 'text', text: 'ADMISSION_ORIGINAL_ONLY' }],
+  }), 'create admission child');
+  const originalId = receipt.messageId;
+  const sourceChild = producer.ctx.agents.get(childId);
+  assert(sourceChild, 'producer child is live');
+  producer.handles.push({ agent: sourceChild, dispose: () => receipt.dispose() });
+  await bounded(firstClaim.promise, 'producer original claim');
+  producer.ctx.subagents.interrupt(childId, lead);
+  await bounded(sourceChild.whenIdle(), 'producer interrupted');
+  const producerOwn = sourceChild.session.snapshotEvents().slice(sourceChild.session.inheritedEventCount);
+  assert.equal(producerOwn.filter(e => e.type === 'user/message' && e.data.id === originalId).length, 0,
+    'producer starts with unadmitted claim, not an already-settled task');
+  await bounded(producer.ctx.sessions.flush(sourceChild.session), 'producer child flushed');
+  await bounded(producer.ctx.sessions.flush(lead.session), 'producer lead flushed');
+  await closeRuntime(producer);
+
+  async function resumeRoot(storage, gate) {
+    const cold = await openRuntime(storage, gate);
+    const handle = await bounded(cold.ctx.agentLoop.resume(cold.ctx, {
+      resumeSessionId: lead.id, agentOptions: { provider: 'fixture', model: 'fixture' },
+    }), 'resume admission Lead');
+    cold.handles.push(handle);
+    return { cold, lead: handle.agent };
+  }
+  const firstStorage = join(root, 'cold-admitted');
+  await cp(join(root, 'producer-admitted'), firstStorage, { recursive: true, errorOnExist: true, force: false });
+  first = await resumeRoot(firstStorage, gated);
+  let reclaimed = 0;
+  first.cold.ctx.on('agent/inbox/claimed', ({ agent, message }) => {
+    if (agent.id === childId && message.id === originalId) reclaimed++;
+  });
+  // Use the normal default pre-step decision (enter), not reject/blocked.
+  await bounded(first.cold.ctx.subagents.sendMessage(first.lead, childId,
+    [{ type: 'text', text: 'WAKE_ADMISSION_ONLY' }], { signal: first.cold.abort.signal }), 'wake first cold');
+  const dispatched = await bounded(gated.entered.promise, 'real stream after durable admission');
+  const admittedChild = first.cold.ctx.agents.get(childId);
+  assert(admittedChild, 'admitted child exists');
+  const own = admittedChild.session.snapshotEvents().slice(admittedChild.session.inheritedEventCount);
+  const admission = own.filter(e => e.type === 'user/message' && e.data.id === originalId);
+  assert.equal(reclaimed, 1, 'first cold recovers exactly one original claim');
+  assert.equal(admission.length, 1, 'exactly one durable user/message is the admission oracle');
+  assert.equal(dispatched.messages.filter(m => m.id === originalId).length, 1,
+    'actual prepared stream sees the same original identity once');
+  assert.equal(own.filter(e => e.type === 'agent/inbox/spliced').flatMap(e => e.data.inserted)
+    .filter(m => m.id === originalId).length, 2, 'only producer insert plus one recovery insert exist');
+  const lastTurn = own.findLast(e => e.type === 'turn/start').data.turn;
+  assert.equal(own.some(e => e.type === 'turn/end' && e.data.turn === lastTurn), false,
+    'snapshot cut precedes every terminal turn settlement, not just blocked');
+  assert.equal(admittedChild.inbox.nextTurn.filter(m => m.id === originalId).length +
+    admittedChild.inbox.nextStep.filter(m => m.id === originalId).length, 0);
+  await bounded(first.cold.ctx.sessions.flush(admittedChild.session), 'durable admitted child flush');
+  await bounded(first.cold.ctx.sessions.flush(first.lead.session), 'first cold Lead flush');
+  // The gate holds the actual iterator: no new events can appear while these
+  // flushed bytes are copied. Copy before shutdown writes aborted turn closers.
+  const crashSnapshot = join(root, 'admitted-crash-snapshot');
+  await cp(firstStorage, crashSnapshot, { recursive: true, errorOnExist: true, force: false });
+  admittedChild.cancel({ kind: 'user' }, { keepInbox: true });
+  gated.release.resolve();
+  await bounded(admittedChild.whenIdle(), 'release source child only after cut');
+  await closeRuntime(first.cold);
+
+  const secondStorage = join(root, 'cold-after-admission');
+  await cp(crashSnapshot, secondStorage, { recursive: true, errorOnExist: true, force: false });
+  second = await resumeRoot(secondStorage);
+  let originalClaims = 0;
+  const wakePreStep = deferred();
+  second.cold.ctx.on('agent/inbox/claimed', ({ agent, message }) => {
+    if (agent.id === childId && message.id === originalId) originalClaims++;
+  });
+  second.cold.ctx.on('agent/pre-step', ({ agent }, next) => {
+    if (agent.id !== childId) return next();
+    wakePreStep.resolve();
+    return { kind: 'reject' }; // affects only the new wake after observation.
+  });
+  await bounded(second.cold.ctx.subagents.sendMessage(second.lead, childId,
+    [{ type: 'text', text: 'WAKE_AFTER_DURABLE_ADMISSION' }], { signal: second.cold.abort.signal }), 'wake second cold');
+  await bounded(wakePreStep.promise, 'second cold wake reaches real pre-step');
+  const recoveredChild = second.cold.ctx.agents.get(childId);
+  assert(recoveredChild);
+  await bounded(recoveredChild.whenIdle(), 'second cold settled');
+  await bounded(second.cold.ctx.sessions.flush(recoveredChild.session), 'second cold child flush');
+  const recovered = recoveredChild.session.snapshotEvents().slice(recoveredChild.session.inheritedEventCount);
+  assert.equal(originalClaims, 0, 'admitted original is never claimed again');
+  assert.equal(recovered.filter(e => e.type === 'user/message' && e.data.id === originalId).length, 1,
+    'the durable original admission remains exactly once after the next cold');
+  assert.equal(recovered.filter(e => e.type === 'agent/inbox/spliced').flatMap(e => e.data.inserted)
+    .filter(m => m.id === originalId).length, 2, 'next cold does not append another recovery insert');
+  assert.equal(recoveredChild.inbox.nextTurn.filter(m => m.id === originalId).length +
+    recoveredChild.inbox.nextStep.filter(m => m.id === originalId).length, 0, 'no pending original copy');
+  t.diagnostic(JSON.stringify({ originalId, producerAdmission: 0, firstColdAdmission: 1,
+    nextColdAdmission: 1, nextColdOriginalClaims: originalClaims, cutBeforeTerminal: true }));
 });

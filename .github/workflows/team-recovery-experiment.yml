@@ -47,7 +47,7 @@ jobs:
           # Case E must fail: disable errexit around the pipeline, capture the
           # status immediately, then restore it for the gates below.
           set +e
-          DSH_PREFIX="$RUNNER_TEMP/lock-prefix-e-pristine" node \
+          DSH_RECOVERY_CASE=original DSH_PREFIX="$RUNNER_TEMP/lock-prefix-e-pristine" node \
             --test-reporter=tap --test-isolation=none "$E_FILE" \
             2>&1 | tee "$RUNNER_TEMP/e2e-pristine.log"
           status=${PIPESTATUS[0]}
@@ -77,7 +77,7 @@ jobs:
         run: |
           set -euo pipefail
           E_FILE=runtime/sources/deepseek-harness/patches-alpha2/team-input-recovery-cold-e.test.mjs
-          DSH_PREFIX="$RUNNER_TEMP/lock-prefix-e-patched" node \
+          DSH_RECOVERY_CASE=original DSH_PREFIX="$RUNNER_TEMP/lock-prefix-e-patched" node \
             --test-reporter=tap --test-isolation=none "$E_FILE" \
             2>&1 | tee "$RUNNER_TEMP/e2e-patched.log"
           grep -qE "^# tests 1$" "$RUNNER_TEMP/e2e-patched.log" || {
@@ -89,6 +89,19 @@ jobs:
           grep -qE "^# pass 1$" "$RUNNER_TEMP/e2e-patched.log" || {
             echo "::error title=team-recovery-experiment::patched side did not pass case E"; exit 1; }
 
+      - name: Verify durable admission is not duplicated by the next cold
+        run: |
+          set -euo pipefail
+          E_FILE=runtime/sources/deepseek-harness/patches-alpha2/team-input-recovery-cold-e.test.mjs
+          DSH_RECOVERY_CASE=admission DSH_PREFIX="$RUNNER_TEMP/lock-prefix-e-patched" node \
+            --test-reporter=tap --test-isolation=none "$E_FILE" \
+            2>&1 | tee "$RUNNER_TEMP/admitted-cold.log"
+          grep -qE '^# tests 1$' "$RUNNER_TEMP/admitted-cold.log"
+          grep -qE '^# pass 1$' "$RUNNER_TEMP/admitted-cold.log"
+          for count in fail skipped cancelled todo; do
+            grep -qE "^# $count 0$" "$RUNNER_TEMP/admitted-cold.log"
+          done
+
       - name: Upload the experiment evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -97,6 +110,7 @@ jobs:
           path: |
             ${{ runner.temp }}/e2e-pristine.log
             ${{ runner.temp }}/e2e-patched.log
+            ${{ runner.temp }}/admitted-cold.log
             ${{ runner.temp }}/prepare-pristine.json
             ${{ runner.temp }}/prepare-patched.json
           if-no-files-found: error
