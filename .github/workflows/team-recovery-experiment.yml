@@ -70,7 +70,7 @@ jobs:
           python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/prepare-experiment.py \
             --lock-dir runtime/locks/dsh-0.2.3-alpha.2 \
             --work "$RUNNER_TEMP" --side patched \
-            --patch runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzz-agent-team-input-recovery-alpha2.diff \
+            --patch runtime/sources/deepseek-harness/patches-alpha2/team-owned-acceptance-alpha2.diff \
             --report "$RUNNER_TEMP/prepare-patched.json"
 
       - name: Run case E on the patched prefix (must pass)
