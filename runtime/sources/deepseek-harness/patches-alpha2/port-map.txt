@@ -99,3 +99,4 @@ companion-lookup-answer-window.diff=companion-lookup-answer-window-alpha2.diff
 companion-agent-model-call.diff=reviewed-companion-agent-model-call-after-screen-alpha2.diff
 companion-screen-image.diff=reviewed-companion-screen-image-after-lookup-alpha2.diff
 companion-screen-piai-image.diff=reviewed-companion-screen-piai-after-lookup-alpha2.diff
+ohos-attachment-diagnostic.diff=ohos-attachment-diagnostic-alpha2.diff
