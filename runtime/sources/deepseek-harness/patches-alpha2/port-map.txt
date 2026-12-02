@@ -93,3 +93,4 @@ companion-public-lookup-observer.diff=companion-public-lookup-observer-alpha2.di
 zzzzzzz-ohos-session-publication.diff=zzzzzzz-ohos-session-publication-alpha2.diff
 zzzzzzzz-ohos-atomic-publication.diff=zzzzzzzz-ohos-atomic-publication-alpha2.diff
 zzzzzzzzzzzzz-ohos-lifecycle.diff=reviewed-ohos-lifecycle-after-recall-alpha2.diff
+ohos-image-codec.diff=reviewed-ohos-image-codec-alpha2.diff
