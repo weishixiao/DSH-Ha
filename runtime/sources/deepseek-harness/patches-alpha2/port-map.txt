@@ -96,3 +96,4 @@ zzzzzzzzzzzzz-ohos-lifecycle.diff=reviewed-ohos-lifecycle-after-recall-alpha2.di
 ohos-image-codec.diff=reviewed-ohos-image-codec-alpha2.diff
 zzzzzzzzzzzz-ohos-runtime-capabilities.diff=zzzzzzzzzzzz-ohos-runtime-capabilities-alpha2.diff
 companion-lookup-answer-window.diff=companion-lookup-answer-window-alpha2.diff
+companion-agent-model-call.diff=reviewed-companion-agent-model-call-after-lookup-alpha2.diff

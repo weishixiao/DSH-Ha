@@ -602,6 +602,14 @@ jobs:
             --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
             --candidate "$GITHUB_WORKSPACE/runtime/sources/deepseek-harness/patches-alpha2/companion-lookup-answer-window-alpha2.diff" \
             --report "$RUNNER_TEMP/reviewed-lookup-window-validation.json" --work-dir "$RUNNER_TEMP/reviewed-lookup-window-work"
+      - name: Validate return-only Agent model call contracts
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_companion_agent_model.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-companion-agent-model.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --candidate "$GITHUB_WORKSPACE/runtime/sources/deepseek-harness/patches-alpha2/reviewed-companion-agent-model-call-after-lookup-alpha2.diff" \
+            --report "$RUNNER_TEMP/reviewed-agent-model-validation.json" --work-dir "$RUNNER_TEMP/reviewed-agent-model-work"
       - name: Keep the lock-tree assessment
         if: always() && inputs.migration_report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

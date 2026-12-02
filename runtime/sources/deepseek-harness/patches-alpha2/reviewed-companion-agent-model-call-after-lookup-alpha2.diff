@@ -1,0 +1,93 @@
+--- a/node_modules/@deepseek-ai/dsh-llm/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-llm/lib/index.js
+@@ -2572,13 +2572,14 @@
+ 		/** Keep every callable selected route; report observation limits honestly. */
+ 		companionAuxiliaryCapability(provider) {
+ 			const adapter = this.registration(provider).adapter;
++			const agent = Object.freeze({ v: 1, tools: "return-only", streaming: true });
+ 			if (adapter.dshGoCompanionAuxiliary === true && typeof adapter.prepareCompanionAuxiliaryCall === "function") {
+-				return Object.freeze({ physicalDispatch: "fetch-invoked", rawUsage: "deepseek-messages-cumulative", maxPhysicalRequests: 1, noTools: true });
++				return Object.freeze({ physicalDispatch: "fetch-invoked", rawUsage: "deepseek-messages-cumulative", maxPhysicalRequests: 1, noTools: true, agent });
+ 			}
+ 			if (typeof adapter.prepareCall !== "function") return;
+-			return Object.freeze({ physicalDispatch: "unknown", rawUsage: "unavailable", maxPhysicalRequests: null, noTools: true });
+-		}
+-		/** Owner bridge only: no Session, AgentLoop, tools or llm/stream middleware. */
++			return Object.freeze({ physicalDispatch: "unknown", rawUsage: "unavailable", maxPhysicalRequests: null, noTools: true, agent });
++		}
++		/** Owner bridge only: no Session, AgentLoop, tool execution or llm/stream middleware. */
+ 		async prepareCompanionAuxiliaryCall(config, signal, observer) {
+ 			if (config == null || Object.keys(config).some((key) => !["provider", "model", "reasoningEffort", "maxTokens"].includes(key)) ||
+ 				typeof config.provider !== "string" || typeof config.model !== "string" || config.reasoningEffort !== void 0 && typeof config.reasoningEffort !== "string" ||
+@@ -2601,23 +2602,65 @@
+ 			guard();
+ 			const info = this.normalizeModelInfo(registration, config.model, adapterCall.model);
+ 			const resolved = deepFreeze(structuredClone(this.resolveCallWithInfo(config, info).config));
+-			let used = false;
++			let used = false, agentMessage;
+ 			return Object.freeze({
+ 				config: resolved, capability, contextWindow: info.context?.contextWindow ?? null,
+-				stream: ({ system, input }) => {
++				get agentMessage() { return agentMessage; },
++				stream: ({ system, input, messages, tools, screenImage }) => {
+ 					if (used) throw new LlmError("An auxiliary handle can only be dispatched once", "INVALID_PREPARED_CALL");
+-					if (typeof system !== "string" || typeof input !== "string") throw new LlmError("Auxiliary requests require plain text", "INVALID_PREPARED_CALL");
++					const agent = messages !== void 0 || tools !== void 0;
++					if (typeof system !== "string" || (agent
++						? !Array.isArray(messages) || !Array.isArray(tools) || input !== void 0 || screenImage !== void 0
++						: typeof input !== "string")) throw new LlmError(agent ? "Invalid auxiliary Agent input" : "Auxiliary requests require plain text", "INVALID_PREPARED_CALL");
+ 					used = true;
+ 					guard();
+ 					// Only model input is estimated; credentials and transport state stay private.
+-					const request = deepFreeze({ system, messages: [{ role: "user", content: [{ type: "text", text: input }] }] });
++					const request = deepFreeze(agent ? structuredClone({ system, messages, tools })
++						: { system, messages: [{ role: "user", content: [{ type: "text", text: input }] }] });
+ 					if (!observed && observer.checkRequest?.(JSON.stringify(request), "adapter-input") === false) throw new LlmError("Lookup answer input exceeds its request budget", "COMPANION_LOOKUP_INPUT_LIMIT");
+ 					guard();
+ 					// Generic handoff does not imply a physical provider POST.
+ 					if (!observed) observer.observe({ type: "handoff", atMs: Date.now(), boundary: "adapter-invoked" });
+-					return adapterCall.stream(Object.freeze({ ...resolved, ...request,
++					const options = Object.freeze({ ...resolved, ...request,
+ 						...signal === void 0 ? {} : { signal }
+-					}));
++					});
++					const stream = adapterCall.stream(agent ? this.forAdapter(options, registration.adapter) : options);
++					if (!agent) return stream;
++					return (async function* () {
++						const assembler = new BlockAssembler();
++						const toolIds = new Map();
++						let finish;
++						for await (const chunk of stream) {
++							if (chunk.type === "finish") finish = chunk.reason;
++							if (chunk.type === "tool-call-delta") toolIds.set(chunk.index, chunk.id);
++							if (chunk.type === "block-end" && chunk.block.type === "tool-call") toolIds.set(chunk.index, chunk.block.id);
++							assembler.push(chunk);
++							yield chunk;
++						}
++						guard();
++						// Neither the assembler's default stop nor its fallback call ID
++						// proves a complete, executable provider response.
++						if (finish?.kind !== "stop" && finish?.kind !== "tool-calls") return;
++						const invalid = () => { throw new LlmError("Invalid complete Agent response", "INVALID_AGENT_RESPONSE"); };
++						const content = assembler.blocks(), calls = new Set();
++						for (const [position, block] of content.entries()) {
++							if (block.type === "text" || block.type === "reasoning") {
++								if (typeof block.text !== "string") invalid();
++								continue;
++							}
++							if (block.type !== "tool-call" || typeof block.id !== "string" || block.id.trim() === "" ||
++								typeof block.name !== "string" || block.name.trim() === "" || typeof block.arguments !== "string" ||
++								toolIds.get(assembler.order[position]) !== block.id || calls.has(block.id)) invalid();
++							let input;
++							try { input = JSON.parse(block.arguments); } catch { invalid(); }
++							if (input === null || typeof input !== "object" || Array.isArray(input)) invalid();
++							calls.add(block.id);
++						}
++						if ((finish.kind === "tool-calls") !== (calls.size > 0)) invalid();
++						const replayState = assembler.replayState;
++						agentMessage = assembler.message({ provider: resolved.provider, model: resolved.model,
++							...replayState === void 0 ? {} : { replayState } });
++					})();
+ 				}
+ 			});
+ 		}
