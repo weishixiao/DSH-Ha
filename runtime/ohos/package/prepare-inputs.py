@@ -56,10 +56,49 @@ def load_contract(path=None):
     return selected.resolve(strict=True), config
 
 
-def verify_inputs(receipt_path, config, dsh, process, contract_path=None):
+def patch_sources(repo, patches_dir=None, patch_pins=None):
+    if (patches_dir is None) != (patch_pins is None):
+        raise ValueError('patches-dir and patch-pins must be supplied together')
+    directory = Path(patches_dir).resolve(strict=True) if patches_dir is not None else repo / 'runtime/patches'
+    pins = Path(patch_pins).resolve(strict=True) if patch_pins is not None else directory / 'pins.json'
+    return directory, pins
+
+
+def retirement_paths(registry=None, prefix=None):
+    if (registry is None) != (prefix is None):
+        raise ValueError('retirement-registry and retirement-prefix must be supplied together')
+    if registry is None:
+        return None, None
+    return Path(registry).resolve(strict=True), Path(prefix).resolve(strict=True)
+
+
+def patch_binding(repo, config, patches_dir=None, patch_pins=None, retirement_registry=None, retirement_prefix=None):
+    import importlib.util
+    directory, pin_path = patch_sources(repo, patches_dir, patch_pins)
+    spec = importlib.util.spec_from_file_location('prepared_patch_rtbuild', repo / 'runtime/lib/rtbuild.py')
+    module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+    pins = json.loads(pin_path.read_text(encoding='utf-8'))
+    names, _ = module.select_dsh_patches(pins, str(directory), 'ohos')
+    names, retirement = module.retirement_selection(names, config['dshVersion'], retirement_registry, retirement_prefix)
+    inputs, identity = module.dsh_patch_inputs(pins, str(directory), names, 'ohos', config['dshVersion'], retirement)
+    return {'patchesDir': str(directory), 'pinsPath': str(pin_path), 'pinsSha256': digest(pin_path.read_bytes()),
+            'selected': names, 'inputSha256': identity, 'inputs': inputs}
+
+
+def verify_patch_report(path, binding):
+    report = json.loads(Path(path).read_text(encoding='utf-8'))
+    if (report.get('selected') != binding['selected'] or report.get('inputSha256') != binding['inputSha256']
+            or report.get('inputs') != binding['inputs'] or report.get('target') != 'ohos'
+            or report.get('dshVersion') != binding['inputs']['dshVersion']):
+        raise ValueError('Prepared target report differs from selected patch sources/pins')
+
+
+def verify_inputs(receipt_path, config, dsh, process, contract_path=None, patch_selection=None):
     receipt = json.loads(receipt_path.read_text())
     if contract_path is not None and receipt.get('compositionSha256') != digest(Path(contract_path).read_bytes()):
         raise ValueError('Prepared input contract differs from the selected contract')
+    if patch_selection is not None and receipt.get('patchSelection') != patch_selection:
+        raise ValueError('Prepared receipt differs from selected patch sources/pins')
     if receipt.get('schema') != 1 or receipt.get('installation') != config['installation']:
         raise ValueError('Input installation recipe differs from composition.json')
     if receipt.get('nodeVersion') != config['nodeVersion']:
@@ -80,6 +119,8 @@ def main():
     parser.add_argument('--offline', action='store_true')
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--contract', type=Path, help='Independent shared contract; default remains composition.json')
+    for name in ('patches-dir', 'patch-pins', 'retirement-registry', 'retirement-prefix'):
+        parser.add_argument('--' + name, type=Path)
     args = parser.parse_args()
     prepare(args)
 
@@ -87,6 +128,10 @@ def main():
 def prepare(args):
     repo = Path(__file__).resolve().parents[3]
     contract_path, config = load_contract(getattr(args, 'contract', None))
+    directory, pin_path = patch_sources(repo, getattr(args, 'patches_dir', None), getattr(args, 'patch_pins', None))
+    retirement_registry, retirement_prefix = retirement_paths(getattr(args, 'retirement_registry', None), getattr(args, 'retirement_prefix', None))
+    explicit = any(getattr(args, key, None) is not None for key in ('patches_dir', 'patch_pins', 'retirement_registry', 'retirement_prefix'))
+    binding = patch_binding(repo, config, getattr(args, 'patches_dir', None), getattr(args, 'patch_pins', None), retirement_registry, retirement_prefix) if explicit else None
     output = args.out.absolute()
     if output.exists() or output.is_relative_to(repo):
         raise ValueError('Use a new input directory outside the repository')
@@ -120,9 +165,18 @@ def prepare(args):
         if args.offline:
             command.append('--offline')
         run(name + '-npm-ci', command, prefix)
-    run('ohos-patches', [sys.executable, '-I', '-B', str(repo / 'runtime/lib/rtbuild.py'), 'patch-dsh',
+    patch_command = [sys.executable, '-I', '-B', str(repo / 'runtime/lib/rtbuild.py'), 'patch-dsh',
         '--prefix', str(output / 'dsh'), '--dsh-version', config['dshVersion'], '--target', 'ohos',
-        '--out', str(output / 'patch-results.json'), '--target-report', str(output / 'target-report.json')], repo)
+        '--out', str(output / 'patch-results.json'), '--target-report', str(output / 'target-report.json')]
+    if explicit:
+        patch_command.extend(['--patches', str(directory), '--pins', str(pin_path)])
+        for option, value in (('retirement_registry', retirement_registry), ('retirement_prefix', retirement_prefix)):
+            if value is not None: patch_command.extend(['--' + option.replace('_', '-'), str(value)])
+    run('ohos-patches', patch_command, repo)
+    if explicit:
+        after = patch_binding(repo, config, getattr(args, 'patches_dir', None), getattr(args, 'patch_pins', None), retirement_registry, retirement_prefix)
+        if after != binding: raise ValueError('Patch inputs changed during preparation')
+        verify_patch_report(output / 'target-report.json', binding)
     helper = output / 'dsh/node_modules/@dsh-go/ohos-native'
     helper.mkdir(parents=True)
     for filename in ('index.cjs', 'package.json'):
@@ -130,6 +184,7 @@ def prepare(args):
     shutil.copyfile(repo / 'LICENSE', helper / 'LICENSE')
     receipt = {'schema': 1, 'nodeVersion': config['nodeVersion'], 'installation': config['installation'],
                'files': {name: prefix_files(output / name) for name in ('dsh', 'process', 'bridge')}}
+    if binding is not None: receipt['patchSelection'] = binding
     if getattr(args, 'contract', None) is not None:
         receipt['compositionSha256'] = digest(contract_path.read_bytes())
     (output / 'prepared-inputs.json').write_bytes(encoded(receipt))

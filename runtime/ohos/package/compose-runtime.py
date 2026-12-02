@@ -350,14 +350,18 @@ def required_entries(repo: Path):
 
 
 def check_patches(repo: Path, prefix: Path, target_report: Path, dsh_version: str,
-                  retirement_registry=None, retirement_prefix=None):
+                  retirement_registry=None, retirement_prefix=None, patches_dir=None, patch_pins=None):
+    if (patches_dir is None) != (patch_pins is None):
+        raise ValueError('patches-dir and patch-pins must be supplied together')
     spec = importlib.util.spec_from_file_location('ohos_rtbuild', repo / 'runtime/lib/rtbuild.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    pins = json.loads((repo / 'runtime/patches/pins.json').read_text())
-    names, _ = module.select_dsh_patches(pins, str(repo / 'runtime/patches'), 'ohos')
+    directory = Path(patches_dir).resolve(strict=True) if patches_dir is not None else repo / 'runtime/patches'
+    pin_path = Path(patch_pins).resolve(strict=True) if patch_pins is not None else directory / 'pins.json'
+    pins = json.loads(pin_path.read_text())
+    names, _ = module.select_dsh_patches(pins, str(directory), 'ohos')
     names, retirement = module.retirement_selection(names, dsh_version, retirement_registry, retirement_prefix)
-    _, identity = module.dsh_patch_inputs(pins, str(repo / 'runtime/patches'), names, 'ohos', dsh_version, retirement)
+    _, identity = module.dsh_patch_inputs(pins, str(directory), names, 'ohos', dsh_version, retirement)
     report = json.loads(target_report.read_text())
     if report.get('selected') != names:
         raise ValueError('Target report selected set differs from composition selection')
@@ -452,10 +456,15 @@ def assemble(args):
                 'process': checked_lock(process, config['processLockSha256']),
                 'bridge': checked_lock(bridge_prefix, digest(
                     (repo / 'runtime/bridge/dsh-go-bridge/package-lock.json').read_bytes()))}
+    retirement_registry, retirement_prefix = input_module.retirement_paths(getattr(args, 'retirement_registry', None), getattr(args, 'retirement_prefix', None))
+    explicit_patches = any(getattr(args, key, None) is not None for key in ('patches_dir', 'patch_pins', 'retirement_registry', 'retirement_prefix'))
+    patch_selection = input_module.patch_binding(repo, config, getattr(args, 'patches_dir', None), getattr(args, 'patch_pins', None), retirement_registry, retirement_prefix) if explicit_patches else None
+    if patch_selection is not None: input_module.verify_patch_report(args.target_report, patch_selection)
     receipt_identity = input_module.verify_inputs(args.prepared_inputs, config, dsh, process,
-                                                  contract_path=getattr(args, 'contract', None))
+                                                  contract_path=getattr(args, 'contract', None), patch_selection=patch_selection)
     patch_identity = check_patches(repo, dsh, args.target_report, config['dshVersion'],
-        getattr(args, 'retirement_registry', None), getattr(args, 'retirement_prefix', None))
+        retirement_registry, retirement_prefix,
+        getattr(args, 'patches_dir', None), getattr(args, 'patch_pins', None))
     regex = args.regex_artifact.resolve(strict=True)
     if digest(regex.read_bytes()) != config['regexSha256']:
         raise ValueError('Private RE2 artifact differs from the locked output')
@@ -595,6 +604,11 @@ def assemble(args):
                   'removed': composer.removed, 'buildCommand': command,
                   'importsCommand': imports_command, 'importsReportSha256': digest(args.imports_report.read_bytes()),
                   'compileCache': 'HostOptions.cacheDir/node-compile-cache; never part of immutable rawfile'}
+        if patch_selection is not None:
+            current_selection = input_module.patch_binding(repo, config, getattr(args, 'patches_dir', None), getattr(args, 'patch_pins', None), retirement_registry, retirement_prefix)
+            if current_selection != patch_selection:
+                raise ValueError('Patch inputs changed during composition')
+            report['patchSelection'] = patch_selection
         if linux_assets:
             report['linuxAssets'] = linux_assets
         (staging / 'composition-report.json').write_bytes(json_bytes(report))
@@ -611,6 +625,8 @@ def main():
     parser.add_argument('--contract', type=Path, help='Independent shared contract; default remains composition.json')
     for name in ('dsh-prefix', 'process-prefix', 'target-report', 'prepared-inputs', 'regex-artifact', 'esbuild-prefix', 'imports-report', 'out'):
         parser.add_argument('--' + name, type=Path, required=True)
+    parser.add_argument('--patches-dir', type=Path, help='Explicit patch directory, paired with patch-pins')
+    parser.add_argument('--patch-pins', type=Path, help='Explicit pins file, paired with patches-dir')
     parser.add_argument('--retirement-registry', type=Path, help='Explicit schema-3 evidence also consumed by patch-dsh')
     parser.add_argument('--retirement-prefix', type=Path, help='Separate immutable pristine tree for retirement identity')
     parser.add_argument('--python-bundle', type=Path, help='Verified CPython bundle from prepare-bundle.py; optional')
