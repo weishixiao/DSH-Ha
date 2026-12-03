@@ -71,6 +71,19 @@ jobs:
             --runtime-core app/ohos/entry/src/main/ets/runtime/RuntimeCore.ets \
             --out "$RUNNER_TEMP/alpha2-formal-composed" --keep-expanded
           test -s "$RUNNER_TEMP/alpha2-formal-composed/runtime.zip"
+      - name: Show the formal preparation failure
+        if: always()
+        run: |
+          set -uo pipefail
+          echo "prepared files:" >&2
+          find "$RUNNER_TEMP/alpha2-formal-prepared" -maxdepth 1 -type f -printf '%f\n' >&2 || true
+          for name in binding-error.json node-version.stdout node-version.stderr npm-version.stdout npm-version.stderr; do
+            path="$RUNNER_TEMP/alpha2-formal-prepared/$name"
+            if [ -f "$path" ]; then
+              echo "::error title=formal prepare::$name:" >&2
+              sed -e 's/%/%25/g' "$path" >&2
+            fi
+          done
       - name: Keep the formal preparation diagnostics
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
