@@ -1,0 +1,56 @@
+name: Upload iOS IPA to Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: iOS compile run containing ios-unsigned-ipa
+        required: true
+      release_tag:
+        description: Existing release tag to update
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Download the IPA artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run download "${{ github.event.inputs.source_run }}" --repo "${{ github.repository }}" \
+            --name ios-unsigned-ipa --dir "$RUNNER_TEMP/ios-release"
+          test -s "$RUNNER_TEMP/ios-release/DSH-Ha-unsigned.ipa"
+          unzip -tq "$RUNNER_TEMP/ios-release/DSH-Ha-unsigned.ipa"
+      - name: Upload and verify the release asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${{ github.event.inputs.release_tag }}"
+          ipa="$RUNNER_TEMP/ios-release/DSH-Ha-unsigned.ipa"
+          upload_url="$(curl --silent --show-error --retry 5 --connect-timeout 30 \
+            -H "Authorization: Bearer ${{ github.token }}" \
+            -H "User-Agent: DSH-Ha-release" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/releases/tags/$tag" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["upload_url"])')"
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --connect-timeout 30 --max-time 1800 \
+            -H "Authorization: Bearer ${{ github.token }}" \
+            -H "User-Agent: DSH-Ha-release" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary @"$ipa" \
+            "${upload_url/\\{?name,label\\}/?name=DSH-Ha-unsigned.ipa}"
+          mkdir -p "$RUNNER_TEMP/ios-release-verify"
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --connect-timeout 30 --max-time 1800 \
+            -L -H "Authorization: Bearer ${{ github.token }}" \
+            -H "User-Agent: DSH-Ha-release" \
+            -H "Accept: application/vnd.github+json" \
+            -o "$RUNNER_TEMP/release.json" \
+            "https://api.github.com/repos/${{ github.repository }}/releases/tags/$tag"
+          python3 -c 'import json,sys; row=json.load(open(sys.argv[1])); assets=row.get("assets", []); assert any(a["name"]=="DSH-Ha-unsigned.ipa" for a in assets), assets; print("asset size", [a["size"] for a in assets])' "$RUNNER_TEMP/release.json"
+          shasum -a 256 "$ipa" | tee "$RUNNER_TEMP/ios-release.sha256"
