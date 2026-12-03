@@ -8,6 +8,7 @@ on:
       - 'runtime/lib/rtbuild.py'
       - 'runtime/ohos/package/prepare-inputs.py'
       - 'runtime/ohos/package/compose-runtime.py'
+      - 'tooling/experiments/alpha2-compose/fixtures/ohos-dynamic-omissions.json'
       - 'runtime/sources/deepseek-harness/patches-alpha2/office-retirement.json'
       - '.github/workflows/alpha2-formal-composition.yml'
   workflow_dispatch:
@@ -85,6 +86,7 @@ jobs:
             --retirement-registry "$RUNNER_TEMP/alpha2-retirement.json" \
             --retirement-prefix "$RUNNER_TEMP/alpha2-pristine" \
             --regex-artifact runtime/ohos/process/build/re2js-unicode.mjs \
+            --dynamic-omissions tooling/experiments/alpha2-compose/fixtures/ohos-dynamic-omissions.json \
             --esbuild-prefix "$tools" \
             --imports-report "$RUNNER_TEMP/alpha2-formal-imports.json" \
             --runtime-core app/ohos/entry/src/main/ets/runtime/RuntimeCore.ets \
