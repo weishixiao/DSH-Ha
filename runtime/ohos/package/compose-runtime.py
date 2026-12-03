@@ -18,6 +18,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import traceback
 import zipfile
 
 sys.dont_write_bytecode = True
@@ -655,7 +656,7 @@ def main():
     try:
         report = assemble(args)
     except (OSError, ValueError, KeyError, zipfile.LargeZipFile) as error:
-        print(f'OHOS composition refused: {error}', file=sys.stderr)
+        print(f'OHOS composition refused: {error}\n{traceback.format_exc()}', file=sys.stderr)
         raise SystemExit(2) from None
     print(json.dumps({key: report[key] for key in ('runtimeVersion', 'payloadBytes', 'payloadFiles', 'archiveBytes', 'archiveRoundTrip')}))
 
