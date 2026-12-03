@@ -18,6 +18,9 @@ import sys
 FIXTURES={'composition-alpha2.json':'194d4294008124153dac088cd784cdd15bb702b24e26f1cb76beccea8a10741b',
           'ohos-dynamic-omissions.json':'6ff0ffd7cd7e73f0336b6d17bbc1e8dc58ba2dbd432f0398bedb0496990fc6aa'}
 VERSION='0.2.3-alpha.2'
+# Approved Git blob (LF) identities, not hashes discovered from the host checkout.
+LINUX_LOCKS={'dshLockSha256':'aef7b5b4ab6725496de093a6416000b6bbfdc7b7c0eb302ba2ce24510b35c821',
+             'processLockSha256':'5a815fc00cafc62fca834fe3e2abf6792bd3263c1a386cb2948d6a4063ed8f30'}
 class ReviewPending(Exception):pass
 
 def sha(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
@@ -72,7 +75,14 @@ def experiment_contract(config):
  arguments=result['installation']['arguments']
  if any(a.startswith('--bin-links') for a in arguments):raise ValueError('Reviewed contract already declares bin-links; re-review recipe')
  arguments.append('--bin-links=false')
+ result.update(LINUX_LOCKS)
  return result
+
+def contract_recipe_change(original,derived,contract):
+ return {'scope':'experiment only; formal contract unchanged','reviewedSourceSha256':FIXTURES['composition-alpha2.json'],'experimentContractSha256':sha(contract),'delta':{'installation.arguments.append':'--bin-links=false',**{key:{'before':original[key],'after':derived[key]} for key in LINUX_LOCKS}}}
+
+def verify_contract_locks(repo,config):
+ if sha(repo/'runtime/locks'/('dsh-'+VERSION)/'package-lock.json')!=config['dshLockSha256'] or sha(repo/'runtime/ohos/process/package-lock.json')!=config['processLockSha256']:raise ValueError('Contract lock identity differs')
 
 def tracked_snapshot(repo,names):return {name:sha(repo/safe_relative(name)) for name in names}
 
@@ -104,10 +114,10 @@ class Experiment:
   config=reviewed_fixtures(self.a.fixtures.resolve(strict=True));save(self.work/'root-inputs.json',{'commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=self.repo).decode().strip(),'files':self.source_before,'runnerSha256':sha(__file__),'nodeSha256':sha(self.a.node),'npmSha256':sha(self.a.npm),'fixtures':FIXTURES})
   out,_=self.command('node-version',[self.a.node,'--version']);assert out.read_text().strip()=='v24.22.3'
   out,_=self.command('npm-version',[self.a.npm,'--version']);assert out.read_text().strip()=='11.20.0'
-  contract=self.work/'composition-alpha2.json';config=experiment_contract(config);save(contract,config);save(self.work/'contract-recipe-change.json',{'scope':'experiment only; formal contract unchanged','reviewedSourceSha256':FIXTURES['composition-alpha2.json'],'experimentContractSha256':sha(contract),'delta':{'installation.arguments.append':'--bin-links=false'}})
+  contract=self.work/'composition-alpha2.json';original=config;config=experiment_contract(original);save(contract,config);save(self.work/'contract-recipe-change.json',contract_recipe_change(original,config,contract))
   omission=self.view/'runtime/ohos/package/dynamic-omissions.json';before=sha(omission);shutil.copyfile(self.a.fixtures/'ohos-dynamic-omissions.json',omission);save(self.work/'isolated-source-edits.json',{'scope':'experimental source view only','file':str(omission),'rootBeforeSha256':before,'stageAfterSha256':sha(omission),'approvedFixtureSha256':FIXTURES['ohos-dynamic-omissions.json']})
   lock=self.view/'runtime/locks'/('dsh-'+VERSION)
-  if sha(lock/'package-lock.json')!=config['dshLockSha256'] or sha(self.view/'runtime/ohos/process/package-lock.json')!=config['processLockSha256']:raise ValueError('Contract lock identity differs')
+  verify_contract_locks(self.view,config)
   pristine=self.work/'pristine';self.npm_install('pristine-npm-ci',pristine,lock,config['installation']['arguments'])
   registry=self.work/'office-retirement.json';self.command('record-retirement',[sys.executable,'-I','-B',self.view/'runtime/sources/deepseek-harness/patches-alpha2/record-office-retirement-candidate.py','--prefix',pristine,'--node',self.a.node,'--work-dir',self.work/'retirement-work','--evidence-out',registry])
   external=self.work/'patches';save(self.work/'patch-mapping.json',install_patch_view(self.view,external))

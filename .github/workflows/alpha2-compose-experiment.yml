@@ -1,5 +1,10 @@
 name: Alpha2 composition experiment
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'tooling/experiments/alpha2-compose/**'
+      - '.github/workflows/alpha2-compose-experiment.yml'
   workflow_dispatch:
     inputs:
       ios_omissions_path:
