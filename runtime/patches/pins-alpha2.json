@@ -3795,7 +3795,7 @@
       },
       "0.2.3-alpha.2": {
         "node_modules/@deepseek-ai/dsh-subagent/lib/index.js": {
-          "after": "c156d79cfbd2caa9cbd4639f1055dbbf4e3fdf1f79d40c6f417a7e441bffcd37",
+          "after": "5f29ea74d422ea30b4bda3e28fcec36b8a3987898607f3761d570d2203aeedc6",
           "before": "821cc2419946258b97ebb0c77a5c45595a0001d7890d446cedf9a77c18016d18"
         }
       }
