@@ -139,9 +139,9 @@ def prepare(args):
     directory = Path(args.patches_dir).resolve(strict=True) if getattr(args, 'patches_dir', None) is not None else repo / 'runtime/patches'
     pin_path = Path(args.patch_pins).resolve(strict=True) if getattr(args, 'patch_pins', None) is not None else (
         Path(contract_pins).resolve() if contract_pins is not None else directory / 'pins.json')
-    retirement_registry, retirement_prefix = retirement_paths(getattr(args, 'retirement_registry', None), getattr(args, 'retirement_prefix', None))
-    if retirement_registry is None and contract_registry is not None:
-        retirement_registry = Path(contract_registry).resolve()
+    contract_registry_path = Path(contract_registry).resolve() if contract_registry is not None else None
+    retirement_registry, retirement_prefix = retirement_paths(
+        getattr(args, 'retirement_registry', None) or contract_registry_path, getattr(args, 'retirement_prefix', None))
     explicit = any(getattr(args, key, None) is not None for key in ('patches_dir', 'patch_pins', 'retirement_registry', 'retirement_prefix')) or contract_pins is not None or contract_registry is not None
     binding = patch_binding(repo, config, str(directory), str(pin_path), retirement_registry, retirement_prefix) if explicit else None
     output = args.out.absolute()
@@ -183,8 +183,7 @@ def prepare(args):
     if explicit:
         patch_command.extend(['--patches', str(directory), '--pins', str(pin_path)])
         for option, value in (('retirement_registry', retirement_registry), ('retirement_prefix', retirement_prefix)):
-            if value is not None: patch_command.extend(['--' + option.replace('_', '-'), str(value)])
-    run('ohos-patches', patch_command, repo)
+            if value is not None: patch_command.extend(['--' + option.replace('_', '-'), str(value)])    run('ohos-patches', patch_command, repo)
     if explicit:
         after = patch_binding(repo, config, str(directory), str(pin_path), retirement_registry, retirement_prefix)
         if after != binding: raise ValueError('Patch inputs changed during preparation')
