@@ -80,8 +80,8 @@ jobs:
           for name in binding-error.json node-version.stdout node-version.stderr npm-version.stdout npm-version.stderr; do
             path="$RUNNER_TEMP/alpha2-formal-prepared/$name"
             if [ -f "$path" ]; then
-              echo "::error title=formal prepare::$name:" >&2
-              sed -e 's/%/%25/g' "$path" >&2
+              content="$(sed -e 's/%/%25/g' "$path" | tr '\n' ' ')"
+              echo "::error title=formal prepare::$name $content"
             fi
           done
       - name: Keep the formal preparation diagnostics
@@ -90,6 +90,7 @@ jobs:
         with:
           name: alpha2-formal-diagnostics
           path: |
+            ${{ runner.temp }}/alpha2-formal-prepared/binding-error.json
             ${{ runner.temp }}/alpha2-formal-prepared/*.stdout
             ${{ runner.temp }}/alpha2-formal-prepared/*.stderr
             ${{ runner.temp }}/alpha2-formal-prepared/commands.json
