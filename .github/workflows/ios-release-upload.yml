@@ -35,24 +35,19 @@ jobs:
           set -euo pipefail
           tag="${{ github.event.inputs.release_tag }}"
           ipa="$RUNNER_TEMP/ios-release/DSH-Ha-unsigned.ipa"
-          upload_url="$(curl --silent --show-error --retry 5 --connect-timeout 30 \
+          release_json="$RUNNER_TEMP/release.json"
+          curl --fail --silent --show-error --retry 5 --connect-timeout 30 \
             -H "Authorization: Bearer ${{ github.token }}" \
             -H "User-Agent: DSH-Ha-release" \
             -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${{ github.repository }}/releases/tags/$tag" \
-            | python3 -c 'import json,sys; print(json.load(sys.stdin)["upload_url"])')"
+            -o "$release_json" \
+            "https://api.github.com/repos/${{ github.repository }}/releases/tags/$tag"
+          upload_url="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["upload_url"].replace("{?name,label}", "?name=DSH-Ha-unsigned.ipa"))' "$release_json")"
           curl --fail --silent --show-error --retry 5 --retry-all-errors --connect-timeout 30 --max-time 1800 \
             -H "Authorization: Bearer ${{ github.token }}" \
             -H "User-Agent: DSH-Ha-release" \
             -H "Content-Type: application/octet-stream" \
             --data-binary @"$ipa" \
-            "${upload_url/\\{?name,label\\}/?name=DSH-Ha-unsigned.ipa}"
-          mkdir -p "$RUNNER_TEMP/ios-release-verify"
-          curl --fail --silent --show-error --retry 5 --retry-all-errors --connect-timeout 30 --max-time 1800 \
-            -L -H "Authorization: Bearer ${{ github.token }}" \
-            -H "User-Agent: DSH-Ha-release" \
-            -H "Accept: application/vnd.github+json" \
-            -o "$RUNNER_TEMP/release.json" \
-            "https://api.github.com/repos/${{ github.repository }}/releases/tags/$tag"
-          python3 -c 'import json,sys; row=json.load(open(sys.argv[1])); assets=row.get("assets", []); assert any(a["name"]=="DSH-Ha-unsigned.ipa" for a in assets), assets; print("asset size", [a["size"] for a in assets])' "$RUNNER_TEMP/release.json"
+            "$upload_url"
+          python3 -c 'import json,sys; row=json.load(open(sys.argv[1])); assets=row.get("assets", []); assert any(a["name"]=="DSH-Ha-unsigned.ipa" for a in assets), assets; print("asset size", [a["size"] for a in assets])' "$release_json"
           shasum -a 256 "$ipa" | tee "$RUNNER_TEMP/ios-release.sha256"
