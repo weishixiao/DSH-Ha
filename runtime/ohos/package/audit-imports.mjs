@@ -21,7 +21,7 @@ function javascriptFiles(root) {
 
 // This exact production loader replaces source in load(), never the module URL.
 // Its approved list remains the single source of truth for the nine replacements.
-const iosLoaderSha256 = 'beafb047625996042848002f837f951ba446d50a58cc4643a26c761e245bd56b';
+const iosLoaderSha256 = '825bd57afaa360ac8e4657d0721565f95876881014b305a7e64a1dbb0aab53da';
 function iosCanonicalImporters(root, files) {
   const manifest = join(root, 'runtime/ios/guest/overrides.json');
   const loader = join(root, 'runtime/ios/guest/overrides.mjs');

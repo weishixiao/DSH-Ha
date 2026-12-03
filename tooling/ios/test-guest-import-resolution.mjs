@@ -8,7 +8,7 @@ import test from 'node:test';
 import { auditImports } from '../../runtime/ohos/package/audit-imports.mjs';
 
 const esbuild = resolve(process.env.OHOS_ESBUILD_PREFIX);
-const loader = await readFile(new URL('../../runtime/ios/guest/overrides.mjs', import.meta.url), 'utf8');
+const loader = (await readFile(new URL('../../runtime/ios/guest/overrides.mjs', import.meta.url), 'utf8')).replace(/\r\n/g, '\n');
 // Derive exactly the production whitelist, rather than a parallel test whitelist.
 const approved = JSON.parse(loader.match(/const approved = new Set\((\[[^\n]+\])\);/)[1]);
 const original = 'runtime/ohos/process/runtime.mjs';
