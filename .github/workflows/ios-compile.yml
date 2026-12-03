@@ -417,6 +417,16 @@ jobs:
           "$node" tooling/ios/engine-smoke/drive.mjs --simulator "$udid" --smoke "$RUNNER_TEMP/smoke"             --frameworks "$RUNNER_TEMP/sim" --runtime "$RUNNER_TEMP/tree/files" --work "$RUNNER_TEMP/smoke-work"             --ws "$RUNNER_TEMP/tree/files" || status=$?
           "$node" tooling/ios/engine-smoke/annotate.mjs "$RUNNER_TEMP/smoke-work"
           exit "$status"
+      - name: Keep the failed simulator evidence
+        if: ${{ !inputs.regression_only && always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-simulator-round-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/smoke-work
+            ${{ runner.temp }}/image-smoke-work
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Cache the fixed Alpine guest fixture
         if: ${{ !inputs.regression_only }}
