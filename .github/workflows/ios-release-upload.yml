@@ -18,6 +18,8 @@ jobs:
   upload:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Download the IPA artifact
         shell: bash
