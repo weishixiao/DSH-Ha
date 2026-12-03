@@ -23,10 +23,12 @@ CASES = {
  'ohos-plugin-remove-rollback.diff': 'ohos-plugin-remove-rollback-alpha2.diff',
 }
 FIXTURE = HERE / 'reviewed-ohos-pm-rollback.test.mjs'
+OPERATIONS_FIXTURE = HERE / 'reviewed-ohos-pm-operations.test.mjs'
+OPERATIONS = 'node_modules/@deepseek-ai/dsh-plugin-manager/lib/types/operations.js'
 MANAGER = 'node_modules/@deepseek-ai/dsh-plugin-manager/lib/index.js'
 BOOT = 'node_modules/@deepseek-ai/dsh-app-boot/lib/index.js'
 CLI = 'node_modules/@deepseek-ai/dsh/lib/profile-boot-B4GGRkBK.js'
-TARGETS = {MANAGER, BOOT, CLI}
+TARGETS = {MANAGER, BOOT, CLI, OPERATIONS}
 ROLLBACK_TEST = 'real running service mutation is restored only by the rollback reconcile call'
 RECONCILE = 'result.warnings = await this.configure(() => reconcileProfilePatches(this.ownerContext[Symbol.for("cordis.root")], previousPatches, "dsh", previousActiveIds));'
 
@@ -53,7 +55,7 @@ def fingerprint(prefix):
 
 def inputs(node):
     chain = load(HERE / 'list-patch-drift.py')
-    paths = {Path(__file__).resolve(), node, FIXTURE,
+    paths = {Path(__file__).resolve(), node, FIXTURE, OPERATIONS_FIXTURE,
              HERE / 'list-patch-drift.py', HERE / 'port-map.txt', REPO / 'runtime/lib/rtbuild.py',
              REPO / 'runtime/patches/series', REPO / 'runtime/patches/pins.json'}
     paths.update((REPO / 'runtime/patches').glob('*.diff'))
@@ -108,7 +110,24 @@ def script_for(prefix, overlay, work):
        +"process.on('exit',()=>{console.log('# REVIEWED_PM_HOOK '+JSON.stringify({moduleHookHits:hits,loadedOverlayUrls:loaded}));if(hits.manager!==1||hits.boot!==1)process.exitCode=1});")
 
 
-def execute(node, script, work, timeout, syntax=False):
+def operations_script(prefix, source, work):
+    return ("globalThis[Symbol.for('dsh.reviewed.pm.operations')]={source:" + json.dumps(source) + "};"
+            + 'process.env.REVIEWED_PM_PREFIX=' + json.dumps(str(prefix)) + ';'
+            + 'process.env.REVIEWED_PM_WORK=' + json.dumps(str(work)) + ';'
+            + 'await import(' + json.dumps(OPERATIONS_FIXTURE.as_uri()) + ');')
+
+
+def accepted_operations(run, source):
+    evidence = run.get('operations', {})
+    return (not run.get('error') and run.get('exitCode') == 0
+            and run.get('counts') == {'tests': 3, 'pass': 3, 'fail': 0, 'cancelled': 0, 'skipped': 0, 'todo': 0}
+            and evidence.get('operationsHits') == 24 and evidence.get('cliHits') == 12
+            and evidence.get('sourceSha256') == hashlib.sha256(source.encode()).hexdigest()
+            and evidence.get('realWrites') == 0 and evidence.get('realSubprocesses') == 0
+            and evidence.get('controlledBoundaries') == ['filesystem', 'profile lock/init', 'execa'])
+
+
+def execute(node, script, work, timeout, syntax=False, operations=False):
     argv = [str(node), *(['--check'] if syntax else ['--test-reporter=tap']), '--input-type=module', '-']
     try:
         run = subprocess.run(argv, input=script, encoding='utf-8', errors='replace', capture_output=True,
@@ -118,6 +137,12 @@ def execute(node, script, work, timeout, syntax=False):
         if not syntax:
             try:
                 result['counts'] = counts(run.stdout)
+                if operations:
+                    evidence = re.findall(r'^(?:# )+REVIEWED_PM_OPERATIONS (.+)$', run.stdout, re.MULTILINE)
+                    if len(evidence) != 1:
+                        raise ValueError('Missing/duplicate public operations evidence')
+                    result['operations'] = json.loads(evidence[0])
+                    return result
                 evidence = re.findall(r'^# REVIEWED_PM_HOOK (.+)$', run.stdout, re.MULTILINE)
                 if len(evidence) != 1:
                     raise ValueError('Missing/duplicate module hook evidence')
@@ -154,18 +179,19 @@ def validate(prefix,node,work,timeout):
         paths=[rel for rel,hs in parsed]
         if len(paths)!=len(set(paths)) or any(not hs for _,hs in parsed):raise ValueError('Empty/repeated PM target')
         all_targets.update(paths);manifest[original]={'candidateSha256':sha(ports[original]),'targets':paths,'hunks':[len(hs) for _,hs in parsed]}
-    if all_targets!=TARGETS:raise ValueError('PM04–07 must preserve all three files')
+    if all_targets!=TARGETS:raise ValueError('PM04–07 must preserve manager, boot, CLI boot and public operations files')
     syntax={rel:execute(node,overlay[rel],work,timeout,syntax=True) for rel in TARGETS}
     arms={'fixed':execute(node,script_for(prefix,overlay,work),work,timeout)}
     for arm in ['wrong-root','missing-reconcile']:
         negative=dict(overlay);negative[MANAGER]=negative_source(overlay[MANAGER],arm)
         arms[arm]=execute(node,script_for(prefix,negative,work),work,timeout)
-    return {'manifest':manifest,'predecessors':rows,'syntax':syntax,'arms':arms,
+    public = execute(node, operations_script(prefix, overlay[OPERATIONS], work), work, timeout, operations=True)
+    return {'manifest':manifest,'predecessors':rows,'syntax':syntax,'arms':arms,'publicOperations':public,
       'overlaySha256':{r:hashlib.sha256(s.encode()).hexdigest() for r,s in overlay.items()},
       'instrumentation':{'target':BOOT,'appendExport':'linkedProfileRoots','scope':'visibility only; original resolver unchanged'},
       'controlledBoundaries':['HMR runExclusive lock boundary','recording OH package backend, no real package download','generation-only target node:fs imports; canonical work paths, no junction'],
       'scope':'finite install transaction seam/profile recovery/owned-generation resolver/live service rollback; not real package download or disk journal proof',
-      'passed':all(x['exitCode']==0 for x in syntax.values()) and accepted(arms['fixed']) and all(accepted(arms[a],True) for a in ['wrong-root','missing-reconcile'])}
+      'passed':all(x['exitCode']==0 for x in syntax.values()) and accepted(arms['fixed']) and all(accepted(arms[a],True) for a in ['wrong-root','missing-reconcile']) and accepted_operations(public, overlay[OPERATIONS])}
 
 
 def absolute(value):

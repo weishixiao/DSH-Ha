@@ -29,7 +29,7 @@ class PMTests(unittest.TestCase):
   for bad in ['',source+source]:
    with self.assertRaises(ValueError):v.negative_source(bad,'wrong-root')
  def test_complete_candidate_manifest(self):
-  self.assertEqual(len(v.CASES),4);self.assertEqual(len(v.TARGETS),3)
+  self.assertEqual(len(v.CASES),4);self.assertEqual(len(v.TARGETS),4)
   self.assertTrue(any('profile-boot-' in r for r in v.TARGETS))
  def test_overlay_export_and_source_preserved(self):
   source='export const actual=1;'
@@ -69,4 +69,21 @@ class PMTests(unittest.TestCase):
    self.assertFalse(v.accepted(extra,True))
  def test_relative_rejected(self):
   with self.assertRaises(Exception):v.absolute('relative')
+ def test_public_operations_evidence_is_required_and_bound_to_source(self):
+  source='actual public module'
+  evidence={'operationsHits':24,'cliHits':12,'sourceSha256':v.hashlib.sha256(source.encode()).hexdigest(),
+            'controlledBoundaries':['filesystem','profile lock/init','execa'],'realWrites':0,'realSubprocesses':0}
+  good={'exitCode':0,'counts':{'tests':3,'pass':3,'fail':0,'cancelled':0,'skipped':0,'todo':0},'operations':evidence}
+  self.assertTrue(v.accepted_operations(good,source))
+  self.assertFalse(v.accepted_operations(good,source+' changed'))
+  for name in evidence:
+   bad={**good,'operations':{k:x for k,x in evidence.items() if k!=name}}
+   self.assertFalse(v.accepted_operations(bad,source))
+  self.assertFalse(v.accepted_operations({**good,'counts':{**good['counts'],'skipped':1}},source))
+  self.assertFalse(v.accepted_operations({**good,'error':'missing hook evidence'},source))
+  fixture=v.OPERATIONS_FIXTURE.read_text(encoding='utf-8')
+  self.assertIn('registerHooks',fixture);self.assertIn('await import(cliUrl)',fixture)
+  self.assertIn("'ERR_OHOS_PLUGIN_INSTALL_UNAVAILABLE'",fixture)
+  self.assertIn("'CONTROLLED_EXECA_BOUNDARY'",fixture)
+  self.assertIn('assert.deepEqual(fixed, original, mode)',fixture)
 if __name__=='__main__':unittest.main(verbosity=2)

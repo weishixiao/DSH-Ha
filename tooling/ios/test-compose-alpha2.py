@@ -113,13 +113,59 @@ class Alpha2Composer(unittest.TestCase):
             manifest = {'dshVersion': '0.2.3-alpha.2', 'files': []}
             edits = specializer.diagnostic_edits_for_manifest(manifest, files)
             self.assertNotIn(specializer.REMOVED_ALPHA2_OFFICE, edits)
-            self.assertEqual(len(edits), len(specializer.DIAGNOSTIC_EDITS) - 1)
+            self.assertEqual(len(edits), len(specializer.DIAGNOSTIC_EDITS))
+            office = 'node_modules/@deepseek-ai/dsh-office-kit/lib/index.js'
+            operations = 'node_modules/@deepseek-ai/dsh-plugin-manager/lib/types/operations.js'
+            self.assertIn(office, edits)
+            self.assertIn(operations, edits)
             self.assertIn(specializer.REMOVED_ALPHA2_OFFICE, specializer.DIAGNOSTIC_EDITS)
             legacy = specializer.diagnostic_edits_for_manifest({'dshVersion': '0.2.2-rc.1', 'files': []}, files)
             self.assertEqual(legacy, specializer.DIAGNOSTIC_EDITS)
             manifest['files'] = [{'path': specializer.REMOVED_ALPHA2_OFFICE}]
             with self.assertRaisesRegex(ValueError, 'retired Office'):
                 specializer.diagnostic_edits_for_manifest(manifest, files)
+
+    def test_selected_diagnostic_owner_bytes_and_exact_anchors(self):
+        search = 'node_modules/@deepseek-ai/dsh-tool-fs-search/lib/index.js'
+        office = 'node_modules/@deepseek-ai/dsh-office-kit/lib/index.js'
+        old_office = specializer.REMOVED_ALPHA2_OFFICE
+        with tempfile.TemporaryDirectory() as temp:
+            alpha = specializer.diagnostic_edits_for_manifest(
+                {'dshVersion': '0.2.3-alpha.2', 'files': []}, Path(temp))
+            legacy = specializer.diagnostic_edits_for_manifest(
+                {'dshVersion': '0.2.2-rc.1', 'files': []}, Path(temp))
+        # Literal source bytes from the patched alpha.2 consumer, independent of
+        # the edit table. Keep the original error code and neighboring syntax.
+        source = (br'if (typeof ctx.subprocess.prepare !== "function") throw Object.assign(new Error("\u9e3f\u8499\u641c\u7d22\u9700\u8981\u63d0\u4f9b\u53d7\u9650\u6267\u884c\u7968\u636e\u7684 subprocess \u540e\u7aef"), { code: "ERR_OHOS_CONFINEMENT_UNAVAILABLE" });'
+                  + '\n鸿蒙本机不读取全局 gitignore 或 core.excludesFile'.encode())
+        expected = ('if (typeof ctx.subprocess.prepare !== "function") throw Object.assign(new Error("iOS 搜索需要提供受限执行票据的 subprocess 后端"), { code: "ERR_OHOS_CONFINEMENT_UNAVAILABLE" });'
+                    + '\niOS 本机不读取全局 gitignore 或 core.excludesFile').encode()
+        self.assertEqual(specializer.diagnostics_for_ios(search, source, alpha), expected)
+        legacy_source = source.replace(
+            br'\u9e3f\u8499\u641c\u7d22\u9700\u8981\u63d0\u4f9b\u53d7\u9650\u6267\u884c\u7968\u636e\u7684 subprocess \u540e\u7aef',
+            '鸿蒙搜索需要提供受限执行票据的 subprocess 后端'.encode())
+        self.assertEqual(specializer.diagnostics_for_ios(search, legacy_source, legacy), expected)
+        office_source = 'throw new OfficeKitError("unavailable", "鸿蒙本机不支持 Office 转换、渲染或重算；可打开原文档、已有 PDF，或连接电脑处理。");'.encode()
+        self.assertEqual(specializer.diagnostics_for_ios(office, office_source, alpha),
+                         'throw new OfficeKitError("unavailable", "iOS 本机不支持 Office 转换、渲染或重算；可打开原文档、已有 PDF，或连接电脑处理。");'.encode())
+        self.assertEqual(specializer.diagnostics_for_ios(old_office, '鸿蒙本机不支持 Office 转换'.encode(), legacy),
+                         'iOS 本机不支持 Office 转换'.encode())
+        for name, data, selected in ((search, source, alpha), (search, legacy_source, legacy),
+                                     (office, office_source, alpha)):
+            with self.subTest(name=name, version='alpha' if selected is alpha else 'legacy'):
+                with self.assertRaisesRegex(ValueError, 'iOS diagnostic differs'):
+                    specializer.diagnostics_for_ios(name, b'', selected)
+                with self.assertRaisesRegex(ValueError, 'iOS diagnostic differs'):
+                    specializer.diagnostics_for_ios(name, data + data, selected)
+        operations = 'node_modules/@deepseek-ai/dsh-plugin-manager/lib/types/operations.js'
+        self.assertEqual(specializer.diagnostics_for_ios(operations, '鸿蒙本机不支持安装、更新或卸载插件包'.encode(), alpha),
+                         'iOS 本机不支持安装、更新或卸载插件包'.encode())
+        with self.assertRaisesRegex(ValueError, 'iOS diagnostic differs'):
+            specializer.diagnostics_for_ios(operations, b'export async function runPluginCommand() {}', alpha)
+        with self.assertRaises(KeyError):
+            specializer.diagnostics_for_ios(old_office, office_source, alpha)
+        with self.assertRaises(KeyError):
+            specializer.diagnostics_for_ios(office, office_source, legacy)
 
     def test_other_missing_diagnostics_remain_required(self):
         with tempfile.TemporaryDirectory() as temp:
