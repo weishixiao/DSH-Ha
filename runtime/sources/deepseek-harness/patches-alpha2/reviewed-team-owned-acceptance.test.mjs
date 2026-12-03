@@ -1,7 +1,7 @@
 // Actual candidate prototype/helpers with bounded persistence peers only.
 // Not a full Manager, POSIX cold-resume or native persistence proof.
 import test from 'node:test';import assert from 'node:assert/strict';
-const {ownedMessageAccepted,recoverableOwnedInput,initialMessageFromParent,recoverOwnedInput,SubagentManager}=await import(process.env.TEAM_URL);
+const {ownedMessageAccepted,historicallyOwnedMessageAccepted,recoverableOwnedInput,initialMessageFromParent,recoverOwnedInput,SubagentManager,snapshotSubagentDescriptor}=await import(process.env.TEAM_URL);
 const message=(id,source={kind:'agent-message',form:'relay',senderSessionId:'parent'})=>({id,role:'user',source,content:[{type:'text',text:'task'}]});
 const splice=(inserted=[],removedCount=0,extra={})=>({type:'agent/inbox/spliced',data:{target:'next-turn',start:0,removedCount,inserted,...extra}});
 function child(events,flush){const nextTurn=[],nextStep=[];const session={inheritedEventCount:0,snapshotEvents:()=>events,append(type,data){events.push({type,data});(data.target==='next-turn'?nextTurn:nextStep).splice(data.start,data.removedCount,...data.inserted);}};const ctx={get:()=>({}),sessions:{flush}};return {ctx,session,inbox:{nextTurn,nextStep}};}
@@ -37,4 +37,20 @@ test('offline caller initial receipt stays non-durable and original ID; forged r
 });
 test('actual recovery flush failure escapes setup boundary and cannot masquerade as successful initialization',async()=>{
  const m=message('original');const c=child([splice([m]),splice([],1)],async()=>{throw Error('flush failed');});await assert.rejects(recoverOwnedInput(c.ctx,c),e=>e.code==='PERSISTENCE_UNAVAILABLE');
+});
+test('historical own parent claims survive settlement without making canceled never-claimed or inherited input acceptance',()=>{
+ const original=message('original'),accept=(events,boundary=0)=>historicallyOwnedMessageAccepted(events,boundary,m=>initialMessageFromParent(m,'parent'));
+ for(const kind of ['blocked','completed','max-tokens']){const events=[splice([original]),splice([],1),{type:'turn/end',data:{reason:{kind}}}];assert.equal(accept(events),true);assert.equal(recoverableOwnedInput(events,0).length,0);}
+ assert.equal(accept([splice([original]),splice([],1,{outcome:'canceled'})]),false);
+ assert.equal(accept([{type:'turn/end',data:{reason:{kind:'blocked'}}}]),false);
+ assert.equal(accept([splice([original]),splice([],1),{type:'turn/end',data:{reason:{kind:'blocked'}}}],2),false);
+ const inherited=[splice([original]),splice([],1)];assert.equal(accept([...inherited,splice([original]),splice([],1,{outcome:'canceled'})],2),false);
+ for(const source of [{kind:'agent-message',form:'relay',senderSessionId:'other'},{kind:'agent-message',form:'notice',senderSessionId:'parent'}]){const wrong=message('wrong',source);assert.equal(accept([splice([wrong]),splice([],1),{type:'turn/end',data:{reason:{kind:'blocked'}}}]),false);}
+ assert.equal(accept([{type:'user/message',data:original},{type:'turn/end',data:{reason:{kind:'blocked'}}}]),true);
+});
+test('actual restoreTarget permits settled parent claim without reviving it and rejects canceled never-claimed provenance',async()=>{
+ const original=message('original'),signal=new AbortController().signal,descriptor={type:'subagent/descriptor',data:snapshotSubagentDescriptor({mode:'continuable',provider:'spawn',label:'cold child'})};
+ const claimed=[descriptor,splice([original]),splice([],1)];
+ for(const [suffix,accepted]of [[[{type:'turn/end',data:{reason:{kind:'blocked'}}}],true],[[{type:'turn/end',data:{reason:{kind:'aborted'}}}],true]]){const events=[...claimed,...suffix];let materialized=0;const source={events,inheritedEventCount:0,header:{parentSession:'parent'},[Symbol.dispose](){}};const peer={trackStartup:async(root,signal,run)=>run(signal),observeContinuation:async()=>source,assertAdmitting(){},resolveCreationAncestry:async()=>({ancestors:['parent'],path:'child'}),materialize:async()=>{materialized++;return 'restored';}};await assert.doesNotReject(async()=>assert.equal(await SubagentManager.prototype.restoreTarget.call(peer,{},'child',signal),'restored'));assert.equal(materialized,1);assert.equal(historicallyOwnedMessageAccepted(events,0,m=>initialMessageFromParent(m,'parent')),accepted);if(suffix[0].data.reason.kind==='blocked'){const c=child(events,()=>assert.fail('settled claim must not be reinserted or flushed'));await recoverOwnedInput(c.ctx,c);assert.equal(c.inbox.nextTurn.length,0);}}
+ const canceled=[descriptor,splice([original]),splice([],1,{outcome:'canceled'}),{type:'turn/end',data:{reason:{kind:'blocked'}}}];const source={events:canceled,inheritedEventCount:0,header:{parentSession:'parent'},[Symbol.dispose](){}};const peer={trackStartup:async(root,signal,run)=>run(signal),observeContinuation:async()=>source,assertAdmitting(){},resolveCreationAncestry:async()=>({ancestors:['parent'],path:'child'}),materialize:async()=>assert.fail('unaccepted child must not materialize')};await assert.rejects(SubagentManager.prototype.restoreTarget.call(peer,{},'child',signal),e=>e.code==='NOT_RESUMABLE'&&e.message.includes('initial input was not durably accepted'));
 });

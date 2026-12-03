@@ -10,8 +10,8 @@ sys.dont_write_bytecode=True
 HERE=Path(__file__).resolve().parent;REPO=HERE.parents[3]
 TEST=HERE/'reviewed-team-owned-acceptance.test.mjs'
 ORIGINAL='zzzzzzzzzz-agent-team-input-recovery.diff';REL='node_modules/@deepseek-ai/dsh-subagent/lib/index.js'
-CANDIDATE_SHA='e232f1dfdfc152be27d39a460b1b1fdf7b817cb4e473dc3b9eeafcb21242175f'
-EXPORTS='\nexport {ownedMessageAccepted,recoverableOwnedInput,initialMessageFromParent,recoverOwnedInput,SubagentManager};\n'
+CANDIDATE_SHA='7ce040921835d5b9f16758fca11d32d9fae4288c7312a374d963e3dbe15aa34d'
+EXPORTS='\nexport {ownedMessageAccepted,historicallyOwnedMessageAccepted,recoverableOwnedInput,initialMessageFromParent,recoverOwnedInput,SubagentManager};\n'
 FLUSH='if (commit !== void 0) await confirmInitialMessage(activation, messageId);'
 NAMES=[
  'actual submitMaterialized delays catalog and receipt until child persistence then exact owned ID acceptance',
@@ -20,7 +20,9 @@ NAMES=[
  'actual full-log fold preserves claims original object, and excludes canceled settled and terminal claims',
  'actual unpublished recovery inserts original once then flushes; repeated recovery has zero extra insert',
  'offline caller initial receipt stays non-durable and original ID; forged relay never satisfies owned restore acceptance',
- 'actual recovery flush failure escapes setup boundary and cannot masquerade as successful initialization']
+ 'actual recovery flush failure escapes setup boundary and cannot masquerade as successful initialization',
+ 'historical own parent claims survive settlement without making canceled never-claimed or inherited input acceptance',
+ 'actual restoreTarget permits settled parent claim without reviving it and rejects canceled never-claimed provenance']
 def sha(p):return hashlib.sha256(Path(p).read_bytes()).hexdigest()
 def load(n,p):
  s=importlib.util.spec_from_file_location(n,p);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);return m
@@ -38,13 +40,18 @@ def stage(chain,rt,prefix,ports,candidate):
 def without_initial_flush(source):
  if source.count(FLUSH)!=1:raise ValueError('Initial-flush negative must uniquely match')
  return source.replace(FLUSH,'/* test-only initial persistence confirmation bypass */',1)
+def without_historical_acceptance(source):
+  gate='if (!historicallyOwnedMessageAccepted(source.events, source.inheritedEventCount,'
+  if source.count(gate)!=1:raise ValueError('Historical restore negative must uniquely match')
+  return source.replace(gate,'if (!ownedMessageAccepted(source.events, source.inheritedEventCount,',1)
 def inspect(run,arm):
  text=run['stdout'];counts={}
  for key in ['tests','pass','fail','skipped','cancelled','todo']:
   rows=re.findall(r'^# '+key+r' (\d+)$',text,re.M)
   if len(rows)!=1:raise ValueError('Missing/duplicate TAP counter '+key)
   counts[key]=int(rows[0])
- expected={'tests':7,'pass':7 if arm=='fixed'else 5,'fail':0 if arm=='fixed'else 2,'skipped':0,'cancelled':0,'todo':0}
+ expectedFailures=[] if arm=='fixed' else NAMES[:2] if arm=='withoutInitialFlush' else NAMES[-1:]
+ expected={'tests':9,'pass':9-len(expectedFailures),'fail':len(expectedFailures),'skipped':0,'cancelled':0,'todo':0}
  if counts!=expected:raise ValueError('Exact finite counts differ: '+str(counts))
  if (run['exitCode']==0)!=(arm=='fixed'):raise ValueError('Unexpected process result')
  hooks=re.findall(r'^# TEAM_TARGET_HITS (\d+)$',text,re.M)
@@ -52,7 +59,7 @@ def inspect(run,arm):
  names=re.findall(r'^(?:not )?ok \d+ - (.+)$',text,re.M)
  if names!=NAMES:raise ValueError('Registered test identities differ')
  failed=re.findall(r'^not ok \d+ - (.+)$',text,re.M)
- if failed!=([]if arm=='fixed'else NAMES[:2]):raise ValueError('Negative did not hit initial persistence assertions')
+ if failed!=expectedFailures:raise ValueError('Negative did not hit the expected independent assertions')
  if arm!='fixed'and ('ERR_ASSERTION'not in text or 'TypeError'in text or 'SyntaxError'in text):raise ValueError('Negative is an environment/setup failure')
  if run['stderr'].strip():raise ValueError('Unexpected stderr')
  return {'counts':counts,'failedTests':failed,'targetHits':1,'passed':True}
@@ -81,7 +88,7 @@ def main(argv=None):
   if probe.returncode or doc['nodeVersion']!='v24.22.3':raise ValueError('Exact official Node24.22.3 required')
   chain=load('team_owned_chain',HERE/'list-patch-drift.py');rt=chain.load_rtbuild(REPO);ports=chain.load_ports(HERE/'port-map.txt',REPO);overlay,raw,fixed,rows=stage(chain,rt,prefix,ports,candidate)
   doc.update(predecessors=rows,mapSha256=sha(HERE/'port-map.txt'),portCount=len(ports),targetManifest={REL:{'beforeSha256':hashlib.sha256(raw.encode()).hexdigest(),'afterSha256':hashlib.sha256(fixed.encode()).hexdigest(),'hunks':4}},baselineHasOwnedHelpers='function ownedMessageAccepted('in raw)
-  for arm,source in [('fixed',fixed),('withoutInitialFlush',without_initial_flush(fixed))]:
+  for arm,source in [('fixed',fixed),('withoutInitialFlush',without_initial_flush(fixed)),('withoutHistoricalAcceptance',without_historical_acceptance(fixed))]:
    private=work/arm;private.mkdir();syntax=subprocess.run([str(node),'--check','--input-type=module','-'],input=source+EXPORTS,encoding='utf-8',capture_output=True,env=common.clean_environment(prefix,private),timeout=a.timeout)
    if syntax.returncode:raise ValueError('Actual candidate syntax failure: '+syntax.stderr)
    doc['runs'][arm]=execute(common,node,prefix,private,overlay,source,arm,a.timeout)

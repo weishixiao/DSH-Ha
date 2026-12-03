@@ -1,6 +1,6 @@
 --- a/node_modules/@deepseek-ai/dsh-subagent/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-subagent/lib/index.js
-@@ -399,6 +399,69 @@
+@@ -399,6 +399,85 @@
  * @module @deepseek-ai/dsh-subagent/continuation-messages
  */
  /** Build durable attribution for one Agent message. */
@@ -28,6 +28,22 @@
 +function ownedMessageAccepted(events, inheritedEventCount, predicate) {
 +	return events.slice(inheritedEventCount).some(event => event.type === "user/message" && predicate(event.data)) ||
 +		recoverableOwnedInput(events, inheritedEventCount).some(entry => predicate(entry.message));
++}
++/** A settled claim still proves activation; canceled, never-claimed input does not. */
++function historicallyOwnedMessageAccepted(events, inheritedEventCount, predicate) {
++	if (ownedMessageAccepted(events, inheritedEventCount, predicate)) return true;
++	const inbox = { "next-turn": [], "next-step": [] };
++	const ownedIds = new Set();
++	for (let index = 0; index < events.length; index++) {
++		const event = events[index];
++		if (event.type !== "agent/inbox/spliced") continue;
++		const splice = event.data;
++		const removed = inbox[splice.target].splice(splice.start, splice.removedCount ?? 0, ...splice.inserted);
++		if (index < inheritedEventCount) continue;
++		if (splice.outcome !== "canceled" && removed.some(message => ownedIds.has(message.id) && predicate(message))) return true;
++		for (const message of splice.inserted) ownedIds.add(message.id);
++	}
++	return false;
 +}
 +/** Agent addresses in rendered text are not credentials: use durable relay attribution. */
 +function initialMessageFromParent(message, parentSessionId) {
@@ -70,7 +86,7 @@
  function agentMessageSource(sender) {
  	return {
  		kind: "agent-message",
-@@ -1961,6 +2024,7 @@
+@@ -1961,6 +2040,7 @@
  				}
  				if (inputs.composition.agentPreset === void 0) await applyChildComposition(childCtx, create?.parent, inputs.composition);
  				if (inputs.outputSchema !== void 0) structured = attachStructuredRuntime(childCtx, inputs.outputSchema, () => child.inbox.nextStep.length === 0 && child.inbox.nextTurn.length === 0);
@@ -78,18 +94,18 @@
  			};
  			const handle = create === void 0 ? await this.ownerCtx.agents.resume({
  				resumeSessionId: childId,
-@@ -2291,6 +2355,10 @@
+@@ -2291,6 +2371,10 @@
  				}
  				if (descriptor === void 0 || descriptor.mode !== "continuable") throw new SubagentError(`subagent "${childId}" has no supported continuation state and cannot be resumed; choose a different target`, "NOT_RESUMABLE");
  				const { ancestors, path } = await this.resolveCreationAncestry(source, signal, root);
-+				if (!ownedMessageAccepted(source.events, source.inheritedEventCount,
++				if (!historicallyOwnedMessageAccepted(source.events, source.inheritedEventCount,
 +					message => initialMessageFromParent(message, source.header.parentSession))) {
 +					throw new SubagentError(`subagent "${childId}" initial input was not durably accepted`, "NOT_RESUMABLE");
 +				}
  				let activation;
  				try {
  					const projectedPreset = source.projections?.values.agentPreset;
-@@ -2337,6 +2405,7 @@
+@@ -2337,6 +2421,7 @@
  				if (activation.closing !== void 0) throw new SubagentError(`subagent "${activation.childId}" is closing`, "ACTIVATION_CLOSING");
  			}
  			const messageId = this.submitAdmitted(activation, content, options, parent);
