@@ -29,6 +29,70 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  runtime-input:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch the reviewed successful main runtime and NodeMobile
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh api "repos/$GH_REPO/actions/runs/47047677557" > "$RUNNER_TEMP/source-run.json"
+          python3 - "$RUNNER_TEMP/source-run.json" <<'PY'
+          import json, sys
+          run = json.load(open(sys.argv[1]))
+          expected = ('completed', 'success', 'main', 'c45031a12d2e1f19ce3180b11e5dc1634a312c5a')
+          if tuple(run.get(k) for k in ('status','conclusion','head_branch','head_sha')) != expected:
+              sys.exit('Reviewed source run identity/status changed')
+          if run.get('path') != '.github/workflows/alpha2-compose-experiment.yml':
+              sys.exit('Reviewed source workflow differs')
+          PY
+          gh run download 47047677557 --name alpha2-compose-experiment-evidence --dir "$RUNNER_TEMP/reviewed"
+          # This is the exact outer artifact ZIP pinned by prepare-engine.sh, not a re-packed framework.
+          gh api "repos/$GH_REPO/actions/artifacts/15267986422/zip" > "$RUNNER_TEMP/nodemobile.zip"
+      - name: Verify final receipts and every payload member before reserving a Mac
+        run: |
+          python3 - "$RUNNER_TEMP/reviewed/ios-final" <<'PY'
+          import hashlib, json, sys
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          pins = {
+              'ios-report.json': '8099ce52a5276ff90232d1764ea31c674a5b9bf9cb2afdc342bd253ad2d13200',
+              'imports-report.json': 'da857933f1b185d7fc5a751d24ca6b70945733e062a68ea61e4f909c7aec0293',
+          }
+          for name, expected in pins.items():
+              if hashlib.sha256((root/name).read_bytes()).hexdigest() != expected:
+                  sys.exit('Reviewed final receipt checksum mismatch: ' + name)
+          report = json.loads((root/'ios-report.json').read_bytes())
+          audit = json.loads((root/'imports-report.json').read_bytes())
+          if audit.get('passed') is not True or audit.get('errors') != []:
+              sys.exit('Reviewed final imports audit failed')
+          if report.get('target') != 'ios' or report.get('importsReportSha256') != pins['imports-report.json']:
+              sys.exit('Final receipt does not bind the iOS audit')
+          PY
+          echo '08b4a6a2c73d3ea8f8a7f4f8b87111f2ebe4dc410d6e29673318ade39f3a8d70  '"$RUNNER_TEMP/nodemobile.zip" | sha256sum -c -
+          bash tooling/ios/prepare-engine.sh --verify-runtime-only \
+            --runtime-zip "$RUNNER_TEMP/reviewed/ios-final/runtime.zip" \
+            --runtime-sha256 aad4241fc8174e93b9efbee858265576656e2ec1b057f878bed3e18a5b55a799
+          python3 -B tooling/ios/test-prepare-engine.py --runtime-zip "$RUNNER_TEMP/reviewed/ios-final/runtime.zip" -v
+          mkdir -p "$RUNNER_TEMP/engine-input"
+          cp "$RUNNER_TEMP/reviewed/ios-final/"{runtime.zip,ios-report.json,imports-report.json} "$RUNNER_TEMP/engine-input/"
+          cp "$RUNNER_TEMP/nodemobile.zip" "$RUNNER_TEMP/source-run.json" "$RUNNER_TEMP/engine-input/"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-reviewed-engine-input
+          path: ${{ runner.temp }}/engine-input/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
   phone-protocol:
     if: ${{ !inputs.regression_only }}
     runs-on: ubuntu-24.04
@@ -141,6 +205,7 @@ jobs:
         run: bash ../tooling/ios/build.sh --release --no-codesign
 
   engine:
+    needs: runtime-input
     runs-on: macos-26
     timeout-minutes: 120
     defaults:
@@ -197,12 +262,22 @@ jobs:
           python3 -B runtime/tests/ohos/host-core.py --ios --out "$RUNNER_TEMP/host-core-ios"
           python3 -B runtime/tests/ohos/host-core.py --out "$RUNNER_TEMP/host-core-hap"
 
+      - name: Download this build chain's verified engine inputs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios-reviewed-engine-input
+          path: ${{ runner.temp }}/engine-input
+
       - name: Prepare the engine
         id: prepare
+        env:
+          DSH_IOS_NODE_MOBILE_ARTIFACT: ${{ runner.temp }}/engine-input/nodemobile.zip
         run: |
           python3 --version
           log="$(mktemp)"
-          if ! bash tooling/ios/prepare-engine.sh 2>&1 | tee "$log"; then
+          if ! bash tooling/ios/prepare-engine.sh \
+            --runtime-zip "$RUNNER_TEMP/engine-input/runtime.zip" \
+            --runtime-sha256 aad4241fc8174e93b9efbee858265576656e2ec1b057f878bed3e18a5b55a799 2>&1 | tee "$log"; then
             tail -n 8 "$log" | cut -c1-600 | sed -e 's/%/%25/g' -e 's/^/::error title=prepare-engine::/'
             exit 1
           fi
@@ -576,8 +651,22 @@ jobs:
         if: ${{ !inputs.regression_only && !cancelled() && steps.prepare.outcome == 'success' }}
         run: bash tooling/ios/check-archive.sh
 
-      - name: Keep the unsigned app
+      - name: Verify the archived app embeds this exact reviewed runtime
+        id: verified-ipa
         if: ${{ !inputs.regression_only && !cancelled() && steps.prepare.outcome == 'success' }}
+        run: |
+          python3 - "$RUNNER_TEMP/DSH-Ha-unsigned.ipa" <<'PY'
+          import hashlib, sys, zipfile
+          name = 'Payload/Runner.app/dsh-runtime/runtime.zip'
+          with zipfile.ZipFile(sys.argv[1]) as ipa:
+              if ipa.namelist().count(name) != 1:
+                  sys.exit('IPA is missing its unique embedded runtime')
+              if hashlib.sha256(ipa.read(name)).hexdigest() != 'aad4241fc8174e93b9efbee858265576656e2ec1b057f878bed3e18a5b55a799':
+                  sys.exit('IPA embedded runtime differs from reviewed input')
+          PY
+
+      - name: Keep the unsigned app
+        if: ${{ !inputs.regression_only && !cancelled() && steps.verified-ipa.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ios-unsigned-ipa

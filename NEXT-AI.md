@@ -6,8 +6,8 @@
 
 - 目录：`E:\default-workspace\work\dsh-alpha2-migration`
 - 当前本地分支：`alpha2-port-chain`
-- 当前 HEAD：`ab5c17447358e51ef9bec8ab1e787fa901f9c6fe`
-- 已确认用户推送成功；本次检查 `origin/main`、`origin/alpha2-port-chain` 与 HEAD 完全相同。
+- 当前 HEAD：继续工作前用 `git log -1` 核实；已推最新修复至少包括 `2bda2f4`。
+- 已确认用户与根代理后续推送均成功；远端权威基线为 `origin/main`，不要将本地工作分支或历史分支tip当最新发布。
 - 远端权威基线为 `origin/main`。`main` 的“默认分支”只是 GitHub 默认显示和 CI 基线，不表示本机同名分支已同步。
 - 本地 `main` 为 `1c65198`，相对 origin/main 落后93、多1独有提交。不要直接切换、reset、强推或丢弃该提交；先检查独有差异再决定是否保留。
 
@@ -22,7 +22,7 @@
 
 已完成：263实际补丁应用+3显式验证退役；第二份独立输入按候选pins校验；135最终JS语法；完整Android目标扫描；真实alpha2 prepared receipt及输入核验；NodeMobile框架工件核验；Linux手动实验入口接入。正式pins/composition尚未切换，应用门通过不等于端到端交付通过。
 
-下一实际任务：处理 Linux 实验 run https://github.com/weishixiao/DSH-Ha/actions/runs/47020177295 。提交ab5c174，job143959626819，环境准备成功，实际阶段在安装前因 `Contract lock identity differs` 失败。工件已下载并校验大小，存于 `E:\default-workspace\artifacts\linux-run-47020177295\evidence`。根因是原draft合同锁定Windows CRLF哈希，Linux Git blob使用LF；正在最小修实验派生合同的两项精确LF锁身份，原fixture与正式合同不动。DSH LF锁SHA为aef7b5b4ab6725496de093a6416000b6bbfdc7b7c0eb302ba2ce24510b35c821；process LF锁SHA为5a815fc00cafc62fca834fe3e2abf6792bd3263c1a386cb2948d6a4063ed8f30。修复推送main后，实验目录限定push触发将自动运行，不需要用户再手动启动。
+当前优先任务：把已审计alpha2 iOS runtime完整接入macOS IPA构建（framework/header/runtime均24.22.3），收native七项最新绿色结果，随后正式composition/pins/CI/Releases下载闭环。Linux组成run47047677557已success，真实runtime位于 `E:\default-workspace\artifacts\ios-success-47047677557\evidence\ios-final\runtime.zip`，SHA256 `aad4241fc8174e93b9efbee858265576656e2ec1b057f878bed3e18a5b55a799`，185286116字节；根已逐62551payload文件验证sha/size及导入零错误。POSIX run47045844151已success，patched E和admission各1pass，pristine预期1fail，零skip。原native47051326294原七项实际7pass，driver因TAP转义hook证据解析拒绝；2bda2f4已修推自动复跑，结果待收。原47020177295锁换行故障、manifest旧Node、iOS源锚点和guestcanonical审计问题均已修复，不重新实现。
 
 剩余交付：
 

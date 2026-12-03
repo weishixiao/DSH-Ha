@@ -67,6 +67,9 @@ jobs:
     needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.ios_runtime == 'true'
     uses: ./.github/workflows/ios-compile.yml
+    permissions:
+      contents: read
+      actions: read
     with:
       regression_only: true
 

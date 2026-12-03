@@ -14,8 +14,88 @@ OUT="$ROOT/app/ios/Engine"
 WORK="${DSH_IOS_ENGINE_WORK:-$HOME/Library/Caches/dsh-ios-engine}"
 
 PYTHON="${PYTHON:-python3}"
-NODE_VERSION="$("$PYTHON" -c 'import json, sys; print(json.load(open(sys.argv[1]))["nodeVersion"])' \
-  "$ROOT/runtime/ohos/package/composition.json")"
+RUNTIME_ZIP=""; RUNTIME_SHA=""; VERIFY_ONLY=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --runtime-zip) RUNTIME_ZIP="${2:?runtime ZIP path}"; shift 2 ;;
+    --runtime-sha256) RUNTIME_SHA="${2:?runtime ZIP SHA256}"; shift 2 ;;
+    --verify-runtime-only) VERIFY_ONLY=1; shift ;;
+    *) printf 'Unknown prepare-engine argument: %s\n' "$1" >&2; exit 1 ;;
+  esac
+done
+EXPLICIT=0
+if [[ -n "$RUNTIME_ZIP$RUNTIME_SHA" ]]; then
+  [[ -n "$RUNTIME_ZIP" && -n "$RUNTIME_SHA" ]] || {
+    printf 'Provide runtime ZIP and SHA256 together\n' >&2; exit 1;
+  }
+  EXPLICIT=1
+  # Fixed reviewed artifact identity; no relabel, recompose or writes before verification.
+  "$PYTHON" - "$RUNTIME_ZIP" "$RUNTIME_SHA" <<'PY_RUNTIME_INPUT'
+import hashlib, json, re, stat, sys, zipfile
+from pathlib import Path
+
+def verify_runtime(path, expected):
+    if expected != 'aad4241fc8174e93b9efbee858265576656e2ec1b057f878bed3e18a5b55a799':
+        raise ValueError('runtime SHA is not the reviewed artifact')
+    path = Path(path)
+    if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+        raise ValueError('runtime ZIP checksum mismatch')
+    with zipfile.ZipFile(path) as archive:
+        validate_members(archive)
+
+def validate_members(archive):
+    entries = archive.infolist()
+    names = [entry.filename for entry in entries]
+    if len(set(names)) != len(names) or not names or names[0] != 'manifest.json':
+        raise ValueError('duplicate members or missing first manifest')
+    manifest_bytes = archive.read('manifest.json')
+    manifest = json.loads(manifest_bytes)
+    identity = ('0.2.3-alpha.2', '24.22.3', 'ios-074ee05b9b77c7658177c49a')
+    if manifest.get('schema') != 1 or tuple(manifest.get(k) for k in ('dshVersion','nodeVersion','runtimeVersion')) != identity:
+        raise ValueError('runtime identity differs from reviewed iOS input')
+    rows = manifest['files']
+    paths = [row['path'] for row in rows]
+    if not rows or paths != sorted(set(paths)) or names != ['manifest.json'] + ['files/' + name for name in paths]:
+        raise ValueError('member set/order differs from manifest')
+    all_paths = set(paths)
+    for entry, row in zip(entries[1:], rows):
+        name = row['path']
+        if (not isinstance(name, str) or '\\' in name or '\0' in name or
+            any(part in ('', '.', '..') for part in name.split('/')) or
+            re.search(r'(\.node|\.so(\.[0-9]+)*|\.dylib)$', name, re.I)):
+            raise ValueError('invalid payload path: ' + name)
+        if any('/'.join(name.split('/')[:i]) in all_paths for i in range(1,len(name.split('/')))):
+            raise ValueError('payload file/directory conflict')
+        mode = entry.external_attr >> 16
+        if entry.is_dir() or stat.S_ISLNK(mode) or entry.flag_bits & 1:
+            raise ValueError('payload member is not ordinary data')
+        data = archive.read(entry)
+        if row['size'] != len(data) or row['sha256'] != hashlib.sha256(data).hexdigest():
+            raise ValueError('payload hash/size differs: ' + name)
+    if hashlib.sha256(manifest_bytes).hexdigest() != 'f6780767acf69206d37a914678fdb55ceff281e9638c04f0d7a2d9f1d9fa1093':
+        raise ValueError('manifest differs from reviewed artifact')
+    if json.loads(archive.read('files/node_modules/@deepseek-ai/node-addon-system/package.json'))['version'] != '0.1.2':
+        raise ValueError('flock source package identity differs')
+    if json.loads(archive.read('files/runtime/ohos/node-version.json')) != identity[1]:
+        raise ValueError('payload Node pin differs')
+    if json.loads(archive.read('files/node_modules/@deepseek-ai/dsh/package.json'))['version'] != identity[0]:
+        raise ValueError('payload DSH package differs')
+    archive.read('files/node_modules/@deepseek-ai/node-addon-system/src/flock.c')
+
+if __name__ == '__main__':
+    verify_runtime(*sys.argv[1:])
+PY_RUNTIME_INPUT
+fi
+if [[ "$VERIFY_ONLY" == 1 ]]; then
+  [[ "$EXPLICIT" == 1 ]] || { printf 'Verification requires explicit runtime inputs\n' >&2; exit 1; }
+  exit 0
+fi
+if [[ "$EXPLICIT" == 1 ]]; then
+  NODE_VERSION=24.22.3
+else
+  NODE_VERSION="$("$PYTHON" -c 'import json, sys; print(json.load(open(sys.argv[1]))["nodeVersion"])' \
+    "$ROOT/runtime/ohos/package/composition.json")"
+fi
 case "$NODE_VERSION" in
   24.22.1)
     NODE_MOBILE_URL=https://github.com/fogtape/nodejs-mobile/releases/download/v24.22.1-0/nodejs-mobile-ios-24.22.1-0.zip
@@ -81,11 +161,14 @@ NODE="$WORK/$NODE_DIST/bin/node"
 NPM="$WORK/$NODE_DIST/bin/npm"
 export PATH="$WORK/$NODE_DIST/bin:$PATH"
 # The composition pins its own npm, which isn't the one this Node ships with.
+if [[ "$EXPLICIT" == 0 ]]; then
 NPM_VERSION="$("$PYTHON" -c 'import json, sys; print(json.load(open(sys.argv[1]))["installation"]["npmVersion"])' \
   "$ROOT/runtime/ohos/package/composition.json")"
 if [[ "$("$NPM" --version)" != "$NPM_VERSION" ]]; then
   "$NPM" install --prefix "$WORK/npm-$NPM_VERSION" --no-audit --no-fund "npm@$NPM_VERSION" >/dev/null
   NPM="$WORK/npm-$NPM_VERSION/node_modules/.bin/npm"
+fi
+
 fi
 
 if [[ -n "${DSH_IOS_NODE_MOBILE_ARTIFACT:-}" ]]; then
@@ -101,6 +184,7 @@ else
 fi
 fetch "$ADDON_URL" "$ADDON_SHA256" "$WORK/require-builtin.tar.gz"
 
+if [[ "$EXPLICIT" == 0 ]]; then
 # Input preparation refuses an existing directory and a path inside the repository.
 "$PYTHON" -I -B "$ROOT/runtime/ohos/package/prepare-inputs.py" --target ohos \
   --node "$NODE" --npm "$NPM" --cache "$WORK/npm" --out "$STEP/inputs" >"$STEP/inputs.json" || {
@@ -139,9 +223,16 @@ REGEX="$(find "$PROCESS/build" -name 're2js-unicode.mjs' | head -1)"
 ARCHIVE="$STEP/ios-composed/runtime.zip"
 [[ -f "$ARCHIVE" ]] || { printf 'Composition did not produce runtime.zip\n' >&2; exit 1; }
 
+else
+  ARCHIVE="$RUNTIME_ZIP"
+fi
+
 STAGE="$STEP/Engine"
 mkdir -p "$STAGE/addons/flock" "$STAGE/addons/require-builtin"
 cp "$ARCHIVE" "$STAGE/runtime.zip"
+if [[ "$EXPLICIT" == 1 && "$(sha256 "$STAGE/runtime.zip")" != "$RUNTIME_SHA" ]]; then
+  printf 'Runtime input changed during staging\n' >&2; exit 1
+fi
 if [[ "$NODE_MOBILE_LAYOUT" == framework-zip ]]; then
   (cd "$STAGE" && unzip -q "$NODE_MOBILE_ARCHIVE" 'NodeMobile.xcframework/*' 'include/*')
 else
@@ -157,8 +248,18 @@ else
   mkdir -p "$STAGE/notices/nodemobile"
   cp "$STEP/nodemobile-candidate/_temp/nodemobile/notices/"* "$STAGE/notices/nodemobile/"
 fi
-FLOCK="$STEP/inputs/dsh/node_modules/@deepseek-ai/node-addon-system"
-cp "$FLOCK/src/flock.c" "$STAGE/addons/flock/"
+if [[ "$EXPLICIT" == 1 ]]; then
+  "$PYTHON" - "$STAGE/runtime.zip" "$STAGE" "$STEP/node-version.json" <<'PY_STAGE'
+import sys, zipfile
+from pathlib import Path
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    Path(sys.argv[2], 'addons/flock/flock.c').write_bytes(archive.read('files/node_modules/@deepseek-ai/node-addon-system/src/flock.c'))
+    Path(sys.argv[3]).write_bytes(archive.read('files/runtime/ohos/node-version.json'))
+PY_STAGE
+else
+  FLOCK="$STEP/inputs/dsh/node_modules/@deepseek-ai/node-addon-system"
+  cp "$FLOCK/src/flock.c" "$STAGE/addons/flock/"
+fi
 tar xzf "$WORK/require-builtin.tar.gz" --strip-components=3 -C "$STAGE/addons/require-builtin" \
   "dsh-node-addon-require-builtin-$ADDON_COMMIT/packages/native"
 # Build headers only, and an optional peer in the locks, so the install above leaves them out.
@@ -174,7 +275,27 @@ for name, expected in pins.items():
 ' "$ROOT/runtime/ohos/native/loader/source-pins.json" "$API"
 mkdir -p "$STAGE/addons/node-addon-api"
 cp "$API"/*.h "$STAGE/addons/node-addon-api/"
-"$PYTHON" -I -B "$ROOT/runtime/ohos/host/generate-node-version.py" --output "$STAGE/include/dsh_node_version.h"
+if [[ "$EXPLICIT" == 1 ]]; then
+  "$PYTHON" - "$STAGE/include/node/node_version.h" <<'PY_HEADERS'
+import plistlib, re, sys
+from pathlib import Path
+header = Path(sys.argv[1])
+engine = header.parents[2]
+metadata = plistlib.loads((engine / 'NodeMobile.xcframework/Info.plist').read_bytes())
+identifiers = {row['LibraryIdentifier'] for row in metadata['AvailableLibraries']}
+for identifier in ('ios-arm64', 'ios-arm64-simulator'):
+    if identifier not in identifiers or not (engine / 'NodeMobile.xcframework' / identifier / 'NodeMobile.framework/NodeMobile').is_file():
+        sys.exit('NodeMobile device/simulator metadata or binary missing')
+text = header.read_text()
+for part, expected in [('MAJOR',24), ('MINOR',22), ('PATCH',3)]:
+    found = re.findall(r'^#define\s+NODE_' + part + r'_VERSION\s+(\d+)\s*$', text, re.M)
+    if found != [str(expected)]:
+        sys.exit('NodeMobile header version differs from runtime input: ' + part)
+PY_HEADERS
+  "$PYTHON" -I -B "$ROOT/runtime/ohos/host/generate-node-version.py" --pin "$STEP/node-version.json" --output "$STAGE/include/dsh_node_version.h"
+else
+  "$PYTHON" -I -B "$ROOT/runtime/ohos/host/generate-node-version.py" --output "$STAGE/include/dsh_node_version.h"
+fi
 touch "$STAGE/.ready"
 
 rm -rf "$OUT"

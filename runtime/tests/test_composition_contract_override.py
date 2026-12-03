@@ -127,7 +127,7 @@ class ContractOverride(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'formal pins still required'):
                     compose.assemble(args)
                 self.assertEqual(locks.call_args_list[0].args[1], config['dshLockSha256'])
-                self.assertEqual(gate.call_args.args[-1], '0.2.3-alpha.2')
+                self.assertEqual(gate.call_args.args[3], '0.2.3-alpha.2')
             self.assertFalse(args.out.exists())
 
 
