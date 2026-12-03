@@ -547,7 +547,8 @@ def assemble(args):
         for source in records(built):
             composer.add(source, built, 'generated-just-bash', 'runtime/ohos/process/build/just-bash/' + source.relative_to(built).as_posix())
         composer.add(regex, regex.parent, 'generated-regex', 'runtime/ohos/process/build/re2js-unicode.mjs')
-        omissions = json.loads(Path(__file__).with_name('dynamic-omissions.json').read_text())
+        omissions_path = getattr(args, 'dynamic_omissions', None) or Path(__file__).with_name('dynamic-omissions.json')
+        omissions = json.loads(Path(omissions_path).read_text())
         provenance = json.loads((built / 'PROVENANCE.json').read_text())
         for item in omissions:
             if item['importer'] == 'runtime/ohos/process/build/just-bash/index.js':
@@ -642,6 +643,7 @@ def main():
     parser.add_argument('--patch-pins', type=Path, help='Explicit pins file, paired with patches-dir')
     parser.add_argument('--retirement-registry', type=Path, help='Explicit schema-3 evidence also consumed by patch-dsh')
     parser.add_argument('--retirement-prefix', type=Path, help='Separate immutable pristine tree for retirement identity')
+    parser.add_argument('--dynamic-omissions', type=Path, help='Version-specific reviewed dynamic import exceptions; default remains the repository file')
     parser.add_argument('--python-bundle', type=Path, help='Verified CPython bundle from prepare-bundle.py; optional')
     parser.add_argument('--linux-assets', type=Path, help='Trusted six-file assets directory from build-linux-assets.py; optional')
     parser.add_argument('--node', type=Path, required=True)
