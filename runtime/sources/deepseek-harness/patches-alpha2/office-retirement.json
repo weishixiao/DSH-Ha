@@ -1,0 +1,230 @@
+{
+  "schema": 3,
+  "identity": {
+    "version": "0.2.3-alpha.2",
+    "sourceSha256": "502aef27d684159e33a7c8c75a7815942a26ab64f375d0d164e6a28a01c2496f",
+    "sourceManifestSha256": "84dc6e40a7475574c5faf432c0f3cc10673dd1cc69960b0120a00b602c68b216",
+    "package.jsonSha256": "d0ff0b5c84746e65d661c9a0f5083d83848d15cfe14dc5af3e2ae84637ffc028",
+    "package-lock.jsonSha256": "aef7b5b4ab6725496de093a6416000b6bbfdc7b7c0eb302ba2ce24510b35c821",
+    "prefixTreeSha256": "e0583537683974ee9dd1b4850a2e99fcf9cc3b3bc69f7a70e2fc89da3a29a12c"
+  },
+  "newline": "LF",
+  "retirements": [
+    {
+      "patch": "zzzzzzzzzzzzzzzz-read-line-cr-truncation.diff",
+      "status": "upstream-satisfied",
+      "reason": "Unpatched alpha.2 npm lock tree passes the reviewed regression; the patch adds nothing the lock tree lacks",
+      "patchSha256": "041cd890e409e18d223090f109f138865aedfdcd0dc377dfa3e2ed0f4ebb621b",
+      "testSha256": "a5db3a84b20a6066b5eef9419aa22dcd9c58ae4e511d39a7a11302ff380993ae",
+      "consumerNote": "Pending composition consumption: the registry is recorded but NOT yet consumed by the composition gate; formal retirement is not complete until that gate consumes this row.",
+      "evidence": {
+        "identity": {
+          "version": "0.2.3-alpha.2",
+          "sourceSha256": "502aef27d684159e33a7c8c75a7815942a26ab64f375d0d164e6a28a01c2496f",
+          "sourceManifestSha256": "84dc6e40a7475574c5faf432c0f3cc10673dd1cc69960b0120a00b602c68b216",
+          "package.jsonSha256": "d0ff0b5c84746e65d661c9a0f5083d83848d15cfe14dc5af3e2ae84637ffc028",
+          "package-lock.jsonSha256": "aef7b5b4ab6725496de093a6416000b6bbfdc7b7c0eb302ba2ce24510b35c821",
+          "prefixTreeSha256": "e0583537683974ee9dd1b4850a2e99fcf9cc3b3bc69f7a70e2fc89da3a29a12c"
+        },
+        "patchSha256": "041cd890e409e18d223090f109f138865aedfdcd0dc377dfa3e2ed0f4ebb621b",
+        "testSha256": "a5db3a84b20a6066b5eef9419aa22dcd9c58ae4e511d39a7a11302ff380993ae",
+        "nodeVersion": "v24.22.3",
+        "command": [
+          "node",
+          "--test",
+          "--test-isolation=none",
+          "--test-reporter=tap",
+          "runtime/sources/deepseek-harness/patches-alpha2/read-line-cr-upstream.test.mjs"
+        ],
+        "returnCode": 0,
+        "output": "TAP version 13\n# Subtest: whole: internal CR with tail\nok 1 - whole: internal CR with tail\n  ---\n  duration_ms: 1.012647\n  type: 'test'\n  ...\n# Subtest: whole: internal CR one trailing unit\nok 2 - whole: internal CR one trailing unit\n  ---\n  duration_ms: 0.162675\n  type: 'test'\n  ...\n# Subtest: whole: capped buffer ends CR\nok 3 - whole: capped buffer ends CR\n  ---\n  duration_ms: 0.153773\n  type: 'test'\n  ...\n# Subtest: whole: actual CRLF exact\nok 4 - whole: actual CRLF exact\n  ---\n  duration_ms: 0.510888\n  type: 'test'\n  ...\n# Subtest: whole: actual EOF CR exact\nok 5 - whole: actual EOF CR exact\n  ---\n  duration_ms: 0.124165\n  type: 'test'\n  ...\n# Subtest: whole: exact EOF\nok 6 - whole: exact EOF\n  ---\n  duration_ms: 0.098104\n  type: 'test'\n  ...\n# Subtest: whole: internal CR inside retained prefix\nok 7 - whole: internal CR inside retained prefix\n  ---\n  duration_ms: 0.118277\n  type: 'test'\n  ...\n# Subtest: whole: offset and exact byte cap\nok 8 - whole: offset and exact byte cap\n  ---\n  duration_ms: 0.382217\n  type: 'test'\n  ...\n# Subtest: whole: too-small byte cap\nok 9 - whole: too-small byte cap\n  ---\n  duration_ms: 0.218767\n  type: 'test'\n  ...\n# Subtest: stream: internal CR with tail\nok 10 - stream: internal CR with tail\n  ---\n  duration_ms: 0.39998\n  type: 'test'\n  ...\n# Subtest: stream: internal CR one trailing unit\nok 11 - stream: internal CR one trailing unit\n  ---\n  duration_ms: 0.168307\n  type: 'test'\n  ...\n# Subtest: stream: capped buffer ends CR\nok 12 - stream: capped buffer ends CR\n  ---\n  duration_ms: 0.242773\n  type: 'test'\n  ...\n# Subtest: stream: actual CRLF exact\nok 13 - stream: actual CRLF exact\n  ---\n  duration_ms: 0.206869\n  type: 'test'\n  ...\n# Subtest: stream: actual EOF CR exact\nok 14 - stream: actual EOF CR exact\n  ---\n  duration_ms: 0.123777\n  type: 'test'\n  ...\n# Subtest: stream: exact EOF\nok 15 - stream: exact EOF\n  ---\n  duration_ms: 0.078208\n  type: 'test'\n  ...\n# Subtest: stream: internal CR inside retained prefix\nok 16 - stream: internal CR inside retained prefix\n  ---\n  duration_ms: 0.12642\n  type: 'test'\n  ...\n# Subtest: stream: offset and exact byte cap\nok 17 - stream: offset and exact byte cap\n  ---\n  duration_ms: 0.219976\n  type: 'test'\n  ...\n# Subtest: stream: too-small byte cap\nok 18 - stream: too-small byte cap\n  ---\n  duration_ms: 0.165195\n  type: 'test'\n  ...\n1..18\n# tests 18\n# suites 0\n# pass 18\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 52.07679\n",
+        "outputSha256": "9ea59aa1bc01617b4d8971183b963e32d7702f48b7bcfd137ce390b4c9c3b163",
+        "stderr": "",
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "patch": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-fs-parent-kind.diff",
+      "status": "upstream-satisfied",
+      "reason": "Unpatched alpha.2 npm lock tree passes the reviewed regression; the patch adds nothing the lock tree lacks",
+      "patchSha256": "7c002869f7880187b3c35d24469cf377377c59c776bb4e7fab49540b86b581f8",
+      "testSha256": "8cdd2c6f2779d0de9ec708a38b915e04f5dd591d589ee561dad40c5f7af49eee",
+      "consumerNote": "Pending composition consumption: the registry is recorded but NOT yet consumed by the composition gate; formal retirement is not complete until that gate consumes this row.",
+      "evidence": {
+        "identity": {
+          "version": "0.2.3-alpha.2",
+          "sourceSha256": "502aef27d684159e33a7c8c75a7815942a26ab64f375d0d164e6a28a01c2496f",
+          "sourceManifestSha256": "84dc6e40a7475574c5faf432c0f3cc10673dd1cc69960b0120a00b602c68b216",
+          "package.jsonSha256": "d0ff0b5c84746e65d661c9a0f5083d83848d15cfe14dc5af3e2ae84637ffc028",
+          "package-lock.jsonSha256": "aef7b5b4ab6725496de093a6416000b6bbfdc7b7c0eb302ba2ce24510b35c821",
+          "prefixTreeSha256": "e0583537683974ee9dd1b4850a2e99fcf9cc3b3bc69f7a70e2fc89da3a29a12c"
+        },
+        "patchSha256": "7c002869f7880187b3c35d24469cf377377c59c776bb4e7fab49540b86b581f8",
+        "testSha256": "8cdd2c6f2779d0de9ec708a38b915e04f5dd591d589ee561dad40c5f7af49eee",
+        "nodeVersion": "v24.22.3",
+        "command": [
+          "node",
+          "--test",
+          "--test-isolation=none",
+          "--test-reporter=tap",
+          "runtime/tests/fs-parent-kind.test.mjs"
+        ],
+        "returnCode": 0,
+        "output": "TAP version 13\n# Subtest: readText: resolved parent becoming a file is typed missing, then restores\nok 1 - readText: resolved parent becoming a file is typed missing, then restores\n  ---\n  duration_ms: 31.032406\n  type: 'test'\n  ...\n# Subtest: readText: existing ENOENT classification remains unchanged\nok 2 - readText: existing ENOENT classification remains unchanged\n  ---\n  duration_ms: 3.509956\n  type: 'test'\n  ...\n# Subtest: readText: an actual directory remains not a regular file\nok 3 - readText: an actual directory remains not a regular file\n  ---\n  duration_ms: 2.178468\n  type: 'test'\n  ...\n# Subtest: streamText: resolved parent becoming a file is typed missing, then restores\nok 4 - streamText: resolved parent becoming a file is typed missing, then restores\n  ---\n  duration_ms: 4.305653\n  type: 'test'\n  ...\n# Subtest: streamText: existing ENOENT classification remains unchanged\nok 5 - streamText: existing ENOENT classification remains unchanged\n  ---\n  duration_ms: 2.292837\n  type: 'test'\n  ...\n# Subtest: streamText: an actual directory remains not a regular file\nok 6 - streamText: an actual directory remains not a regular file\n  ---\n  duration_ms: 2.468937\n  type: 'test'\n  ...\n# Subtest: readBytes: resolved parent becoming a file is typed missing, then restores\nok 7 - readBytes: resolved parent becoming a file is typed missing, then restores\n  ---\n  duration_ms: 3.024405\n  type: 'test'\n  ...\n# Subtest: readBytes: existing ENOENT classification remains unchanged\nok 8 - readBytes: existing ENOENT classification remains unchanged\n  ---\n  duration_ms: 1.580575\n  type: 'test'\n  ...\n# Subtest: readBytes: an actual directory remains not a regular file\nok 9 - readBytes: an actual directory remains not a regular file\n  ---\n  duration_ms: 1.707258\n  type: 'test'\n  ...\n# Subtest: readByteRange: resolved parent becoming a file is typed missing, then restores\nok 10 - readByteRange: resolved parent becoming a file is typed missing, then restores\n  ---\n  duration_ms: 3.228203\n  type: 'test'\n  ...\n# Subtest: readByteRange: existing ENOENT classification remains unchanged\nok 11 - readByteRange: existing ENOENT classification remains unchanged\n  ---\n  duration_ms: 1.548645\n  type: 'test'\n  ...\n# Subtest: readByteRange: an actual directory remains not a regular file\nok 12 - readByteRange: an actual directory remains not a regular file\n  ---\n  duration_ms: 1.861445\n  type: 'test'\n  ...\n1..12\n# tests 12\n# suites 0\n# pass 12\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 68.330973\n",
+        "outputSha256": "0fd85a94aa694d19b86c4f162c9860296b768becc2b3d61fd473bbb5fc346427",
+        "stderr": "",
+        "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "patch": "zzzzzzzzzz-agent-team-input-recovery.diff",
+      "status": "pending-manual-review",
+      "reason": "Package renamed dsh-experimental-agent-team -> dsh-agent-team and rewritten; investigation proves only target disappearance, NOT the original inherited-prefix/claimed/settlement/cold-resume invariants",
+      "patchSha256": "531e20dde1294d7b6d484a2e6f326dccb734ebe7aaabad4fcddd3c7893facc07",
+      "consumerNote": "NOT consumable: pending manual review; the composition gate must not skip this patch on this evidence. Old patch file stays for history.",
+      "evidence": {
+        "test": null,
+        "expectedTests": 0,
+        "investigation": {
+          "schema": 1,
+          "patch": "zzzzzzzzzz-agent-team-input-recovery.diff",
+          "decision": "pending-manual-review (investigation NOT adopted as retirement evidence; historical record only)",
+          "investigation": {
+            "originalTarget": "node_modules/@deepseek-ai/dsh-experimental-agent-team/lib/index.js (old chain 0.2.2-rc.1)",
+            "patchSemantics": "Preserve child-owned pending input and unadmitted claims across Team recovery: pendingInboxMessages(events) -> recoverableInboxMessages(events) folds agent/inbox/spliced events into next-turn/next-step queues AND tracks removed-but-unsettled messages as 'claimed' (cleared on user/message, turn/end completed/blocked/max-tokens, settledIds, non-canceled outcomes); messageAccepted(events, predicate) -> messageAccepted(events, inheritedEventCount, predicate) restricts user/message acceptance to the child-owned suffix while folding the FULL log; three provisioning call sites updated to pass inheritedEventCount.",
+            "renameMap": {
+              "@deepseek-ai/dsh-experimental-agent-team": "@deepseek-ai/dsh-agent-team (0.2.3-alpha.2, 'Shared task DAG and change waits for subagent trees')",
+              "@deepseek-ai/dsh-experimental-agent-team-profile": "absent from alpha.2 tree",
+              "@deepseek-ai/dsh-experimental-client-ui-agent-team": "renamed to dsh-client-ui-agent-team in alpha.2 tree",
+              "@deepseek-ai/dsh-experimental-tool-agent-team": "renamed to dsh-tool-agent-team in alpha.2 tree"
+            },
+            "evidence": {
+              "oldPackageHasPatchTargets": "published dsh-experimental-agent-team lib/index.js contains pendingInboxMessages (line 265), messageAccepted (line 282), TEAM_PROVISIONING_CONFLICT call sites (622/623, 641, 663) - patch context confirmed",
+              "alpha2PackageIsRewrite": "alpha.2 dsh-agent-team lib/index.js (840 lines) has ZERO matches for pendingInboxMessages, recoverableInboxMessages, messageAccepted, TEAM_PROVISIONING_CONFLICT, 'initial prompt was not durably accepted', spawnTeammate, listMembers, team/member events, provisioning phase",
+              "alpha2RemovedConfigMessage": "agent-team: removed keys 'no longer supported; teammates are subagents, so subagent limits and inbox delivery apply' (TEAM_INVALID_CONFIG)",
+              "alpha2ServiceShape": "registers as 'agentTeams' but only exposes task-board API: setEnabled/isEnabled, tasks create/get/list/update over subagent tree roots; injects agents/sessions/sessionPersistence/sessionProjections/subagents",
+              "semanticsAbsorbedClaimUnproven": "dsh-subagent/lib/index.js interrupt() and sendMessage() carry inbox-delivery language that resembles the original invariants, but resemblance is NOT proof: the original full-log folding, child-owned suffix acceptance, removed-but-unsettled claims, and settlement/cancel recovery semantics are not covered by any reviewed test against the new API",
+              "compositionGapCheck": "composition.json dshRemovePackages has NO experimental/agent-team entry - not a deliberate composition removal (rules out class c)",
+              "noDownstreamPatchDependency": "grep over runtime/patches/*.diff: only this patch references dsh-experimental-agent-team; no later patch consumes recoverableInboxMessages/messageAccepted",
+              "renameAlreadyInUse": "validate-session-deletion.py lines 107-109 adapt the inherited test fixture dsh-experimental-agent-team -> dsh-agent-team (lib/types/projection.js exists in alpha.2)"
+            },
+            "originalFixture": "runtime/tests/support/team-input-recovery-fixture.mjs (464 lines) drives spawnTeammate + cold Lead resume classification against the provisioning subsystem; its API surface does not exist in alpha.2, so the fixture itself is obsolete, not portable"
+          },
+          "whyNotPort": "Porting to dsh-agent-team/lib/index.js is impossible: the provisioning functions the patch rewrites (pendingInboxMessages/messageAccepted and their three call sites) were deleted by the upstream rewrite, so there is no context to anchor a hunk. Whether the semantics survived under the new API is UNPROVEN - resemblance in dsh-subagent inbox delivery is not evidence.",
+          "actionForChain": "NONE from this investigation: it is a historical, NOT-adopted investigation. The retirement registry records this patch as pending-manual-review (verified false, not consumable); the ordered scan keeps reporting it honestly as blocked. Do not remove-or-skip on this document. True retirement requires new-API semantic tests bound to the investigated module hash, or an explicit maintainer decision to retire by intent."
+        }
+      }
+    },
+    {
+      "patch": "office-converter-lazy.diff",
+      "status": "upstream-satisfied",
+      "reason": "Alpha.2 OfficeKit actual public lazy/preabort replacement satisfies the original converter import contract; no native conversion or OH composition claim",
+      "patchSha256": "6c72bebc7e9150bbe2ca9aa3af24c0605fa9270926203c89fb9f76873d2fc33e",
+      "testSha256": "f1e94c6ef6b3de6e22b74a313d30d1b4a9e160865d40445eae9b48f6a9f3cfeb",
+      "replacement": {
+        "kind": "versioned-replacement",
+        "contract": "office-lazy-constructor-public-preabort-zero-kit-v1",
+        "oldPackageAbsent": "@deepseek-ai/dsh-office-to-pdf",
+        "package": "@deepseek-ai/dsh-office-kit",
+        "version": "0.2.3-alpha.2",
+        "module": "node_modules/@deepseek-ai/dsh-office-kit/lib/index.js",
+        "moduleSha256": "8748544d90606c1bb32db6941f612069885f0bc11650a39ec2336d338fe01d93",
+        "packageJsonSha256": "fd8410c88157b105e3dfa181a627d070b54327558489a4f8f83753909083900f",
+        "resolved": "https://registry.npmjs.org/@deepseek-ai/dsh-office-kit/-/dsh-office-kit-0.2.3-alpha.2.tgz",
+        "integrity": "sha512-sZ45Oq8iLJrv+VK9WSqEk1lgVfpygVxIeuq/CeNEBf5R4e3MqUTMQqr35OTi9SKF53ejzOV5flEiT1+Xlf1cKA==",
+        "originalTest": "runtime/tests/office-converter-lazy.test.mjs",
+        "originalTestSha256": "0cfd6739f5b56581db58e59a45ad52a1bba60d47d1993acecda362d7ad0a753f"
+      },
+      "evidence": {
+        "identity": {
+          "version": "0.2.3-alpha.2",
+          "sourceSha256": "502aef27d684159e33a7c8c75a7815942a26ab64f375d0d164e6a28a01c2496f",
+          "sourceManifestSha256": "84dc6e40a7475574c5faf432c0f3cc10673dd1cc69960b0120a00b602c68b216",
+          "package.jsonSha256": "d0ff0b5c84746e65d661c9a0f5083d83848d15cfe14dc5af3e2ae84637ffc028",
+          "package-lock.jsonSha256": "aef7b5b4ab6725496de093a6416000b6bbfdc7b7c0eb302ba2ce24510b35c821",
+          "prefixTreeSha256": "e0583537683974ee9dd1b4850a2e99fcf9cc3b3bc69f7a70e2fc89da3a29a12c"
+        },
+        "replacement": {
+          "kind": "versioned-replacement",
+          "contract": "office-lazy-constructor-public-preabort-zero-kit-v1",
+          "oldPackageAbsent": "@deepseek-ai/dsh-office-to-pdf",
+          "package": "@deepseek-ai/dsh-office-kit",
+          "version": "0.2.3-alpha.2",
+          "module": "node_modules/@deepseek-ai/dsh-office-kit/lib/index.js",
+          "moduleSha256": "8748544d90606c1bb32db6941f612069885f0bc11650a39ec2336d338fe01d93",
+          "packageJsonSha256": "fd8410c88157b105e3dfa181a627d070b54327558489a4f8f83753909083900f",
+          "resolved": "https://registry.npmjs.org/@deepseek-ai/dsh-office-kit/-/dsh-office-kit-0.2.3-alpha.2.tgz",
+          "integrity": "sha512-sZ45Oq8iLJrv+VK9WSqEk1lgVfpygVxIeuq/CeNEBf5R4e3MqUTMQqr35OTi9SKF53ejzOV5flEiT1+Xlf1cKA==",
+          "originalTest": "runtime/tests/office-converter-lazy.test.mjs",
+          "originalTestSha256": "0cfd6739f5b56581db58e59a45ad52a1bba60d47d1993acecda362d7ad0a753f"
+        },
+        "nodeVersion": "v24.22.3",
+        "nodeSha256": "a7ec1b37e6ff9d187e4198c5b6df9a4eb1c74dd31804fb3bac55cc4ceca1ac01",
+        "runs": {
+          "precancel": {
+            "command": [
+              "node",
+              "--test-reporter=tap",
+              "--input-type=module",
+              "-"
+            ],
+            "returnCode": 0,
+            "output": "TAP version 13\n# Subtest: actual convert precancel retains reason and performs no Kit/source IO\nok 1 - actual convert precancel retains reason and performs no Kit/source IO\n  ---\n  duration_ms: 0.964897\n  type: 'test'\n  ...\n# Subtest: actual renderImages precancel retains reason and performs no Kit/source IO\nok 2 - actual renderImages precancel retains reason and performs no Kit/source IO\n  ---\n  duration_ms: 0.185409\n  type: 'test'\n  ...\n# Subtest: actual convertTo precancel retains reason and performs no Kit/source IO\nok 3 - actual convertTo precancel retains reason and performs no Kit/source IO\n  ---\n  duration_ms: 0.146775\n  type: 'test'\n  ...\n# Subtest: actual recalculate precancel retains reason and performs no Kit/source IO\nok 4 - actual recalculate precancel retains reason and performs no Kit/source IO\n  ---\n  duration_ms: 0.116722\n  type: 'test'\n  ...\n# REVIEWED_OFFICE_MEASURE {\"mode\":\"precancel\",\"resolves\":0,\"loads\":0,\"sourceReads\":0,\"slots\":0,\"factoryCalls\":0}\n1..4\n# tests 4\n# suites 0\n# pass 4\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 7.982138\n# REVIEWED_OFFICE_HOOK {\"targetHookHits\":1}\n",
+            "stderr": "",
+            "outputSha256": "496789a54acf8751f1f56ad77faab76d1d8017f97f773aa287626f64703b912d",
+            "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "memo": {
+            "command": [
+              "node",
+              "--test-reporter=tap",
+              "--input-type=module",
+              "-"
+            ],
+            "returnCode": 0,
+            "output": "TAP version 13\n# Subtest: actual loadKit memo uses one successful promise and retries rejection\nok 1 - actual loadKit memo uses one successful promise and retries rejection\n  ---\n  duration_ms: 0.887467\n  type: 'test'\n  ...\n# REVIEWED_OFFICE_MEASURE {\"mode\":\"memo\",\"resolves\":1,\"loads\":1,\"sourceReads\":0,\"slots\":0,\"factoryCalls\":0}\n1..1\n# tests 1\n# suites 0\n# pass 1\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 6.508814\n# REVIEWED_OFFICE_HOOK {\"targetHookHits\":1}\n",
+            "stderr": "",
+            "outputSha256": "a7e929abda73d922a5014a75f73269f0fad0eac4df6490aaa1ae6102af17d191",
+            "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          },
+          "retry": {
+            "command": [
+              "node",
+              "--test-reporter=tap",
+              "--input-type=module",
+              "-"
+            ],
+            "returnCode": 0,
+            "output": "TAP version 13\n# Subtest: actual loadKit retry uses one successful promise and retries rejection\nok 1 - actual loadKit retry uses one successful promise and retries rejection\n  ---\n  duration_ms: 1.573148\n  type: 'test'\n  ...\n# REVIEWED_OFFICE_MEASURE {\"mode\":\"retry\",\"resolves\":2,\"loads\":1,\"sourceReads\":0,\"slots\":0,\"factoryCalls\":0}\n1..1\n# tests 1\n# suites 0\n# pass 1\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 7.024414\n# REVIEWED_OFFICE_HOOK {\"targetHookHits\":1}\n",
+            "stderr": "",
+            "outputSha256": "ad982600f6617f42d260eef8394879ef1c0a7d6841e4213147b72c2f8d844a9f",
+            "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        },
+        "inputsBefore": {
+          "moduleSha256": "8748544d90606c1bb32db6941f612069885f0bc11650a39ec2336d338fe01d93",
+          "testSha256": "f1e94c6ef6b3de6e22b74a313d30d1b4a9e160865d40445eae9b48f6a9f3cfeb",
+          "patchSha256": "6c72bebc7e9150bbe2ca9aa3af24c0605fa9270926203c89fb9f76873d2fc33e",
+          "originalTestSha256": "0cfd6739f5b56581db58e59a45ad52a1bba60d47d1993acecda362d7ad0a753f",
+          "implementationSha256": {
+            "runtime/lib/engine_patch_decisions.py": "13deb5d27ec8d3016418e58afb9927a0f6e159c813d7080b2e060ae4f9faa121",
+            "runtime/lib/engine_source.py": "16a2ea49c708f27bc889368a98d3c0fae41fecb2b4d5e71f1e77ca1e089ec589",
+            "runtime/sources/deepseek-harness/patches-alpha2/record-office-retirement-candidate.py": "4d4862c65bb1b64ef61f461b2ffeb7f76182d1f1dc1f47485a1226a75ddd741a"
+          }
+        },
+        "inputsAfter": {
+          "moduleSha256": "8748544d90606c1bb32db6941f612069885f0bc11650a39ec2336d338fe01d93",
+          "testSha256": "f1e94c6ef6b3de6e22b74a313d30d1b4a9e160865d40445eae9b48f6a9f3cfeb",
+          "patchSha256": "6c72bebc7e9150bbe2ca9aa3af24c0605fa9270926203c89fb9f76873d2fc33e",
+          "originalTestSha256": "0cfd6739f5b56581db58e59a45ad52a1bba60d47d1993acecda362d7ad0a753f",
+          "implementationSha256": {
+            "runtime/lib/engine_patch_decisions.py": "13deb5d27ec8d3016418e58afb9927a0f6e159c813d7080b2e060ae4f9faa121",
+            "runtime/lib/engine_source.py": "16a2ea49c708f27bc889368a98d3c0fae41fecb2b4d5e71f1e77ca1e089ec589",
+            "runtime/sources/deepseek-harness/patches-alpha2/record-office-retirement-candidate.py": "4d4862c65bb1b64ef61f461b2ffeb7f76182d1f1dc1f47485a1226a75ddd741a"
+          }
+        },
+        "nodeSha256After": "a7ec1b37e6ff9d187e4198c5b6df9a4eb1c74dd31804fb3bac55cc4ceca1ac01"
+      }
+    }
+  ]
+}

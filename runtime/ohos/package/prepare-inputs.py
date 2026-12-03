@@ -128,10 +128,22 @@ def main():
 def prepare(args):
     repo = Path(__file__).resolve().parents[3]
     contract_path, config = load_contract(getattr(args, 'contract', None))
-    directory, pin_path = patch_sources(repo, getattr(args, 'patches_dir', None), getattr(args, 'patch_pins', None))
+    contract_pins = config.get('patchPins')
+    contract_registry = config.get('retirementRegistry')
+    if getattr(args, 'patch_pins', None) is not None and contract_pins is not None:
+        if Path(args.patch_pins).resolve() != Path(contract_pins).resolve():
+            raise ValueError('Explicit patch pins differ from the formal contract')
+    if getattr(args, 'retirement_registry', None) is not None and contract_registry is not None:
+        if Path(args.retirement_registry).resolve() != Path(contract_registry).resolve():
+            raise ValueError('Explicit retirement registry differs from the formal contract')
+    directory = Path(args.patches_dir).resolve(strict=True) if getattr(args, 'patches_dir', None) is not None else repo / 'runtime/patches'
+    pin_path = Path(args.patch_pins).resolve(strict=True) if getattr(args, 'patch_pins', None) is not None else (
+        Path(contract_pins).resolve() if contract_pins is not None else directory / 'pins.json')
     retirement_registry, retirement_prefix = retirement_paths(getattr(args, 'retirement_registry', None), getattr(args, 'retirement_prefix', None))
-    explicit = any(getattr(args, key, None) is not None for key in ('patches_dir', 'patch_pins', 'retirement_registry', 'retirement_prefix'))
-    binding = patch_binding(repo, config, getattr(args, 'patches_dir', None), getattr(args, 'patch_pins', None), retirement_registry, retirement_prefix) if explicit else None
+    if retirement_registry is None and contract_registry is not None:
+        retirement_registry = Path(contract_registry).resolve()
+    explicit = any(getattr(args, key, None) is not None for key in ('patches_dir', 'patch_pins', 'retirement_registry', 'retirement_prefix')) or contract_pins is not None or contract_registry is not None
+    binding = patch_binding(repo, config, str(directory), str(pin_path), retirement_registry, retirement_prefix) if explicit else None
     output = args.out.absolute()
     if output.exists() or output.is_relative_to(repo):
         raise ValueError('Use a new input directory outside the repository')
@@ -174,7 +186,7 @@ def prepare(args):
             if value is not None: patch_command.extend(['--' + option.replace('_', '-'), str(value)])
     run('ohos-patches', patch_command, repo)
     if explicit:
-        after = patch_binding(repo, config, getattr(args, 'patches_dir', None), getattr(args, 'patch_pins', None), retirement_registry, retirement_prefix)
+        after = patch_binding(repo, config, str(directory), str(pin_path), retirement_registry, retirement_prefix)
         if after != binding: raise ValueError('Patch inputs changed during preparation')
         verify_patch_report(output / 'target-report.json', binding)
     helper = output / 'dsh/node_modules/@dsh-go/ohos-native'

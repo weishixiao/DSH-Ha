@@ -1,0 +1,84 @@
+name: Formal alpha.2 composition
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'runtime/ohos/package/composition-alpha2.json'
+      - 'runtime/ohos/package/pins-alpha2.json'
+      - 'runtime/lib/rtbuild.py'
+      - 'runtime/ohos/package/prepare-inputs.py'
+      - 'runtime/ohos/package/compose-runtime.py'
+      - 'runtime/sources/deepseek-harness/patches-alpha2/office-retirement.json'
+      - '.github/workflows/alpha2-formal-composition.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: formal-alpha2-composition
+  cancel-in-progress: false
+jobs:
+  formal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Install the exact composition npm driver
+        run: |
+          npm install --prefix "$RUNNER_TEMP/formal-npm" --ignore-scripts --no-audit --no-fund npm@11.20.0
+          echo "FORMAL_NPM=$RUNNER_TEMP/formal-npm/node_modules/npm/bin/npm-cli.js" >> "$GITHUB_ENV"
+      - name: Prepare the exact retirement-evidenced pristine tree
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/alpha2-pristine"
+          cp runtime/locks/dsh-0.2.3-alpha.2/package.json runtime/locks/dsh-0.2.3-alpha.2/package-lock.json "$RUNNER_TEMP/alpha2-pristine/"
+          "$FORMAL_NPM" ci --prefix "$RUNNER_TEMP/alpha2-pristine" --ignore-scripts --omit=optional --include=dev \
+            --install-strategy=hoisted --install-links=true --no-audit --no-fund --cache "$RUNNER_TEMP/npm-cache"
+      - name: Prepare and compose the formal alpha.2 runtime
+        run: |
+          set -euo pipefail
+          python3 -I -B runtime/ohos/package/prepare-inputs.py --target ohos \
+            --contract runtime/ohos/package/composition-alpha2.json \
+            --node "$(command -v node)" --npm "$FORMAL_NPM" --cache "$RUNNER_TEMP/npm-cache" \
+            --out "$RUNNER_TEMP/alpha2-formal-prepared" \
+            --retirement-prefix "$RUNNER_TEMP/alpha2-pristine"
+          tools="$RUNNER_TEMP/alpha2-formal-tools"
+          mkdir "$tools"
+          cp runtime/ohos/node/build-tools/package.json runtime/ohos/node/build-tools/package-lock.json "$tools/"
+          (cd "$tools" && "$FORMAL_NPM" ci --ignore-scripts --no-audit --no-fund --cache "$RUNNER_TEMP/npm-cache" >/dev/null)
+          node runtime/ohos/process/build-rg-regex.mjs "$tools"
+          python3 -I -B runtime/ohos/process/build-just-bash.py \
+            --package "$RUNNER_TEMP/alpha2-formal-prepared/process/node_modules/just-bash" \
+            --out "$RUNNER_TEMP/alpha2-formal-just-bash"
+          python3 -I -B runtime/ohos/package/compose-runtime.py --target ohos \
+            --contract runtime/ohos/package/composition-alpha2.json \
+            --node "$(command -v node)" \
+            --dsh-prefix "$RUNNER_TEMP/alpha2-formal-prepared/dsh" \
+            --process-prefix "$RUNNER_TEMP/alpha2-formal-prepared/process" \
+            --target-report "$RUNNER_TEMP/alpha2-formal-prepared/target-report.json" \
+            --prepared-inputs "$RUNNER_TEMP/alpha2-formal-prepared/prepared-inputs.json" \
+            --regex-artifact runtime/ohos/process/build/re2js-unicode.mjs \
+            --esbuild-prefix "$tools" \
+            --imports-report "$RUNNER_TEMP/alpha2-formal-imports.json" \
+            --runtime-core app/ohos/entry/src/main/ets/runtime/RuntimeCore.ets \
+            --out "$RUNNER_TEMP/alpha2-formal-composed" --keep-expanded
+          test -s "$RUNNER_TEMP/alpha2-formal-composed/runtime.zip"
+      - name: Upload the formal runtime evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: alpha2-formal-composition
+          path: |
+            ${{ runner.temp }}/alpha2-formal-prepared/prepared-inputs.json
+            ${{ runner.temp }}/alpha2-formal-prepared/target-report.json
+            ${{ runner.temp }}/alpha2-formal-imports.json
+            ${{ runner.temp }}/alpha2-formal-composed/runtime.zip
+          if-no-files-found: error
+          retention-days: 14

@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tarfile
 import zlib
+from pathlib import Path
 
 EM_NAMES = {3: "i386", 40: "arm", 62: "x86-64", 183: "aarch64"}
 NPMMIRROR = "https://registry.npmmirror.com/"
@@ -433,13 +434,33 @@ def retirement_selection(names, version, registry=None, pristine=None):
     return module.consume(names, version, registry, pristine, root)
 
 
+def patch_source_path(pins, directory, name, version):
+    """Resolve a version-specific source without changing the default patch directory."""
+    mapping = pins.get('patchSources', {}).get(version, {}).get(name)
+    if mapping is None:
+        return os.path.join(directory, name)
+    if not isinstance(mapping, dict) or set(mapping) != {'path', 'sha256'}:
+        raise ValueError('Invalid patch source mapping: ' + name)
+    relative = mapping['path']
+    if not isinstance(relative, str) or relative.startswith(('/', '\\')) or os.path.isabs(relative) or '..' in relative.replace('\\', '/').split('/'):
+        raise ValueError('Unsafe patch source path: ' + name)
+    root = Path(directory).resolve().parents[1]
+    candidate = (root / relative).resolve()
+    if not candidate.is_relative_to(root) or not candidate.is_file():
+        raise ValueError('Version patch source is missing or escapes the repository: ' + name)
+    if hashlib.sha256(candidate.read_bytes()).hexdigest() != mapping['sha256']:
+        raise ValueError('Version patch source changed: ' + name)
+    return candidate
+
+
 def dsh_patch_inputs(pins, directory, names, target, version, retirement=None):
     inputs = {"schema": 1, "target": target, "dshVersion": version, "patches": []}
     if retirement is not None:
         inputs['retirement'] = retirement
     for name in names:
+        source = patch_source_path(pins, directory, name, version)
         inputs["patches"].append({"name": name,
-            "sha256": hashlib.sha256(open(os.path.join(directory, name), "rb").read()).hexdigest(),
+            "sha256": hashlib.sha256(open(source, "rb").read()).hexdigest(),
             "pins": pins["patches"][name][version]})
     if "zzzzzz-session-deletion.diff" in names:
         source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "session-deletion", "core.mjs")
@@ -473,7 +494,7 @@ def cmd_patch_dsh(args):
         if source_module.tree_digest(application) != retirement['identity']['prefixTreeSha256']:
             raise ValueError('Retirement application must start at the exact evidenced pristine tree')
     print("DSH patch target: %s; selected %d of %d declared patches" % (args.target, len(names), len(all_names)))
-    parsed = {name: parse_unified_diff(open(os.path.join(args.patches, name), encoding="utf-8").read()) for name in names}
+    parsed = {name: parse_unified_diff(open(patch_source_path(pins, args.patches, name, args.dsh_version), encoding="utf-8").read()) for name in names}
     # Several independently reviewed patches may touch the same file. Their
     # pins must form one ordered chain, and a fully patched tree is a valid
     # idempotent input. Never accept an arbitrary intermediate/custom hash.

@@ -441,6 +441,20 @@ def assemble(args):
     input_module = importlib.util.module_from_spec(input_spec)
     input_spec.loader.exec_module(input_module)
     config_path, config = input_module.load_contract(getattr(args, 'contract', None))
+    contract_pins = config.get('patchPins')
+    contract_registry = config.get('retirementRegistry')
+    if getattr(args, 'patch_pins', None) is not None and contract_pins is not None:
+        if Path(args.patch_pins).resolve() != Path(contract_pins).resolve():
+            raise ValueError('Explicit patch pins differ from the formal contract')
+    if getattr(args, 'retirement_registry', None) is not None and contract_registry is not None:
+        if Path(args.retirement_registry).resolve() != Path(contract_registry).resolve():
+            raise ValueError('Explicit retirement registry differs from the formal contract')
+    patches_dir = Path(args.patches_dir).resolve(strict=True) if getattr(args, 'patches_dir', None) is not None else repo / 'runtime/patches'
+    patch_pins = Path(args.patch_pins).resolve(strict=True) if getattr(args, 'patch_pins', None) is not None else (
+        Path(contract_pins).resolve() if contract_pins is not None else patches_dir / 'pins.json')
+    retirement_registry, retirement_prefix = input_module.retirement_paths(getattr(args, 'retirement_registry', None), getattr(args, 'retirement_prefix', None))
+    if retirement_registry is None and contract_registry is not None:
+        retirement_registry = Path(contract_registry).resolve()
     if config['schema'] != 1 or args.target != config['target']:
         raise ValueError('Unsupported composition target/schema')
     dsh = args.dsh_prefix.resolve(strict=True)
@@ -456,15 +470,14 @@ def assemble(args):
                 'process': checked_lock(process, config['processLockSha256']),
                 'bridge': checked_lock(bridge_prefix, digest(
                     (repo / 'runtime/bridge/dsh-go-bridge/package-lock.json').read_bytes()))}
-    retirement_registry, retirement_prefix = input_module.retirement_paths(getattr(args, 'retirement_registry', None), getattr(args, 'retirement_prefix', None))
-    explicit_patches = any(getattr(args, key, None) is not None for key in ('patches_dir', 'patch_pins', 'retirement_registry', 'retirement_prefix'))
-    patch_selection = input_module.patch_binding(repo, config, getattr(args, 'patches_dir', None), getattr(args, 'patch_pins', None), retirement_registry, retirement_prefix) if explicit_patches else None
+    retirement_registry, retirement_prefix = input_module.retirement_paths(retirement_registry, retirement_prefix)
+    explicit_patches = any(getattr(args, key, None) is not None for key in ('patches_dir', 'patch_pins', 'retirement_registry', 'retirement_prefix')) or contract_pins is not None or contract_registry is not None
+    patch_selection = input_module.patch_binding(repo, config, str(patches_dir), str(patch_pins), retirement_registry, retirement_prefix) if explicit_patches else None
     if patch_selection is not None: input_module.verify_patch_report(args.target_report, patch_selection)
     receipt_identity = input_module.verify_inputs(args.prepared_inputs, config, dsh, process,
                                                   contract_path=getattr(args, 'contract', None), patch_selection=patch_selection)
     patch_identity = check_patches(repo, dsh, args.target_report, config['dshVersion'],
-        retirement_registry, retirement_prefix,
-        getattr(args, 'patches_dir', None), getattr(args, 'patch_pins', None))
+        retirement_registry, retirement_prefix, str(patches_dir), str(patch_pins))
     regex = args.regex_artifact.resolve(strict=True)
     if digest(regex.read_bytes()) != config['regexSha256']:
         raise ValueError('Private RE2 artifact differs from the locked output')
