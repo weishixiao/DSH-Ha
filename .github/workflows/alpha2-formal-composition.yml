@@ -97,7 +97,7 @@ jobs:
           set -uo pipefail
           echo "prepared files:" >&2
           find "$RUNNER_TEMP/alpha2-formal-prepared" -maxdepth 1 -type f -printf '%f\n' >&2 || true
-          for name in binding-error.json node-version.stdout node-version.stderr npm-version.stdout npm-version.stderr alpha2-formal-compose.stderr; do
+          for name in binding-error.json node-version.stdout node-version.stderr npm-version.stdout npm-version.stderr alpha2-formal-compose.stderr alpha2-formal-imports.json; do
             path="$RUNNER_TEMP/$name"
             [ -f "$path" ] || path="$RUNNER_TEMP/alpha2-formal-prepared/$name"
             if [ -f "$path" ]; then
@@ -120,6 +120,7 @@ jobs:
             ${{ runner.temp }}/alpha2-formal-rg.stderr
             ${{ runner.temp }}/alpha2-formal-just-bash.stdout
             ${{ runner.temp }}/alpha2-formal-just-bash.stderr
+            ${{ runner.temp }}/alpha2-formal-imports.json
             ${{ runner.temp }}/alpha2-formal-prepared/commands.json
             ${{ runner.temp }}/alpha2-formal-prepared/prepared-inputs.json
             ${{ runner.temp }}/alpha2-formal-prepared/target-report.json
