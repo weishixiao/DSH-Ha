@@ -71,6 +71,19 @@ jobs:
             --runtime-core app/ohos/entry/src/main/ets/runtime/RuntimeCore.ets \
             --out "$RUNNER_TEMP/alpha2-formal-composed" --keep-expanded
           test -s "$RUNNER_TEMP/alpha2-formal-composed/runtime.zip"
+      - name: Keep the formal preparation diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: alpha2-formal-diagnostics
+          path: |
+            ${{ runner.temp }}/alpha2-formal-prepared/*.stdout
+            ${{ runner.temp }}/alpha2-formal-prepared/*.stderr
+            ${{ runner.temp }}/alpha2-formal-prepared/commands.json
+            ${{ runner.temp }}/alpha2-formal-prepared/prepared-inputs.json
+            ${{ runner.temp }}/alpha2-formal-prepared/target-report.json
+          if-no-files-found: warn
+          retention-days: 7
       - name: Upload the formal runtime evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
