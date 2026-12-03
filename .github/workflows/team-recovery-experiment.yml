@@ -1,11 +1,18 @@
 # Experimental POSIX evidence for the team-input-recovery port candidate.
-# Dispatch-only; constructs private prefixes from repo lock inputs (never
+# Manual or scoped main-push; constructs private prefixes from repo lock inputs (never
 # touches the shared compose lock-prefix or registry evidence). No secrets:
 # npm ci reads the public registry; permissions stay contents:read.
 name: Team recovery experiment
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - runtime/sources/deepseek-harness/patches-alpha2/team-owned-acceptance-alpha2.diff
+      - runtime/sources/deepseek-harness/patches-alpha2/team-input-recovery-cold-e.test.mjs
+      - runtime/sources/deepseek-harness/patches-alpha2/prepare-experiment.py
+      - .github/workflows/team-recovery-experiment.yml
 
 permissions:
   contents: read

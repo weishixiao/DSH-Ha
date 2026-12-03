@@ -1,6 +1,12 @@
 name: Publication native seven (manual experiment)
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publication-native-seven.yml'
+      - 'runtime/tests/ohos/run-publication-native-seven.py'
+      - 'runtime/tests/ohos/test_run_publication_native_seven.py'
 permissions:
   contents: read
 concurrency:
