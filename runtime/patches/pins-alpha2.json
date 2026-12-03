@@ -4085,8 +4085,8 @@
           "before": "9bd9ef9531d425eea2e2eab22f8537a16a4d6d63889f235d99012fa2ee026ef8"
         },
         "node_modules/@deepseek-ai/dsh-plugin-manager/lib/types/operations.js": {
-          "before": "323d44253a48103e889360204f4a37cc03846c3a6a9b56057fc2d11b2986b545",
-          "after": "d34b7d190bf8ed0a4f2b0760e15e902ed1ed13dc2993dc052c3cc0ed3cfbc026"
+          "before": "d34b7d190bf8ed0a4f2b0760e15e902ed1ed13dc2993dc052c3cc0ed3cfbc026",
+          "after": "cd1c85574d4da617947334a6b41d6c902470b9f9e9942329b14062280dff5562"
         }
       }
     },
