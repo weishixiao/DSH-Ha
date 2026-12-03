@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths:
       - 'runtime/ohos/package/composition-alpha2.json'
-      - 'runtime/ohos/package/pins-alpha2.json'
+      - 'runtime/patches/pins-alpha2.json'
       - 'runtime/lib/rtbuild.py'
       - 'runtime/ohos/package/prepare-inputs.py'
       - 'runtime/ohos/package/compose-runtime.py'
