@@ -61,10 +61,14 @@ jobs:
           mkdir "$tools"
           cp runtime/ohos/node/build-tools/package.json runtime/ohos/node/build-tools/package-lock.json "$tools/"
           (cd "$tools" && "$FORMAL_NPM" ci --ignore-scripts --no-audit --no-fund --cache "$RUNNER_TEMP/npm-cache" >/dev/null)
-          node runtime/ohos/process/build-rg-regex.mjs "$tools"
+          node runtime/ohos/process/build-rg-regex.mjs "$tools" \
+            > "$RUNNER_TEMP/alpha2-formal-rg.stdout" 2> "$RUNNER_TEMP/alpha2-formal-rg.stderr" \
+            || { cat "$RUNNER_TEMP/alpha2-formal-rg.stderr" >&2; exit 1; }
           python3 -I -B runtime/ohos/process/build-just-bash.py \
             --package "$RUNNER_TEMP/alpha2-formal-prepared/process/node_modules/just-bash" \
-            --out "$RUNNER_TEMP/alpha2-formal-just-bash"
+            --out "$RUNNER_TEMP/alpha2-formal-just-bash" \
+            > "$RUNNER_TEMP/alpha2-formal-just-bash.stdout" 2> "$RUNNER_TEMP/alpha2-formal-just-bash.stderr" \
+            || { cat "$RUNNER_TEMP/alpha2-formal-just-bash.stderr" >&2; exit 1; }
           python3 -I -B runtime/ohos/package/compose-runtime.py --target ohos \
             --contract runtime/ohos/package/composition-alpha2.json \
             --node "$(command -v node)" \
@@ -106,6 +110,10 @@ jobs:
             ${{ runner.temp }}/alpha2-formal-prepared/*.stderr
             ${{ runner.temp }}/alpha2-formal-compose.stdout
             ${{ runner.temp }}/alpha2-formal-compose.stderr
+            ${{ runner.temp }}/alpha2-formal-rg.stdout
+            ${{ runner.temp }}/alpha2-formal-rg.stderr
+            ${{ runner.temp }}/alpha2-formal-just-bash.stdout
+            ${{ runner.temp }}/alpha2-formal-just-bash.stderr
             ${{ runner.temp }}/alpha2-formal-prepared/commands.json
             ${{ runner.temp }}/alpha2-formal-prepared/prepared-inputs.json
             ${{ runner.temp }}/alpha2-formal-prepared/target-report.json
