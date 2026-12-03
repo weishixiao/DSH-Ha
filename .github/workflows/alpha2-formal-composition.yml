@@ -61,6 +61,11 @@ jobs:
           mkdir "$tools"
           cp runtime/ohos/node/build-tools/package.json runtime/ohos/node/build-tools/package-lock.json "$tools/"
           (cd "$tools" && "$FORMAL_NPM" ci --ignore-scripts --no-audit --no-fund --cache "$RUNNER_TEMP/npm-cache" >/dev/null)
+          linked=""
+          if [[ ! -e runtime/ohos/process/node_modules ]]; then
+            ln -s "$RUNNER_TEMP/alpha2-formal-prepared/process/node_modules" runtime/ohos/process/node_modules
+            linked="runtime/ohos/process/node_modules"
+          fi
           node runtime/ohos/process/build-rg-regex.mjs "$tools" \
             > "$RUNNER_TEMP/alpha2-formal-rg.stdout" 2> "$RUNNER_TEMP/alpha2-formal-rg.stderr" \
             || { cat "$RUNNER_TEMP/alpha2-formal-rg.stderr" >&2; exit 1; }
@@ -69,6 +74,7 @@ jobs:
             --out "$RUNNER_TEMP/alpha2-formal-just-bash" \
             > "$RUNNER_TEMP/alpha2-formal-just-bash.stdout" 2> "$RUNNER_TEMP/alpha2-formal-just-bash.stderr" \
             || { cat "$RUNNER_TEMP/alpha2-formal-just-bash.stderr" >&2; exit 1; }
+          [[ -n "$linked" ]] && rm -f "$linked"
           python3 -I -B runtime/ohos/package/compose-runtime.py --target ohos \
             --contract runtime/ohos/package/composition-alpha2.json \
             --node "$(command -v node)" \
