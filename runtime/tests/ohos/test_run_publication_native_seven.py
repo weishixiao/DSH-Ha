@@ -32,6 +32,14 @@ class NativeDriverTests(unittest.TestCase):
   self.assertTrue(v.native_pass(good))
   for key in good['counts']:self.assertFalse(v.native_pass({**good,'counts':{**good['counts'],key:good['counts'][key]+1}}))
   self.assertFalse(v.native_pass({**good,'hooks':{}}));self.assertFalse(v.native_pass({**good,'exitCode':1}))
+ def test_exact_hooks_accepts_actual_tap_escape_and_direct_record(self):
+  # Captured integration stdout in native run 47051326294 (one literal backslash).
+  actual='# \\# PUBLICATION_NATIVE_HOOK {"attachment":1,"session":1}'
+  direct='# PUBLICATION_NATIVE_HOOK {"attachment":1,"session":1}'
+  for line in[actual,direct]:
+   self.assertEqual(v.exact_hooks('TAP version 13\n'+line+'\n# tests 7\n'),{'attachment':1,'session':1})
+  for output in['',direct+'\n'+direct,actual+'\n'+actual,direct+'\n'+actual,'noise '+actual,actual+' trailing',actual.replace('\\#','#'),actual.replace('\\#','\\\\#'),direct.replace('"attachment":1','"attachment":0'),direct.replace('"session":1','"session":2'),direct.replace('"session":1','"session":true'),direct.replace('"session":1','"other":1'),direct.replace('{','[{').replace('}','}]'),direct.replace('{"attachment":1,"session":1}','null'),direct.replace('{"attachment":1,"session":1}','{bad json}')]:
+   with self.subTest(output=output):self.assertEqual(v.exact_hooks(output),{})
  def test_output_new_and_source_separate(self):
   with tempfile.TemporaryDirectory()as root:
    p=Path(root);repo=p/'repo';node=p/'node';repo.mkdir();node.mkdir();v.safe_layout(repo,node,p/'work',p/'report.json')

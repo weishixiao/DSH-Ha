@@ -92,6 +92,14 @@ def missing_binding_pass(row):
  return record=={'name':'Error','code':'ERR_INVALID_MODULE','message':'No such binding was linked: dsh_ohos_publication','version':'v'+NODE_VERSION}
 
 
+def exact_hooks(output):
+ records=re.findall(r'^# (?:\\# )?PUBLICATION_NATIVE_HOOK (.+)$',output,re.M)
+ if len(records)!=1:return{}
+ try:hooks=json.loads(records[0])
+ except ValueError:return{}
+ return hooks if hooks=={'attachment':1,'session':1}and all(type(value)is int for value in hooks.values())else{}
+
+
 def native_pass(row):return row.get('exitCode')==0 and row.get('counts')=={'tests':7,'pass':7,'fail':0,'cancelled':0,'skipped':0,'todo':0}and row.get('hooks')=={'attachment':1,'session':1}
 
 
@@ -159,7 +167,7 @@ def main(argv=None):
   loader=work/'integration-memory-loader.mjs';loader.write_text(memory_loader(stage,prefix,overlay));home=work/'home';home.mkdir()
   argv=[node,'--jitless','--import',loader,'--import',stage/'runtime/ohos/sim/preload.mjs','--import',stage/'runtime/ohos/publication/preload.mjs','--test','--test-reporter=tap',stage/'runtime/tests/ohos/publication-integration.test.mjs']
   row=run('integration-seven',argv,extra={'LD_PRELOAD':linked,'DSH_HOME':str(home),'DSH_TEST_PREFIX':str(prefix),'DSH_GO_OHOS_SIM_PLATFORM':'openharmony'},timeout=120,check=False)
-  row['counts']=exact_counts(row['stdout']);records=re.findall(r'^# PUBLICATION_NATIVE_HOOK (.+)$',row['stdout'],re.M);row['hooks']=json.loads(records[0])if len(records)==1 else{};document['integration']=row
+  row['counts']=exact_counts(row['stdout']);row['hooks']=exact_hooks(row['stdout']);document['integration']=row
   document['prefixUnchanged']=prefix_before==tree(prefix);document['prefixBeforeSha256']=digest_inventory(prefix_before);document['prefixAfterSha256']=digest_inventory(tree(prefix))
   if not native_pass(row):raise ValueError('Original native integration seven did not pass exactly')
   if not document['prefixUnchanged']:raise ValueError('Npm prefix was modified during tests')
