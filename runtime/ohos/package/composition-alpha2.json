@@ -19,8 +19,8 @@
     "dshClone": "none: fresh locked npm install in a new directory",
     "hardlinks": "reject shared regular files in both prepared prefixes"
   },
-  "dshLockSha256": "c14818243dd3941182eafbcecc2768520c4ae717d2bb685c1e6da64a8d98c8e9",
-  "processLockSha256": "15ae3cf0fd211336e226ef65c27477cf31c8eeb0c3051e7a30cc8137da02c7cb",
+  "dshLockSha256": "aef7b5b4ab6725496de093a6416000b6bbfdc7b7c0eb302ba2ce24510b35c821",
+  "processLockSha256": "5a815fc00cafc62fca834fe3e2abf6792bd3263c1a386cb2948d6a4063ed8f30",
   "regexSha256": "80eaea2a9e50a2851e332fa4fccffeb01550584ad3c448a2eadd88b43373d5f1",
   "dshRemovePackages": {
     "@deepseek-ai/libreoffice-kit": "Office 转换在鸿蒙明确 unavailable；保留原文档与 PDF 打开/下载",
