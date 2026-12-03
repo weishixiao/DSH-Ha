@@ -46,10 +46,24 @@ class NativeDriverTests(unittest.TestCase):
    node=Path('E:/default-workspace/tools/node-v24.22.3-win-x64/node.exe')
    if node.is_file():
     run=subprocess.run([str(node),'--check','--input-type=module','-'],input=loader,capture_output=True,text=True,timeout=10);self.assertEqual(run.returncode,0,run.stderr)
- def test_missing_preload_control_rejects_unrelated_exit_one(self):
-  self.assertTrue(v.missing_binding_pass({'exitCode':1,'stderr':"Error: No such module: dsh_ohos_publication\n code: 'ERR_INVALID_MODULE'"}))
-  for stderr in["SyntaxError: unexpected token",'ERR_INVALID_MODULE No such module: unrelated',"No such module: dsh_ohos_publication"]:
-   self.assertFalse(v.missing_binding_pass({'exitCode':1,'stderr':stderr}))
+ def test_missing_preload_control_requires_exact_error_record(self):
+  good={'name':'Error','code':'ERR_INVALID_MODULE','message':'No such binding was linked: dsh_ohos_publication','version':'v24.22.3'}
+  row={'exitCode':1,'stdout':json.dumps(good),'stderr':''}
+  self.assertTrue(v.missing_binding_pass(row))
+  for key,value in[('name','SyntaxError'),('name','TypeError'),('code','ERR_MODULE_NOT_FOUND'),('message','No such binding was linked: unrelated'),('message','No such module: dsh_ohos_publication'),('message','No such binding was linked: dsh_ohos_publication_extra'),('version','v24.22.1')]:
+   with self.subTest(key=key,value=value):self.assertFalse(v.missing_binding_pass({**row,'stdout':json.dumps({**good,key:value})}))
+  for key in good:self.assertFalse(v.missing_binding_pass({**row,'stdout':json.dumps({k:value for k,value in good.items()if k!=key})}))
+  for stdout in['',row['stdout']+'\n'+row['stdout'],'noise\n'+row['stdout'],json.dumps([good]),'null']:
+   self.assertFalse(v.missing_binding_pass({**row,'stdout':stdout}))
+  self.assertFalse(v.missing_binding_pass({**row,'exitCode':0}))
+  self.assertFalse(v.missing_binding_pass({'exitCode':1,'stderr':"Error: No such binding was linked: dsh_ohos_publication\n code: 'ERR_INVALID_MODULE'"}))
+ def test_actual_official_node_without_binding(self):
+  node=Path('E:/default-workspace/tools/node-v24.22.3-win-x64/node.exe')
+  if not node.is_file():self.skipTest('Official Windows Node 24.22.3 not installed')
+  run=subprocess.run([str(node),'-e',v.MISSING_BINDING_SCRIPT],capture_output=True,text=True,timeout=10,env={k:value for k,value in v.os.environ.items()if k not in['NODE_OPTIONS','NODE_PATH','LD_PRELOAD']})
+  self.assertEqual(run.returncode,1,run.stderr);self.assertEqual(run.stderr,'')
+  self.assertEqual(json.loads(run.stdout),{'name':'Error','code':'ERR_INVALID_MODULE','message':'No such binding was linked: dsh_ohos_publication','version':'v24.22.3'})
+  self.assertTrue(v.missing_binding_pass({'exitCode':run.returncode,'stdout':run.stdout,'stderr':run.stderr}))
  def test_global_and_user_npm_configs_are_distinct(self):
   e=v.clean_env(Path('/tools'),Path('/private'))
   self.assertEqual(e['NPM_CONFIG_USERCONFIG'],'/dev/null')

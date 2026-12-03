@@ -82,10 +82,14 @@ def exact_counts(output):
  return out
 
 
+MISSING_BINDING_SCRIPT="try{process._linkedBinding('dsh_ohos_publication')}catch(error){console.log(JSON.stringify({name:error.name,code:error.code,message:error.message,version:process.version}));process.exitCode=1;}"
+
+
 def missing_binding_pass(row):
- text=row.get('stderr','')
- return (row.get('exitCode')==1 and 'ERR_INVALID_MODULE' in text
-         and re.search(r'No such module:?\s*dsh_ohos_publication',text) is not None)
+ if row.get('exitCode')!=1:return False
+ try:record=json.loads(row.get('stdout',''))
+ except(ValueError,TypeError):return False
+ return record=={'name':'Error','code':'ERR_INVALID_MODULE','message':'No such binding was linked: dsh_ohos_publication','version':'v'+NODE_VERSION}
 
 
 def native_pass(row):return row.get('exitCode')==0 and row.get('counts')=={'tests':7,'pass':7,'fail':0,'cancelled':0,'skipped':0,'todo':0}and row.get('hooks')=={'attachment':1,'session':1}
@@ -137,7 +141,7 @@ def main(argv=None):
   if '#define DSH_NODE_VERSION_STRING "24.22.3"'not in header.read_text():raise ValueError('Generated native header version differs')
   document['nativeIdentity']={str(p):sha(p)for p in[native/'publication.node',native/'libpublication-test-linked.so',header,stage/'runtime/ohos/host/publication_binding.cc',stage/'runtime/tests/ohos/build-publication-native.sh']}
   smoke="const assert=require('node:assert/strict');const{Worker}=require('node:worker_threads');const b=process._linkedBinding('dsh_ohos_publication');for(const n of ['renameNoReplace','lockExclusive','setOwnershipMarker','getOwnershipMarker','getSystemBuildIdentity'])assert.equal(typeof b[n],'function');const w=new Worker('const{parentPort}=require(\"node:worker_threads\");parentPort.postMessage(typeof process._linkedBinding(\"dsh_ohos_publication\").renameNoReplace)',{eval:true});w.once('message',v=>{assert.equal(v,'function');console.log('REAL_LINKED_MAIN_WORKER_OK')});w.once('error',e=>{throw e});"
-  linked=str(native/'libpublication-test-linked.so');run('linked-smoke',[node,'--jitless','-e',smoke],extra={'LD_PRELOAD':linked});missing=run('missing-binding-control',[node,'-e',"process._linkedBinding('dsh_ohos_publication')"],check=False)
+  linked=str(native/'libpublication-test-linked.so');run('linked-smoke',[node,'--jitless','-e',smoke],extra={'LD_PRELOAD':linked});missing=run('missing-binding-control',[node,'-e',MISSING_BINDING_SCRIPT],check=False)
   if not missing_binding_pass(missing):raise ValueError('Missing-preload control did not report exact missing linked binding')
   prefix=work/'prefix';prefix.mkdir();lockdir=stage/'runtime/locks/dsh-0.2.3-alpha.2'
   for name in['package.json','package-lock.json']:shutil.copyfile(lockdir/name,prefix/name)
