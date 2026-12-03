@@ -50,7 +50,7 @@ class VersionSourceSelection(unittest.TestCase):
         self.assertEqual(contract['nodeVersion'], '24.22.3')
         self.assertIn('--bin-links=false', contract['installation']['arguments'])
         self.assertEqual(contract['patchPins'], 'runtime/patches/pins-alpha2.json')
-        self.assertEqual(contract['retirementRegistry'], 'runtime/sources/deepseek-harness/patches-alpha2/office-retirement.json')
+        self.assertNotIn('retirementRegistry', contract)
         pins = json.loads((ROOT / 'runtime/patches/pins-alpha2.json').read_text(encoding='utf-8'))
         self.assertEqual(len(pins['patchSources']['0.2.3-alpha.2']), 103)
         self.assertEqual(len(pins['patches']), 266)

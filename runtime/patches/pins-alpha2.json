@@ -5438,415 +5438,415 @@
   "patchSources": {
     "0.2.3-alpha.2": {
       "client-hmr-closed-response.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/client-hmr-closed-response-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/client-hmr-closed-response-alpha2.diff",
         "sha256": "33a697f1e167827dcc67822e54009cf65c34edd22afb8c73bdeb9cbd3cb1e1c0"
       },
       "client-modules-manifest-read.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/client-modules-manifest-read-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/client-modules-manifest-read-alpha2.diff",
         "sha256": "eefdf67688530a72d7a9b366b0bd96f41596d182e266cb5837b0756299f503de"
       },
       "companion-agent-model-call.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/reviewed-companion-agent-model-call-after-screen-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/reviewed-companion-agent-model-call-after-screen-alpha2.diff",
         "sha256": "54cb905afc999f2085ca792186dc65a770015db87a2e2035365c1f172f60f15f"
       },
       "companion-auxiliary-single-request.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/aux-reviewed-after-usage-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/aux-reviewed-after-usage-alpha2.diff",
         "sha256": "cea4497a8885640842467e0701948eabf1723285d9d8159f725d37c590c47521"
       },
       "companion-chat-usage-receipts.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/chat-reviewed-after-usage-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/chat-reviewed-after-usage-alpha2.diff",
         "sha256": "fd1cb8f96b19acdc37bffdf6e806d265f2fe502ab478df46e9ea5e24689e67ae"
       },
       "companion-lookup-answer-window.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/companion-lookup-answer-window-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/companion-lookup-answer-window-alpha2.diff",
         "sha256": "9206d090a902b0217fde528ea3f5c098700a88cff466c6dabd17cc68c54173e5"
       },
       "companion-phone-memory-request.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/phone-delta-v2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/phone-delta-v2.diff",
         "sha256": "53401fc4eb7cb652859e70800390176679dae019686aa5af4664f20446e38e2e"
       },
       "companion-public-lookup-observer.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/companion-public-lookup-observer-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/companion-public-lookup-observer-alpha2.diff",
         "sha256": "b16198b83d30d7dbef2864f909eb48a81160ee1b0eee9a80e0ab7c14bffb2175"
       },
       "companion-screen-image.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/reviewed-companion-screen-image-after-lookup-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/reviewed-companion-screen-image-after-lookup-alpha2.diff",
         "sha256": "f569c403fd6d54c9e11755345e55cae447fcbc8834c902d934503b2ddfd9aa09"
       },
       "companion-screen-piai-image.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/reviewed-companion-screen-piai-after-lookup-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/reviewed-companion-screen-piai-after-lookup-alpha2.diff",
         "sha256": "e3c67487a336c49d10a19016dda65c68b7330c1a98c9ff45b326c0e8e511b6f8"
       },
       "config-editor-lock-order.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/config-editor-lock-order-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/config-editor-lock-order-alpha2.diff",
         "sha256": "274ad5bbe1c8d5a4a867f148242a9753e33b8aad23761ad10456413686f6a3b0"
       },
       "cordis-inspect-catalog-on-query.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/cordis-inspect-catalog-on-query-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/cordis-inspect-catalog-on-query-alpha2.diff",
         "sha256": "8d2c66a0d98038f971d8a33a28707e618c2da3794bee86d7867f69cfd68bfba0"
       },
       "deepseek-attachment-error.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/deepseek-attachment-error-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/deepseek-attachment-error-alpha2.diff",
         "sha256": "b29d400e1b8575a9a849e12802a677071e437aabf136b2f39c21d7566e26fe1a"
       },
       "empty-tool-name-replay.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/empty-tool-name-replay-reviewed-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/empty-tool-name-replay-reviewed-alpha2.diff",
         "sha256": "810e9919789140b237528c1eefc4ea23bada2adddfbd3e13b05e53d8bf8164a8"
       },
       "glob-card-source-retention.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/glob-card-source-retention-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/glob-card-source-retention-alpha2.diff",
         "sha256": "6fe7529198e81730029affc9e374ced4fee70583944876a1c4cc8f9f8a8a53cb"
       },
       "input-trigger-source-recovery.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/input-trigger-source-recovery-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/input-trigger-source-recovery-alpha2.diff",
         "sha256": "0b4c76a13b7abf15ea25d52af1654fb8099cf76e84acd2dce9765a104c8eee83"
       },
       "install-log-redaction.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/install-log-redaction-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/install-log-redaction-alpha2.diff",
         "sha256": "f0cc360867c3d704f2360902b0f36e9a2a1f09d6d9b91ccb09c89261832ca9e9"
       },
       "jsonl-decoder-stream-buffer.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/jsonl-decoder-stream-buffer.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/jsonl-decoder-stream-buffer.diff",
         "sha256": "9f561d99a4a86ea460aa519b566eccbe6f3434c5fc610165a02dea4a537fd366"
       },
       "jsonl-frozen-live-event.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/jsonl-frozen-live-event.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/jsonl-frozen-live-event.diff",
         "sha256": "5eed00bf1636f84c8537016aa79e2a88c7d3a20f3c95bb0162f6b5655b996ec1"
       },
       "jsonl-header-first-read.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/jsonl-header-first-read.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/jsonl-header-first-read.diff",
         "sha256": "5ec80b9361c8bcfc6a92080596d29c34dc7ba8f95547d995d076e6fa35858402"
       },
       "messages-usage-evidence.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/reviewed-messages-usage-evidence-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/reviewed-messages-usage-evidence-alpha2.diff",
         "sha256": "7fd902dc39baf16ae006800b7721ea79319a66c967f990895054a8b55fd89ff9"
       },
       "ohos-attachment-diagnostic.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/ohos-attachment-diagnostic-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/ohos-attachment-diagnostic-alpha2.diff",
         "sha256": "bc64ba3c3031719c4f74f8c7da1657875800edeef4c4f5dba86b56cb789d5f55"
       },
       "ohos-attachment-publication.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/ohos-attachment-publication-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/ohos-attachment-publication-alpha2.diff",
         "sha256": "2847064efbcb7f6ddee1a3e42bd56745c5d24e48c5f0c952740820fff322ad14"
       },
       "ohos-client-hmr-idle.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/ohos-client-hmr-idle-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/ohos-client-hmr-idle-alpha2.diff",
         "sha256": "f5fc18c458fef054005fbc65c67ee9327b3b05f9ad30ba7510a988b6d64f911e"
       },
       "ohos-image-codec.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/reviewed-ohos-image-codec-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/reviewed-ohos-image-codec-alpha2.diff",
         "sha256": "883322e61d4d3df5cfba969a3fb66ff13950eb7f930fcd2bc9c6d08af3790ee4"
       },
       "ohos-liveshare-owner-unavailable.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/ohos-liveshare-owner-unavailable-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/ohos-liveshare-owner-unavailable-alpha2.diff",
         "sha256": "53ea2fb0a8f6af1ad3da3813d4b4e005f96397cb801bd8ad6d74d27e16b0db5c"
       },
       "ohos-market-git-unavailable.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/ohos-market-git-unavailable-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/ohos-market-git-unavailable-alpha2.diff",
         "sha256": "36b680e5cbbb219879664f78de792c25076cf9cd29f5ec2162bbfd6175533b6e"
       },
       "ohos-mcp-command-router.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/ohos-mcp-command-router-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/ohos-mcp-command-router-alpha2.diff",
         "sha256": "00c7494a91735459872e12a4e1a909a4c966de384356dfa9fc27a956db8b0cc1"
       },
       "ohos-mcp-start-close.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/ohos-mcp-start-close-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/ohos-mcp-start-close-alpha2.diff",
         "sha256": "e001f9aa45edbb8076ea592aeb540e3ed635161858bcbb6acae992552ff6e191"
       },
       "ohos-mcp-stdio-unavailable.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/ohos-mcp-stdio-unavailable-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/ohos-mcp-stdio-unavailable-alpha2.diff",
         "sha256": "39a81ae7372c0adf57113a81aa0ed2f37ce9ceb19edf8cbde394586d243685ff"
       },
       "ohos-network-transport.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/ohos-network-transport-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/ohos-network-transport-alpha2.diff",
         "sha256": "b32a0c3de310b7d0724222cadbc5312703075d2cf1110b56bfa3b8a321a5d2d0"
       },
       "ohos-piai-empty-models.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/ohos-piai-empty-models-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/ohos-piai-empty-models-alpha2.diff",
         "sha256": "7b744d65e75fad338bc4d73b7ea97bb29f43c07a3ca7550e62cd813a9b44471d"
       },
       "ohos-piai-text-preabort.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/ohos-piai-text-preabort-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/ohos-piai-text-preabort-alpha2.diff",
         "sha256": "0376266a6d2585940660cf435f49dd0c94c3233c074e849d1456ddba7875044f"
       },
       "ohos-plugin-hmr-transaction.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/ohos-plugin-hmr-transaction-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/ohos-plugin-hmr-transaction-alpha2.diff",
         "sha256": "b0fe3298cc735bd94bbe3062af4aed36ce28c7066cb6b6c8be5e5abd2835c72c"
       },
       "ohos-plugin-remove-rollback.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/ohos-plugin-remove-rollback-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/ohos-plugin-remove-rollback-alpha2.diff",
         "sha256": "53edd1ff5c0b81720d012b7eb105b7043b2053d2fbdd81551a00dc04bbb63ce2"
       },
       "ohos-provider-stream-body-timeout.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/ohos-provider-stream-body-timeout-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/ohos-provider-stream-body-timeout-alpha2.diff",
         "sha256": "1bc4f95fc0dc41e0652a444d344e83cba27bc7a59faddb9bf94281daffd19406"
       },
       "ohos-virtual-process.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/ohos-virtual-process-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/ohos-virtual-process-alpha2.diff",
         "sha256": "846a7c1945b04da4f4db9b47781652d083b2ab943fffe21b38ed17dc9d36d3a6"
       },
       "ohos-web-converter-lazy.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/ohos-web-converter-lazy-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/ohos-web-converter-lazy-alpha2.diff",
         "sha256": "ee9ef4101ccc5b595464d5bf6a1aa06d27500d0a1d3cc42df8220c8611874bff"
       },
       "ohos-workspace-changes.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/ohos-workspace-changes-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/ohos-workspace-changes-alpha2.diff",
         "sha256": "d502486e441acf1b31666842f10efe5c610cb0e81160b460a2a7c192dda3a731"
       },
       "ohos-workspace-edit.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/ohos-workspace-edit-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/ohos-workspace-edit-alpha2.diff",
         "sha256": "ede99bf0910c23f70b70fe917c907f4ec8dd8017bafea19f8b4152d0879eece3"
       },
       "ohos-workspace-grant-paths.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/ohos-workspace-grant-paths-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/ohos-workspace-grant-paths-alpha2.diff",
         "sha256": "dc9915b47c5b046c0fe6febd432d8e91f6cc0741961b2edfd31a01298653a5ed"
       },
       "piai-bedrock-usage-evidence.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/reviewed-piai-bedrock-usage-evidence-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/reviewed-piai-bedrock-usage-evidence-alpha2.diff",
         "sha256": "579f6ac89c1625f016c8d5c9db9db742dc723ed9249f0b5d2d03a5c96665f6f7"
       },
       "piai-dashscope-system-role.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/piai-dashscope-system-role-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/piai-dashscope-system-role-alpha2.diff",
         "sha256": "5eb4ef33cf29a483fa1047261936282783f4417fb9e4c1667551a5e6cfd1cd04"
       },
       "piai-google-openai-store.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/piai-google-openai-store-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/piai-google-openai-store-alpha2.diff",
         "sha256": "974e8439a1165edadd7233b36018348ad6ed54bd2e1ea1dcfbaf1ab6898c4380"
       },
       "piai-usage-evidence.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/reviewed-piai-usage-evidence-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/reviewed-piai-usage-evidence-alpha2.diff",
         "sha256": "ff926c99044ed073ca30ce6f887f9e31bb347ba348ee37dbf0c4ed163c5a78bc"
       },
       "plugin-manager-cancel-tree-confirmation.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/plugin-manager-cancel-tree-confirmation-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/plugin-manager-cancel-tree-confirmation-alpha2.diff",
         "sha256": "979c770491818e5973fa58937ac51b9561139624e8f6e128cba747a9f4f94a92"
       },
       "provider-discovery-headers.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/provider-discovery-headers-alpha2-candidate-v3.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/provider-discovery-headers-alpha2-candidate-v3.diff",
         "sha256": "71198d9129b97a9ec12f41eacbf260cbc2bc50ec87b67895c07710676f5ca74b"
       },
       "route-guard.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/route-guard-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/route-guard-alpha2.diff",
         "sha256": "fd1d8cdea98747d53936cc33abdc8f9db056770216e55e1189a85577114baa19"
       },
       "terminal-job-cancel.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/terminal-job-cancel-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/terminal-job-cancel-alpha2.diff",
         "sha256": "86fdc6282cc298ee3490c94b352d1167cbb246fa26b58f76de69aa224368fca0"
       },
       "tool-schema-intrinsic-source.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/tool-schema-intrinsic-source-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/tool-schema-intrinsic-source-alpha2.diff",
         "sha256": "556d977d1c816f2dbbc9e4f203736288efe7e742f6586abfd6c19004ad8cd2a5"
       },
       "tool-schema-keyword-types.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/tool-schema-keyword-types-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/tool-schema-keyword-types-alpha2.diff",
         "sha256": "338956d12d88479afef222c93fb2ba9191ce8a6dbfbc609e8942836d1c9a3858"
       },
       "tool-schema-local-intrinsic-identity.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/tool-schema-local-intrinsic-identity-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/tool-schema-local-intrinsic-identity-alpha2.diff",
         "sha256": "57440f5716b743b4eb6be4740c25d35d4740306e5795d69e6bbbaa27241c9947"
       },
       "tool-schema-rule-pair-fields.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/tool-schema-rule-pair-fields-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/tool-schema-rule-pair-fields-alpha2.diff",
         "sha256": "33288a707e2b00505e9eb62017e5945ade9c86f371a359f4d3efc34461f3c8e1"
       },
       "web-composer-mobile-newline.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/web-composer-mobile-newline-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/web-composer-mobile-newline-alpha2.diff",
         "sha256": "223a693158b0b4bc23ee1795b84ede8b99f7c39d397e7d5e72018d360b7c2fcd"
       },
       "web-empty-reply-notice.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/reviewed-web-empty-reply-notice-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/reviewed-web-empty-reply-notice-alpha2.diff",
         "sha256": "3be8918338e4716aefa4471a48b1c7fac6a4fdd7577653667fc4e63526bc9445"
       },
       "web-preset-save-freshness.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/web-preset-save-freshness-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/web-preset-save-freshness-alpha2.diff",
         "sha256": "618d070af6f0ba3c94678d099de17d9255b91118108e61aeb35940a5336d9b22"
       },
       "web-search-key-write-result.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/web-search-key-write-result-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/web-search-key-write-result-alpha2.diff",
         "sha256": "8de5295001fdc43d39e6a45f8a5e47ed9d770745311904dfd4b62a82af328f17"
       },
       "webserver-resource-abort.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/webserver-resource-abort-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/webserver-resource-abort-alpha2.diff",
         "sha256": "e1faa72539afcfa15669971135ff52902433add8c1667b296c28313d27213be8"
       },
       "zz-direct-runtime.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zz-direct-runtime-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zz-direct-runtime-alpha2.diff",
         "sha256": "9a22d3adebfd66933958d85fe818b1e1be96fece4938fbbf767e3a16e641ce13"
       },
       "zzz-config-editor-path.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzz-config-editor-path-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzz-config-editor-path-alpha2.diff",
         "sha256": "2a3e09c544de2edce6d8b6e2fb6006a8727c28f3c219dc3b169c7fb17f553402"
       },
       "zzz-title-cache-refresh.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzz-title-cache-refresh-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzz-title-cache-refresh-alpha2.diff",
         "sha256": "957a70335b8df95bad5974ab762fe21ef08e3b25d93c9ea8c397fbfd7d7d2595"
       },
       "zzzz-plugin-config-readability.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzz-plugin-config-readability-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzz-plugin-config-readability-alpha2.diff",
         "sha256": "0c6e669b6fc95109a96c8daede2ea8ea16c4fbf42ebac22abdf0c8f4601bc65b"
       },
       "zzzzzz-session-deletion.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzz-session-deletion-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzz-session-deletion-alpha2.diff",
         "sha256": "0f30994efdc8feef490064e5b4bef8c99f890566fe73a31a8f901ae2fce24f38"
       },
       "zzzzzzz-atomic-claim-write-failure.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzz-atomic-claim-write-failure-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzz-atomic-claim-write-failure-alpha2.diff",
         "sha256": "56feb72708d0bea15a2d202aba23677ef39bee87cadbbf58a7598d4bde29a12d"
       },
       "zzzzzzz-bundle-membership.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzz-bundle-membership-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzz-bundle-membership-alpha2.diff",
         "sha256": "eaff8943971620c7234686ebd937108e6a0afeb7110ef4361dd6ff3874d8cb44"
       },
       "zzzzzzz-input-recovery.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzz-input-recovery-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzz-input-recovery-alpha2.diff",
         "sha256": "996caa3e9792480db145584f92e845480d684b60c9f0df7cbb5300b1934c36a8"
       },
       "zzzzzzz-jsonl-root-check-retry.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/jsonl-root-check-retry.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/jsonl-root-check-retry.diff",
         "sha256": "7a800b7914291560878b719884d18cddcdb1485efb17a25e7527191745a76952"
       },
       "zzzzzzz-mcp-resource-lookup.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzz-mcp-resource-lookup-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzz-mcp-resource-lookup-alpha2.diff",
         "sha256": "ff920fc1a98407675acfe99944da63507a6b05a6fa0c7869382b72de94d5308d"
       },
       "zzzzzzz-ohos-session-publication.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzz-ohos-session-publication-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzz-ohos-session-publication-alpha2.diff",
         "sha256": "6b83cbbc61090c0be79f791172b302f000b0b3b43d2835b0d99ee6d913b7b0c9"
       },
       "zzzzzzz-piai-developer-tools.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzz-piai-developer-tools-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzz-piai-developer-tools-alpha2.diff",
         "sha256": "98abac9a57bd9423006136da1a0139f2e8ff5ca175b66d867a0bcc163a4fca02"
       },
       "zzzzzzz-plugin-list-index.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzz-plugin-list-index-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzz-plugin-list-index-alpha2.diff",
         "sha256": "97dfc1b944bf14afd4140ffa81b56660ff1298f9ecae0a022fce48c659e523f8"
       },
       "zzzzzzzz-model-defaults.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzz-model-defaults-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzz-model-defaults-alpha2.diff",
         "sha256": "00b1475856496b09cb4c28748721d16d24ff5d139f59804f90dd3b653b5c21a5"
       },
       "zzzzzzzz-ohos-atomic-publication.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzz-ohos-atomic-publication-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzz-ohos-atomic-publication-alpha2.diff",
         "sha256": "79de97d17623157efc7296d1049d682682b1bec9104e6350a7ff372a8e7902fb"
       },
       "zzzzzzzz-schedule-authorization.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzz-schedule-authorization-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzz-schedule-authorization-alpha2.diff",
         "sha256": "c3e60d20d19224703d926e84d56f2f52757634668891e61a47f4a73e0589cd6b"
       },
       "zzzzzzzzz-developer-header-lookup.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzz-developer-header-lookup-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzz-developer-header-lookup-alpha2.diff",
         "sha256": "b5b244ad22c5ffbcc86ce2476db349f81df860768779f7f941c8a733104828aa"
       },
       "zzzzzzzzz-ohos-search-confinement.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzz-ohos-search-confinement-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzz-ohos-search-confinement-alpha2.diff",
         "sha256": "dfbb8a0311d04446cee17cd4e29797ab198a66e43d3f9eb6d2144843a0b302ed"
       },
       "zzzzzzzzz-plugin-manager-metadata-inventory.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzz-plugin-manager-metadata-inventory-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzz-plugin-manager-metadata-inventory-alpha2.diff",
         "sha256": "3e30a0e20f86c2d4302e32359e595e7df10ab4d136409feb75c730f129614b5d"
       },
       "zzzzzzzzz-session-event-admission.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzz-session-event-admission-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzz-session-event-admission-alpha2.diff",
         "sha256": "ecaf3ed7b97cccd81da8f68447368c177ff6120f4aa27ba82025d1cad718bd49"
       },
       "zzzzzzzzz-session-id-membership.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/session-id-membership.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/session-id-membership.diff",
         "sha256": "1e20c6f628631484d1b0f1326a2104b5862676a268e00568fa0e94c7a402e845"
       },
       "zzzzzzzzzz-agent-team-input-recovery.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/team-owned-acceptance-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/team-owned-acceptance-alpha2.diff",
         "sha256": "7ce040921835d5b9f16758fca11d32d9fae4288c7312a374d963e3dbe15aa34d"
       },
       "zzzzzzzzzz-plugin-manager-log-write-all.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzz-plugin-manager-log-write-all-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzz-plugin-manager-log-write-all-alpha2.diff",
         "sha256": "947f1fd7c6be39f47c3a6c903fd722734fb1fa4bdeaa9cb8fcc228924113f928"
       },
       "zzzzzzzzzz-plugin-update-selection.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzz-plugin-update-selection-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzz-plugin-update-selection-alpha2.diff",
         "sha256": "720183aa78c940b95ed53717e7688eb062145c7446ecbe9c6de2305a196e3a61"
       },
       "zzzzzzzzzz-terminal-readiness-clock.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzz-terminal-readiness-clock-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzz-terminal-readiness-clock-alpha2.diff",
         "sha256": "0c700605de319688775bf01514040376b36434421d53c9e281d3ae77cfacdd7a"
       },
       "zzzzzzzzzzzz-ohos-composition.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzzzz-ohos-composition-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzzzz-ohos-composition-alpha2.diff",
         "sha256": "b79f600bd40548c09e2cc5f223c1e25ed0d9b254815585d75078ce8acb78e0e3"
       },
       "zzzzzzzzzzzz-ohos-runtime-capabilities.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzzzz-ohos-runtime-capabilities-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzzzz-ohos-runtime-capabilities-alpha2.diff",
         "sha256": "15b29d5a3138afe668648916caca138dbabeb5830b905aaf5ad7bde55e51e68f"
       },
       "zzzzzzzzzzzz-plan-pending-restore.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzzzz-plan-pending-restore-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzzzz-plan-pending-restore-alpha2.diff",
         "sha256": "c9da036171e45c805a5431e91d91aebf341bd0d7aa1b555db26dfe065a02fa78"
       },
       "zzzzzzzzzzzz-plugin-update-hmr-selection.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzzzz-plugin-update-hmr-selection-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzzzz-plugin-update-hmr-selection-alpha2.diff",
         "sha256": "3d104ce7f0aab986444cd1a21d66e3146f1dd67800f86165af7dedf5b873aaf5"
       },
       "zzzzzzzzzzzzz-ohos-lifecycle.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/reviewed-ohos-lifecycle-after-recall-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/reviewed-ohos-lifecycle-after-recall-alpha2.diff",
         "sha256": "18094d3bd631dcc583d390f64055fe994e9543aefcd952d8a533ca1c0bdf0551"
       },
       "zzzzzzzzzzzzz-ohos-plugin-install-refusal.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzzzzzz-ohos-plugin-install-refusal-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzzzzzz-ohos-plugin-install-refusal-alpha2.diff",
         "sha256": "cb6f25fd7809070eaa1b1295e94d016566b0b955fcb1d113bf7d75be212db6c2"
       },
       "zzzzzzzzzzzzz-plan-failed-command-pending.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzzzzz-plan-failed-command-pending-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzzzzz-plan-failed-command-pending-alpha2.diff",
         "sha256": "b511000dab0e6c3514325950774db0eb5f91138ed2efa9720c79d952ce3355b1"
       },
       "zzzzzzzzzzzzz-plugin-update-hmr-precondition.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzzzzzz-plugin-update-hmr-precondition-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzzzzzz-plugin-update-hmr-precondition-alpha2.diff",
         "sha256": "fde6add77e237e4bcbef940e8bbfb848365c75b567cc85f3ff08ca6ba23a3a52"
       },
       "zzzzzzzzzzzzzz-ohos-plugin-packages.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzzzzzzz-ohos-plugin-packages-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzzzzzzz-ohos-plugin-packages-alpha2.diff",
         "sha256": "8178254855135bd5155fba561121ef4600defcf2f1495ac1c89f003d51826c87"
       },
       "zzzzzzzzzzzzzzzzzzzz-session-list-isolation.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/reviewed-session-list-isolation-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/reviewed-session-list-isolation-alpha2.diff",
         "sha256": "76d040d34ff08d233160cecb584530b97b2eea9e0e3e02bf1fd22575f65a5748"
       },
       "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-str-editor-bom.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/reviewed-str-editor-bom-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/reviewed-str-editor-bom-alpha2.diff",
         "sha256": "94655acf7c7a2da0b2a7e3a1cc2f246faf6eb7f158df0c60fe344c0f53d49a06"
       },
       "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-loader-entry-lifecycle.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-loader-entry-lifecycle-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-loader-entry-lifecycle-alpha2.diff",
         "sha256": "43f3a03f6124510f495c9578c4dbf3cf91b02b076bb93c33684fe95eea552ceb"
       },
       "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-credentials-record-own-key.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-credentials-record-own-key-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-credentials-record-own-key-alpha2.diff",
         "sha256": "98a85642d315bfe4f24c581f3f5db9df3485c3a9ad3e00aba7cf486d19aff908"
       },
       "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-companion-recall-gates.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/recall-gates-reviewed-strict-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/recall-gates-reviewed-strict-alpha2.diff",
         "sha256": "29bdb1e3aba0728b4e2591f58b4173422f11ebd4d3b84a99bcd4ef265a001f9a"
       },
       "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-phone-caller.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/phone-caller-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/phone-caller-alpha2.diff",
         "sha256": "14b8f05765a7bc4ede96e2918c0345b2c6680bc8a32ed895a2c20cb38872a79f"
       },
       "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-companion-signals.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/companion-signals-reviewed-after-recall-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/companion-signals-reviewed-after-recall-alpha2.diff",
         "sha256": "0bf1e7301bb65b9f4894ce9f4d7fb203fb367f4a4d939cdcfedf91030feb604d"
       },
       "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-phone-run-end.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/phone-run-end-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/phone-run-end-alpha2.diff",
         "sha256": "e3c114db0e049a9be687740672896cbabda7cdb80cc37c4e9486ce57ab07e238"
       },
       "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-phone-run-end-schema.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/phone-run-end-schema-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/phone-run-end-schema-alpha2.diff",
         "sha256": "ac172f5ed13651d2546c1774a426a6a72cf2036e62769a0f0d2e8202ce296bff"
       },
       "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-phone-run-end-retry.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/phone-run-end-retry-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/phone-run-end-retry-alpha2.diff",
         "sha256": "00737126f4220f1e02b1d9d1950d6debf57485b1be833c496240e22a15e36282"
       },
       "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-phone-run-end-live-retry.diff": {
-        "path": "E:/default-workspace/work/dsh-alpha2-migration/runtime/sources/deepseek-harness/patches-alpha2/phone-run-end-live-retry-alpha2.diff",
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/phone-run-end-live-retry-alpha2.diff",
         "sha256": "4d4c0d7b57c23833c512db18b9fd01014349d68e0b2c0e936bf36cce846303a8"
       }
     }

@@ -172,6 +172,5 @@
     "node_modules/retry/example/*": "固定第三方包的上游测试/示例/CI输入；当前package运行入口不在此树，保留运行实现及许可",
     "node_modules/@deepseek-ai/dsh-office-kit/lib/types/index.js": "未打OH补丁的编译源码重复入口；alpha2 exports根使用lib/index.js、./types使用lib/types/types.js；全prefix静态import解析无消费者，保持原Office dead-copy剪裁策略"
   },
-  "patchPins": "runtime/patches/pins-alpha2.json",
-  "retirementRegistry": "runtime/sources/deepseek-harness/patches-alpha2/office-retirement.json"
+  "patchPins": "runtime/patches/pins-alpha2.json"
 }
