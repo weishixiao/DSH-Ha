@@ -4083,6 +4083,10 @@
         "node_modules/@deepseek-ai/dsh-plugin-manager/lib/index.js": {
           "after": "cec6e99b7736d6bc62b1252e1bcd640d121bb58c70c4398b4a88559a29018e9b",
           "before": "9bd9ef9531d425eea2e2eab22f8537a16a4d6d63889f235d99012fa2ee026ef8"
+        },
+        "node_modules/@deepseek-ai/dsh-plugin-manager/lib/types/operations.js": {
+          "before": "323d44253a48103e889360204f4a37cc03846c3a6a9b56057fc2d11b2986b545",
+          "after": "d34b7d190bf8ed0a4f2b0760e15e902ed1ed13dc2993dc052c3cc0ed3cfbc026"
         }
       }
     },
