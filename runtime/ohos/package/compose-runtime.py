@@ -620,7 +620,7 @@ def assemble(args):
                   'importsCommand': imports_command, 'importsReportSha256': digest(args.imports_report.read_bytes()),
                   'compileCache': 'HostOptions.cacheDir/node-compile-cache; never part of immutable rawfile'}
         if patch_selection is not None:
-            current_selection = input_module.patch_binding(repo, config, getattr(args, 'patches_dir', None), getattr(args, 'patch_pins', None), retirement_registry, retirement_prefix)
+            current_selection = input_module.patch_binding(repo, config, str(patches_dir), str(patch_pins), retirement_registry, retirement_prefix)
             if current_selection != patch_selection:
                 raise ValueError('Patch inputs changed during composition')
             report['patchSelection'] = patch_selection
