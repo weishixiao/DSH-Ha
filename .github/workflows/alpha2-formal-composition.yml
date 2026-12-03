@@ -75,7 +75,7 @@ jobs:
             --out "$RUNNER_TEMP/alpha2-formal-just-bash" \
             > "$RUNNER_TEMP/alpha2-formal-just-bash.stdout" 2> "$RUNNER_TEMP/alpha2-formal-just-bash.stderr" \
             || { cat "$RUNNER_TEMP/alpha2-formal-just-bash.stderr" >&2; exit 1; }
-          [[ -n "$linked" ]] && rm -f "$linked"
+          if [[ -n "$linked" ]]; then rm -f "$linked"; fi
           python3 -I -B runtime/ohos/package/compose-runtime.py --target ohos \
             --contract runtime/ohos/package/composition-alpha2.json \
             --node "$(command -v node)" \
