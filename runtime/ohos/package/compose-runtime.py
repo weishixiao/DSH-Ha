@@ -563,7 +563,7 @@ def assemble(args):
         raw.mkdir(parents=True, exist_ok=True)
         (raw / 'manifest.json').write_bytes(json_bytes(manifest))
         validator = [str(args.node), str(Path(__file__).with_name('validate-manifest.mjs')),
-                     str(args.runtime_core), str(raw / 'manifest.json')]
+                     str(args.runtime_core), str(raw / 'manifest.json'), config['nodeVersion']]
         validated = subprocess.run(validator, capture_output=True, text=True, timeout=30)
         (staging / 'manifest-validation.json').write_bytes(json_bytes({
             'command': validator, 'code': validated.returncode,

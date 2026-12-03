@@ -5,6 +5,8 @@ on:
     paths:
       - 'tooling/experiments/alpha2-compose/**'
       - '.github/workflows/alpha2-compose-experiment.yml'
+      - 'runtime/ohos/package/compose-runtime.py'
+      - 'runtime/ohos/package/validate-manifest.mjs'
   workflow_dispatch:
     inputs:
       ios_omissions_path:
