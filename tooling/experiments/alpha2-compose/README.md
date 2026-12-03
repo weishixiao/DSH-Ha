@@ -31,4 +31,4 @@ python3 -I -B tooling/experiments/alpha2-compose/run-alpha2-compose-experiment.p
 - `1`：某个实际阶段失败；保留原始 stdout、stderr、退出码及输入身份。
 - `3`：共享组成已通过，但缺最终 iOS 审核输入。生成 review-only 特化树、文件哈希全集及空例外审计报告，状态保持 `passed=false`，不自动生成白名单或最终 runtime。
 
-当前没有已审核的最终 iOS omissions。workflow 上传清单保留日志、报告与完整文件身份，不上传整个 review-only expanded 树；源码检查需要在原 runner 工作目录读取，或按同一配方重建。审核用 ZIP 不是最终 runtime，也不会发布到 Releases。
+最终 iOS omissions 已按运行 `47037906742` 的实际 importer 字节逐项审核，workflow 默认传入该 fixture 与固定 SHA；更改 importer 后仍须重新审核，未知导入和静态缺失继续失败。直接运行 runner 且未传最终 omissions 时仍走上述待审路径。workflow 保留日志、报告与文件身份，审计成功后上传 `ios-final/runtime.zip`；审核用树不是发布产物，不会自动上传到 Releases。

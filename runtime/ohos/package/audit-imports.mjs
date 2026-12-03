@@ -19,11 +19,58 @@ function javascriptFiles(root) {
   return files;
 }
 
+// This exact production loader replaces source in load(), never the module URL.
+// Its approved list remains the single source of truth for the nine replacements.
+const iosLoaderSha256 = 'beafb047625996042848002f837f951ba446d50a58cc4643a26c761e245bd56b';
+function iosCanonicalImporters(root, files) {
+  const manifest = join(root, 'runtime/ios/guest/overrides.json');
+  const loader = join(root, 'runtime/ios/guest/overrides.mjs');
+  if (!existsSync(manifest)) {
+    if (files.some(file => relative(root, file).split('\\').join('/').startsWith('runtime/ios/guest/overrides/'))) {
+      throw new Error('iOS override sources require their production loader mapping');
+    }
+    return new Map();
+  }
+  for (const file of [loader, manifest]) {
+    if (!statSync(file).isFile() || realpathSync(file) !== file) {
+      throw new Error('iOS override loader mapping must be regular payload files');
+    }
+  }
+  const source = readFileSync(loader);
+  if (sha256(source) !== iosLoaderSha256) throw new Error('iOS override loader differs from the audited canonical-URL contract');
+  const approved = JSON.parse(source.toString('utf8').match(/const approved = new Set\((\[[^\n]+\])\);/)[1]);
+  const mapping = JSON.parse(readFileSync(manifest, 'utf8'));
+  if (!mapping || Array.isArray(mapping) || Object.keys(mapping).length !== approved.length) {
+    throw new Error('iOS override mapping differs from the production whitelist');
+  }
+  const inventory = new Set(files), canonical = new Map();
+  for (const original of approved) {
+    const replacement = mapping[original];
+    if (replacement !== 'runtime/ios/guest/overrides/' + original) {
+      throw new Error('iOS override mapping differs from the production whitelist');
+    }
+    const originalFile = join(root, original), replacementFile = join(root, replacement);
+    for (const file of [originalFile, replacementFile]) {
+      if (!inventory.has(file) || !statSync(file).isFile() || realpathSync(file) !== file) {
+        throw new Error('iOS override mapping requires regular inventoried product files: ' + file);
+      }
+    }
+    canonical.set(replacementFile, originalFile);
+  }
+  for (const file of files) {
+    if (relative(root, file).split('\\').join('/').startsWith('runtime/ios/guest/overrides/') && !canonical.has(file)) {
+      throw new Error('iOS override source is outside the production whitelist');
+    }
+  }
+  return canonical;
+}
+
 export async function auditImports(payload, esbuildPrefix, exceptions = []) {
   const root = realpathSync(payload);
   const esbuild = createRequire(join(resolve(esbuildPrefix), 'package.json'))('esbuild');
   if (esbuild.version !== '0.27.3') throw new Error('The import parser requires fixed esbuild 0.27.3');
   const files = javascriptFiles(root), imports = [], errors = [], warnings = [];
+  const canonicalImporters = iosCanonicalImporters(root, files);
   for (let offset = 0; offset < files.length; offset += 100) {
     const batch = files.slice(offset, offset + 100);
     let result;
@@ -41,13 +88,15 @@ export async function auditImports(payload, esbuildPrefix, exceptions = []) {
     for (const warning of result.warnings) warnings.push({ file: warning.location?.file, message: warning.text });
     for (const output of Object.values(result.metafile.outputs)) {
       const importer = resolve(root, output.entryPoint);
+      const canonicalImporter = canonicalImporters.get(importer) ?? importer;
       for (const entry of output.imports) {
         const row = { importer: relative(root, importer).split('\\').join('/'),
+          ...(canonicalImporter === importer ? {} : { canonicalImporter: relative(root, canonicalImporter).split('\\').join('/') }),
           kind: entry.kind, specifier: entry.path };
         if (isBuiltin(entry.path)) { imports.push({ ...row, resolved: entry.path }); continue; }
         try {
-          const url = entry.kind.startsWith('require-') ? pathToFileURL(createRequire(importer).resolve(entry.path)).href :
-            import.meta.resolve(entry.path, pathToFileURL(importer).href);
+          const url = entry.kind.startsWith('require-') ? pathToFileURL(createRequire(canonicalImporter).resolve(entry.path)).href :
+            import.meta.resolve(entry.path, pathToFileURL(canonicalImporter).href);
           if (!url.startsWith('file:')) throw new Error('Non-file module URL is outside the payload');
           const target = fileURLToPath(url);
           if (!existsSync(target) || !statSync(target).isFile()) throw new Error('Resolved target is not a regular file');

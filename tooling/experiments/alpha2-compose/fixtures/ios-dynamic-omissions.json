@@ -1,0 +1,100 @@
+[
+  {
+    "importer": "node_modules/@deepseek-ai/dsh-fs-local/lib/index.js",
+    "specifier": "koffi",
+    "occurrences": 1,
+    "importerSha256": "6926847a83f1847d1275c68b7db10edc1b4a86541c6ea18d2d583d4747fb01da",
+    "reason": "iOS node_runner.cc kPlatformImport sets process.platform=openharmony before product imports. In this exact importer win32() line 32 imports koffi; writeFileAtomic takes platform from process.platform (613), and calls copyFileDaclWin32/replaceFileWin32 only behind platform===win32 (643,678). Production supplies no platform override. The openharmony write path cannot enter these helpers."
+  },
+  {
+    "importer": "node_modules/@deepseek-ai/dsh-host-directory-picker-native/lib/index.js",
+    "specifier": "koffi",
+    "occurrences": 1,
+    "importerSha256": "ba6332090bdfbe262d7f3b38b03c9702c09df508ca65a9ee0ec3030f17663c50",
+    "reason": "iOS node_runner.cc kPlatformImport sets process.platform=openharmony. NativeDirectoryPicker.capability().pick calls pickNativeDirectory without internals (333); its platform defaults to process.platform (275), and only win32 selects pickWin32Directory (284). closeThreadWindows imports koffi (30) only in that driver's abort path. openharmony reaches unsupported-platform (311), never the Win32 dialog driver."
+  },
+  {
+    "importer": "node_modules/@deepseek-ai/dsh-host-directory-picker-native/lib/worker.cjs",
+    "specifier": "koffi",
+    "occurrences": 1,
+    "importerSha256": "434946b4a825fb5c510757fffc14ac4103130f92174903bb83ad2376cfb61ba1",
+    "reason": "The sibling index.js pickNativeDirectory selects pickWin32Directory only for win32 (284); that driver calls spawnDialogWorker, which spawns worker.cjs with IPC (74-90). iOS preloads process.platform=openharmony, so this production launch path is unreachable. The worker's loadWin32DialogBindings imports koffi (77) if explicitly launched; this is entrypoint reachability evidence, not a claim that arbitrary direct worker execution succeeds."
+  },
+  {
+    "importer": "node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js",
+    "specifier": "koffi",
+    "occurrences": 1,
+    "importerSha256": "bed57721841f7b08da2ad1024f80edc738020bb94fa39b3a8c8143f6146a8c98",
+    "reason": "Final iOS diagnostic substitutions were reconstructed in memory and matched Linux47037906742 audit/inventory SHA. win32() imports koffi (488). SessionWriteLease.acquire selects acquireLockHandleWin32 only for process.platform===win32 (723); release uses held.kind===win32 (774), created only there. publishCurrentExclusive selects publishNewWin32 only for internals.platform===win32 (2076); production defaults to process.platform. iOS preloads openharmony, taking tryLockOhos/publication, not these helpers."
+  },
+  {
+    "importer": "node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/worker.cjs",
+    "specifier": "koffi",
+    "occurrences": 1,
+    "importerSha256": "2c215606fbcc03d08e2fd2a4e095b3cf4a861c2c9752c99da468bcedd3575a82",
+    "reason": "win32() imports koffi at12917, reached through publishNewFileWin32. publishCurrentExclusive calls internals.publishNewWin32 only for internals.platform===win32 (13713); defaultInternals takes process.platform. iOS node_runner.cc installs and inherits the openharmony platform preload; the JSONL main-thread openharmony path does not use the storage worker. Even the worker's ordinary generation path does not select Win32 publication on openharmony."
+  },
+  {
+    "importer": "node_modules/@deepseek-ai/dsh-session-persistence-sqlite/lib/index.js",
+    "specifier": "koffi",
+    "occurrences": 1,
+    "importerSha256": "51197dae8da1436cb6c08388c8be3f7e5fa6c56c50c65cdc38ddddb12d80a40a",
+    "reason": "win32() at44-46 imports koffi. SessionWriteLease.acquire (386), durable-directory paths (769,1930), and publishNewFileWin32 (1957) select Windows helpers only for process.platform===win32; held.kind===win32 release (436) follows only that acquisition. iOS node_runner.cc preloads process.platform=openharmony. This proves only the native helper branch is unreachable, not sqlite/native execution or device acceptance."
+  },
+  {
+    "importer": "node_modules/@deepseek-ai/dsh-util-ripgrep/lib/index.js",
+    "specifier": "@vscode/ripgrep",
+    "occurrences": 1,
+    "importerSha256": "b5bdbaf6ac4b4f0e22863a29d4583c02864bfb4e86c9a59723922c2bbd4a818c",
+    "reason": "resolveRgPath (12-21), called by spawnRipgrep (33), returns /dsh-go/ohos/bin/rg immediately when process.platform===openharmony (13), before creating the promise containing the literal @vscode/ripgrep import (18). iOS node_runner.cc installs that platform before consumers. No simulation flag is needed for this iOS proof."
+  },
+  {
+    "importer": "node_modules/proxy-agent-negotiate/dist/index.js",
+    "specifier": "kerberos",
+    "occurrences": 1,
+    "importerSha256": "c3347d1911dfc848bac9a9da71fd08c39e02d7bd2f38a87547e922f1f91237cb",
+    "reason": "Final iOS diagnostic substitution was reconstructed in memory and matched Linux47037906742 audit/inventory SHA. createNegotiateAuth's returned hook checks scheme (3), then throws OHOS_PROXY_NEGOTIATE_UNAVAILABLE for process.platform===openharmony (6-9), before await import('kerberos') (12). iOS node_runner.cc preloads openharmony, so even a real Negotiate request cannot reach the import."
+  },
+  {
+    "importer": "runtime/ios/guest/overrides/node_modules/@deepseek-ai/dsh-fs-local/lib/index.js",
+    "specifier": "koffi",
+    "occurrences": 1,
+    "importerSha256": "e7631a4477a9282eda6d70d504879489700cd346ab1036a028a61d7d61fde449",
+    "reason": "guest-specialization.py edits_for_manifest(alpha.2)/specialize adds only guestFilePath and resolve/lstat path mapping to the exact fs-local source; its in-memory result matched Linux47037906742 final SHA. overrides.mjs load hook reads this replacement as the original module URL, retaining package identity; installed-only preload-guest installs that hook. iOS platform remains openharmony, and unchanged writeFileAtomic platform===win32 guards exclude copyFileDaclWin32/replaceFileWin32 and their koffi import. Pending full re-audit after guest-loader repair; any changed importer bytes require re-review, never automatic hash acceptance."
+  },
+  {
+    "importer": "runtime/ohos/process/build/just-bash/index.js",
+    "specifier": "./chunks/flag-coverage-EDO3VM43.js",
+    "occurrences": 1,
+    "importerSha256": "ec37d28f5ba9475da8a7b11b981a343974c6ac245fe8845d3a82a65018fbe52e",
+    "reason": "Private just-bash index was reconstructed in memory from pinned npm bundle inputs with bash-src/rewrite.py; all changedBefore/changedAfter and final audit SHA matched. The sole production Bash constructor is runtime/ohos/process/worker.mjs (25-48), with no coverage option, so the conditional flag-coverage import is unreachable. The guest-specialization worker edits add routing/filesystem handling without supplying coverage."
+  },
+  {
+    "importer": "runtime/ohos/process/build/just-bash/index.js",
+    "specifier": "./chunks/js-exec-NDLXDUBN.js",
+    "occurrences": 2,
+    "importerSha256": "ec37d28f5ba9475da8a7b11b981a343974c6ac245fe8845d3a82a65018fbe52e",
+    "reason": "Pinned private index reconstruction matched final audit SHA. Production worker.mjs constructs Bash with javascript:false (31), and shellCommands excludes js-exec; its node custom command uses nodeCommand (41), not the upstream JS executor. guest-specialization preserves those constructor options and routes guest commands separately. Both literal JS-exec loader occurrences remain outside the production selections."
+  },
+  {
+    "importer": "runtime/ohos/process/build/just-bash/index.js",
+    "specifier": "./chunks/python3-SDFCGIU4.js",
+    "occurrences": 2,
+    "importerSha256": "ec37d28f5ba9475da8a7b11b981a343974c6ac245fe8845d3a82a65018fbe52e",
+    "reason": "Pinned private index reconstruction matched final audit SHA. worker.mjs supplies python:false (30), and commands.mjs shellCommands excludes python/python3. Guest routing in guest-specialization.py hands nonvirtual Python execution to the separate installed Linux provider, retaining python:false in the virtual Bash constructor. Neither of the two Python chunk loaders is selected by either production entry path."
+  },
+  {
+    "importer": "runtime/ohos/process/build/just-bash/index.js",
+    "specifier": "./chunks/sqlite3-7MBPFI6W.js",
+    "occurrences": 1,
+    "importerSha256": "ec37d28f5ba9475da8a7b11b981a343974c6ac245fe8845d3a82a65018fbe52e",
+    "reason": "Pinned private index reconstruction matched final audit SHA. worker.mjs passes the fixed commands.mjs shellCommands to Bash (29), and that list excludes sqlite3. Guest routing retains this list; a guest sqlite3 command, if installed, executes in the separate Linux provider rather than loading this virtual command chunk. node:sqlite is a separate builtin and is not covered by this omission."
+  },
+  {
+    "importer": "runtime/ohos/process/build/just-bash/index.js",
+    "specifier": "./chunks/tar-BNHPWTOY.js",
+    "occurrences": 1,
+    "importerSha256": "ec37d28f5ba9475da8a7b11b981a343974c6ac245fe8845d3a82a65018fbe52e",
+    "reason": "Pinned private index reconstruction matched final audit SHA. worker.mjs supplies commands.mjs shellCommands (29), which excludes tar. guest-specialization retains that virtual list and sends installed Linux commands through guest routing, not the omitted virtual tar loader. No production Bash coverage collector is enabled, so its development-only archive dependency is not an alternate route."
+  }
+]

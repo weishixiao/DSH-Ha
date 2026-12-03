@@ -48,6 +48,8 @@ jobs:
           if [[ -n "$IOS_OMISSIONS_PATH" || -n "$IOS_OMISSIONS_SHA256" ]]; then
             test -n "$IOS_OMISSIONS_PATH" && test -n "$IOS_OMISSIONS_SHA256"
             args+=(--ios-omissions "$GITHUB_WORKSPACE/$IOS_OMISSIONS_PATH" --ios-omissions-sha "$IOS_OMISSIONS_SHA256")
+          else
+            args+=(--ios-omissions "$GITHUB_WORKSPACE/tooling/experiments/alpha2-compose/fixtures/ios-dynamic-omissions.json" --ios-omissions-sha aba1699ed6a3bbb30712ad401b425f72d3a440ec4a6d7d5304414a11a1cef36a)
           fi
           python3 -I -B tooling/experiments/alpha2-compose/run-alpha2-compose-experiment.py \
             --repo "$GITHUB_WORKSPACE" --work "$RUNNER_TEMP/alpha2-compose-experiment" \
@@ -72,5 +74,8 @@ jobs:
             ${{ runner.temp }}/alpha2-compose-experiment/isolated-source-edits.json
             ${{ runner.temp }}/alpha2-compose-experiment/prepared/prepared-inputs.json
             ${{ runner.temp }}/alpha2-compose-experiment/shared/*report*.json
+            ${{ runner.temp }}/alpha2-compose-experiment/ios-final/*report*.json
+            ${{ runner.temp }}/alpha2-compose-experiment/ios-final/expanded/dsh-runtime/runtime.zip
+            ${{ runner.temp }}/alpha2-compose-experiment/ios-final/runtime.zip
           if-no-files-found: warn
           retention-days: 14
