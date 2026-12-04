@@ -14,6 +14,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 POLICY = ROOT / 'tooling/ios/trollstore.entitlements'
+COMPANION_GROUP = 'TROLLTROLL.io.github.weishixiao.dshha.companion-widget'
+
+
+def align_companion_group(product):
+    path = product / 'Info.plist'
+    info = plistlib.loads(path.read_bytes())
+    info['DSHCompanionAccessGroup'] = COMPANION_GROUP
+    path.write_bytes(plistlib.dumps(info, sort_keys=False))
+
+
+def validate_companion_group(info, entitlements):
+    group = info.get('DSHCompanionAccessGroup')
+    if group != COMPANION_GROUP or group not in entitlements.get('keychain-access-groups', []):
+        raise ValueError('Companion runtime access group differs from signed permissions')
+    return group
 
 
 def sha(path):
@@ -59,6 +74,9 @@ def build(app, output):
         payload.mkdir()
         target = payload / app.name
         shutil.copytree(app, target, symlinks=True)
+        widget = target / 'PlugIns/CompanionWidget.appex'
+        align_companion_group(target)
+        align_companion_group(widget)
         # Sign nested code first. Each process keeps its own entitlement policy.
         nested = [p for p in target.rglob('*') if p.suffix in ('.framework', '.appex', '.app', '.dylib')]
         for index, item in enumerate(sorted(nested, key=lambda p: len(p.parts), reverse=True)):
@@ -96,6 +114,17 @@ def build(app, output):
             actual_bytes = entitlement_bytes(packaged)
             actual = plistlib.loads(actual_bytes)
             validate(actual, entitlements)
+            root = 'Payload/' + target.name + '/'
+            packaged_info = plistlib.loads(archive.read(root + 'Info.plist'))
+            main_group = validate_companion_group(packaged_info, actual)
+            widget_root = root + 'PlugIns/CompanionWidget.appex/'
+            widget_info = plistlib.loads(archive.read(widget_root + 'Info.plist'))
+            packaged_widget = work / 'packaged-widget'
+            packaged_widget.write_bytes(archive.read(widget_root + widget_info['CFBundleExecutable']))
+            widget_entitlements = plistlib.loads(entitlement_bytes(packaged_widget))
+            widget_group = validate_companion_group(widget_info, widget_entitlements)
+            if main_group != widget_group:
+                raise ValueError('Main app and widget companion access groups differ')
             runtime_hash = hashlib.sha256(archive.read(runtime)).hexdigest()
             if runtime_hash != original_runtime:
                 raise ValueError('Signing changed the reviewed runtime')
@@ -104,6 +133,7 @@ def build(app, output):
                   'bundleId': info['CFBundleIdentifier'], 'executable': executable,
                   'runtimeSha256': runtime_hash, 'entitlements': actual,
                   'signatureVerified': True, 'packagedEntitlementsVerified': True,
+                  'companionAccessGroupVerified': True, 'companionAccessGroup': main_group,
                   'signing': 'ad-hoc', 'installation': 'compatible TrollStore/jailbreak trust environment required',
                   'devicePermissionEffect': 'NOT_VERIFIED', 'rootUid': 'NOT_VERIFIED'}
         output.with_suffix('.report.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')

@@ -1,5 +1,6 @@
 import importlib.util
 import plistlib
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -30,6 +31,28 @@ class TipaPermissions(unittest.TestCase):
         policy = plistlib.loads(signer.POLICY.read_bytes())
         self.assertNotIn('task_for_pid-allow', policy)
         self.assertNotIn('com.apple.private.tcc.manager', policy)
+    def test_archive_runtime_group_matches_each_signed_consumer(self):
+        old_group = 'io.github.weishixiao.dshha.companion-widget'
+        expected_group = 'TROLLTROLL.io.github.weishixiao.dshha.companion-widget'
+        main_entitlements = signer.resolved(ROOT / 'app/ios/Runner/Runner.entitlements', 'io.github.weishixiao.dshha')
+        widget_entitlements = signer.resolved(ROOT / 'app/ios/CompanionWidget/CompanionWidget.entitlements',
+                                             'io.github.weishixiao.dshha.companion-widget')
+        for entitlements in (main_entitlements, widget_entitlements):
+            with self.assertRaises(ValueError):
+                signer.validate_companion_group({'DSHCompanionAccessGroup': old_group}, entitlements)
+        with tempfile.TemporaryDirectory() as temporary:
+            for product, entitlements in [('Runner.app', main_entitlements), ('CompanionWidget.appex', widget_entitlements)]:
+                root = Path(temporary) / product
+                root.mkdir()
+                original = {'DSHCompanionAccessGroup': old_group, 'CFBundleExecutable': 'unchanged'}
+                (root / 'Info.plist').write_bytes(plistlib.dumps(original))
+                signer.align_companion_group(root)
+                actual = plistlib.loads((root / 'Info.plist').read_bytes())
+                self.assertEqual(actual['DSHCompanionAccessGroup'], expected_group)
+                self.assertEqual(actual['CFBundleExecutable'], 'unchanged')
+                self.assertEqual(signer.validate_companion_group(actual, entitlements), expected_group)
+                with self.assertRaises(ValueError):
+                    signer.validate_companion_group(actual, {'keychain-access-groups': [old_group]})
 
 
 if __name__ == '__main__':
