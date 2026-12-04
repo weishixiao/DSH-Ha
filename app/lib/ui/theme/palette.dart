@@ -347,7 +347,7 @@ class NeutralTones {
     codeWellBorderDark: Color(0xFF2F333A),
     lineNumberDark: Color(0xFF71747D),
     commentDark: Color(0xFF868C97),
-    terminal: Color(0xFF12151C),
+    terminal: Color(0xFF181C24),
     terminalKey: Color(0xFF262A33),
   );
 
