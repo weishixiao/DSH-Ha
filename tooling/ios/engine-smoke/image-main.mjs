@@ -76,8 +76,9 @@ async function flow(name, data, mediaType, expect) {
     await store.commitPreparedImageFile(root, prepared);
     const read = await store.readImageFile(root, prepared.ref);
     const target = { width: 64, height: 64, maxImageBytes: 200000, imageTargetBytes: 200000 };
-    const request = await store.readRequestImageFile(join(root, 'cache'), read, target);
-    const cached = await store.readRequestImageFile(join(root, 'cache'), read, target);
+    const resizePolicy = { minShrinkFactor: 1.1, byteHeadroom: 0.95 };
+    const request = await store.readRequestImageFile(join(root, 'cache'), read, target, resizePolicy);
+    const cached = await store.readRequestImageFile(join(root, 'cache'), read, target, resizePolicy);
     assert.equal(cached.bytes, request.bytes);
     assert.ok(Math.max(request.width, request.height) <= 64, 'request size');
     const stored = inspect(Buffer.from(prepared.data));
