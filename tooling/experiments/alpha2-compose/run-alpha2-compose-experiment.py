@@ -53,7 +53,7 @@ def map_candidates(repo):
   original,candidate=line.split('=');safe_relative(original);safe_relative(candidate)
   if Path(original).name!=original or Path(candidate).name!=candidate or original in rows:raise ValueError('Invalid map basename')
   rows[original]=here/candidate
- if len(rows)!=103:raise ValueError('Reviewed experiment expects exactly 103 explicit ports')
+ if len(rows)!=104:raise ValueError('Reviewed experiment expects exactly 104 explicit ports')
  return rows
 
 def install_patch_view(repo,external):

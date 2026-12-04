@@ -68,10 +68,10 @@ class ExperimentTests(unittest.TestCase):
  def test_no_unsafe_paths(self):
   for value in ('../escape','/absolute'):
    with self.assertRaises(ValueError):e.safe_relative(value)
- def test_map_count_must_be_reviewed103(self):
+ def test_map_count_must_be_reviewed104(self):
   with tempfile.TemporaryDirectory() as d:
    r=Path(d);h=r/'runtime/sources/deepseek-harness/patches-alpha2';h.mkdir(parents=True);(h/'port-map.txt').write_text('one.diff=one-alpha2.diff')
-   with self.assertRaisesRegex(ValueError,'103'):e.map_candidates(r)
+   with self.assertRaisesRegex(ValueError,'104'):e.map_candidates(r)
  def test_experiment_recipe_avoids_bin_links_without_mutating_formal(self):
   original=e.reviewed_fixtures(HERE/'fixtures');changed=e.experiment_contract(original)
   self.assertNotIn('--bin-links=false',original['installation']['arguments']);self.assertEqual(changed['installation']['arguments'][-1],'--bin-links=false')

@@ -101,3 +101,4 @@ companion-screen-image.diff=reviewed-companion-screen-image-after-lookup-alpha2.
 companion-screen-piai-image.diff=reviewed-companion-screen-piai-after-lookup-alpha2.diff
 ohos-attachment-diagnostic.diff=ohos-attachment-diagnostic-alpha2.diff
 zzzzzzzzzz-agent-team-input-recovery.diff=team-owned-acceptance-alpha2.diff
+zzzzzzzzz-prompt-admission.diff=prompt-admission-alpha2.diff
