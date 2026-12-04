@@ -52,7 +52,14 @@ class VersionSourceSelection(unittest.TestCase):
         self.assertEqual(contract['patchPins'], 'runtime/patches/pins-alpha2.json')
         self.assertNotIn('retirementRegistry', contract)
         pins = json.loads((ROOT / 'runtime/patches/pins-alpha2.json').read_text(encoding='utf-8'))
-        self.assertEqual(len(pins['patchSources']['0.2.3-alpha.2']), 103)
+        self.assertEqual(len(pins['patchSources']['0.2.3-alpha.2']), 104)
+        prompt = 'zzzzzzzzz-prompt-admission.diff'
+        source = rtbuild.patch_source_path(pins, str(ROOT / 'runtime/patches'), prompt, '0.2.3-alpha.2')
+        self.assertEqual(Path(source).name, 'prompt-admission-alpha2.diff')
+        self.assertIn('this.hasPromptRequest(agent.session, request.requestId)', Path(source).read_text(encoding='utf-8'))
+        original = Path(rtbuild.patch_source_path(pins, str(ROOT / 'runtime/patches'), prompt, '0.2.2-rc.1'))
+        self.assertEqual(__import__('hashlib').sha256(original.read_bytes().replace(b'\r\n', b'\n')).hexdigest(),
+                         '0c18535ab602c98c332431c07a50271207dc54b9bc77445b9f0157e4e266e2d9')
         self.assertEqual(len(pins['patches']), 266)
         self.assertEqual(len(pins['targetSets']['ohos']), 266)
 

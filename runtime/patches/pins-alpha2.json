@@ -641,8 +641,8 @@
       },
       "0.2.3-alpha.2": {
         "node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js": {
-          "after": "f3c03526f1b8901ab99180610afd0040e37e8c95e975d68b1c4300fbf1e414a0",
-          "before": "620560aa3935d3b5bab0e95eb254d97ba4473d15160c556b7c29de593b1ea2b5"
+          "after": "b4db2391284af30baa07dbf04d1a85b02c0cad6d32743cb9bb55808c460dcbe6",
+          "before": "3cc85fc4cda7a9e1a401d0bcf7a6d44febc6e1d2408f82c0c3e908436b4b5434"
         }
       }
     },
@@ -2085,8 +2085,8 @@
       },
       "0.2.3-alpha.2": {
         "node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js": {
-          "after": "f8f5ecc7d931d8c242febc84a4936b9470213e34e9beb8dcc4282c2b19af3555",
-          "before": "a08cdbf1c24a8164e79b98935c420e214e935591942d014061e6d67dcd1a9b74"
+          "after": "d5a98c644e9b43939cf5757c282db9954aef1a8c69799e9479f42212623dae74",
+          "before": "5627776b84acfaced6de4650e82130965071c0f99ede92056a36e9a829cef03c"
         }
       }
     },
@@ -2099,8 +2099,8 @@
       },
       "0.2.3-alpha.2": {
         "node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js": {
-          "after": "620560aa3935d3b5bab0e95eb254d97ba4473d15160c556b7c29de593b1ea2b5",
-          "before": "f8f5ecc7d931d8c242febc84a4936b9470213e34e9beb8dcc4282c2b19af3555"
+          "after": "3cc85fc4cda7a9e1a401d0bcf7a6d44febc6e1d2408f82c0c3e908436b4b5434",
+          "before": "d5a98c644e9b43939cf5757c282db9954aef1a8c69799e9479f42212623dae74"
         }
       }
     },
@@ -3563,7 +3563,7 @@
       },
       "0.2.3-alpha.2": {
         "node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js": {
-          "after": "be461ae2de20d122024983d38c8be0e6275a5026aeb3c4cb1cf93eae95a79236",
+          "after": "b0f862ae2b4cbc797b3dc2dceeb365ce99312309632330766bc5cddff76415f5",
           "before": "270eaf032ded47cc9f8688fe5090a6385fdd8c098c27b5c97a81b4bc6c223da7"
         }
       }
@@ -4583,8 +4583,8 @@
       },
       "0.2.3-alpha.2": {
         "node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js": {
-          "after": "398b4334775c9d5d2f32fa8592a14d9d19fd6cbf255ae754dee3594565c88340",
-          "before": "be461ae2de20d122024983d38c8be0e6275a5026aeb3c4cb1cf93eae95a79236"
+          "after": "3b216939ff64e63397a5f5816704d9cd09b974a90f89ae12bca7a6a3e54da625",
+          "before": "b0f862ae2b4cbc797b3dc2dceeb365ce99312309632330766bc5cddff76415f5"
         }
       }
     },
@@ -4597,8 +4597,8 @@
       },
       "0.2.3-alpha.2": {
         "node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js": {
-          "after": "a08cdbf1c24a8164e79b98935c420e214e935591942d014061e6d67dcd1a9b74",
-          "before": "398b4334775c9d5d2f32fa8592a14d9d19fd6cbf255ae754dee3594565c88340"
+          "after": "5627776b84acfaced6de4650e82130965071c0f99ede92056a36e9a829cef03c",
+          "before": "3b216939ff64e63397a5f5816704d9cd09b974a90f89ae12bca7a6a3e54da625"
         }
       }
     },
@@ -5852,6 +5852,10 @@
       "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-phone-run-end-live-retry.diff": {
         "path": "runtime/sources/deepseek-harness/patches-alpha2/phone-run-end-live-retry-alpha2.diff",
         "sha256": "4d4c0d7b57c23833c512db18b9fd01014349d68e0b2c0e936bf36cce846303a8"
+      },
+      "zzzzzzzzz-prompt-admission.diff": {
+        "path": "runtime/sources/deepseek-harness/patches-alpha2/prompt-admission-alpha2.diff",
+        "sha256": "3bc5fe29dc86a21e3d9f51e808b78ab923df8f7bdd53ca8de0137273adfa2eca"
       }
     }
   }
