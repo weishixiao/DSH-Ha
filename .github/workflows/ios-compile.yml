@@ -39,6 +39,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check special-trust entitlement policy
+        run: python3 -I -B tooling/ios/tests/tipa-permissions.test.py -v
       - name: Fetch the reviewed successful main runtime and NodeMobile
         env:
           GH_TOKEN: ${{ github.token }}
@@ -674,6 +676,24 @@ jobs:
               if hashlib.sha256(ipa.read(name)).hexdigest() != 'aad4241fc8174e93b9efbee858265576656e2ec1b057f878bed3e18a5b55a799':
                   sys.exit('IPA embedded runtime differs from reviewed input')
           PY
+
+      - name: Sign and verify the special-trust TIPA
+        id: verified-tipa
+        if: ${{ !inputs.regression_only && !cancelled() && steps.verified-ipa.outcome == 'success' }}
+        run: |
+          python3 -I -B tooling/ios/sign-tipa.py \
+            --app "$RUNNER_TEMP/Runner.xcarchive/Products/Applications/Runner.app" \
+            --out "$RUNNER_TEMP/tipa/DSH-Ha.tipa"
+
+      - name: Keep the signed TIPA and embedded permission evidence
+        if: ${{ !inputs.regression_only && !cancelled() && steps.verified-tipa.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-trollstore-tipa
+          path: ${{ runner.temp }}/tipa/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
 
       - name: Keep the unsigned app
         if: ${{ !inputs.regression_only && !cancelled() && steps.verified-ipa.outcome == 'success' }}
