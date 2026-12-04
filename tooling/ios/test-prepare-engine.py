@@ -22,7 +22,7 @@ class PrepareEngineInput(unittest.TestCase):
         rows = [{'path': name, 'size': len(data), 'sha256': hashlib.sha256(data).hexdigest()}
                 for name, data in sorted(files.items())]
         manifest = dict(schema=1, dshVersion='0.2.3-alpha.2', nodeVersion='24.22.3',
-                        runtimeVersion='ios-074ee05b9b77c7658177c49a', files=rows)
+                        runtimeVersion='ios-5ba82383d68dfbfad71325c7', files=rows)
         manifest.update(identity)
         data = io.BytesIO()
         with zipfile.ZipFile(data, 'w') as archive:
@@ -89,7 +89,7 @@ class PrepareEngineInput(unittest.TestCase):
     def test_real_reviewed_zip(self):
         if not REAL_ZIP:
             self.skipTest('pass --runtime-zip for real artifact verification')
-        namespace['verify_runtime'](REAL_ZIP, 'aad4241fc8174e93b9efbee858265576656e2ec1b057f878bed3e18a5b55a799')
+        namespace['verify_runtime'](REAL_ZIP, '16c453f505f32d3b8e5cafd153bb0ab98b9e51e581ff1508b676b1418fbc71b3')
 
 
 REAL_ZIP = None
