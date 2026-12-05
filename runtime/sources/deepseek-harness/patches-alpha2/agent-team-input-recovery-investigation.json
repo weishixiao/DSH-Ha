@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "patch": "zzzzzzzzzz-agent-team-input-recovery.diff",
+  "decision": "pending-manual-review (investigation NOT adopted as retirement evidence; historical record only)",
+  "investigation": {
+    "originalTarget": "node_modules/@deepseek-ai/dsh-experimental-agent-team/lib/index.js (old chain 0.2.2-rc.1)",
+    "patchSemantics": "Preserve child-owned pending input and unadmitted claims across Team recovery: pendingInboxMessages(events) -> recoverableInboxMessages(events) folds agent/inbox/spliced events into next-turn/next-step queues AND tracks removed-but-unsettled messages as 'claimed' (cleared on user/message, turn/end completed/blocked/max-tokens, settledIds, non-canceled outcomes); messageAccepted(events, predicate) -> messageAccepted(events, inheritedEventCount, predicate) restricts user/message acceptance to the child-owned suffix while folding the FULL log; three provisioning call sites updated to pass inheritedEventCount.",
+    "renameMap": {
+      "@deepseek-ai/dsh-experimental-agent-team": "@deepseek-ai/dsh-agent-team (0.2.3-alpha.2, 'Shared task DAG and change waits for subagent trees')",
+      "@deepseek-ai/dsh-experimental-agent-team-profile": "absent from alpha.2 tree",
+      "@deepseek-ai/dsh-experimental-client-ui-agent-team": "renamed to dsh-client-ui-agent-team in alpha.2 tree",
+      "@deepseek-ai/dsh-experimental-tool-agent-team": "renamed to dsh-tool-agent-team in alpha.2 tree"
+    },
+    "evidence": {
+      "oldPackageHasPatchTargets": "published dsh-experimental-agent-team lib/index.js contains pendingInboxMessages (line 265), messageAccepted (line 282), TEAM_PROVISIONING_CONFLICT call sites (622/623, 641, 663) - patch context confirmed",
+      "alpha2PackageIsRewrite": "alpha.2 dsh-agent-team lib/index.js (840 lines) has ZERO matches for pendingInboxMessages, recoverableInboxMessages, messageAccepted, TEAM_PROVISIONING_CONFLICT, 'initial prompt was not durably accepted', spawnTeammate, listMembers, team/member events, provisioning phase",
+      "alpha2RemovedConfigMessage": "agent-team: removed keys 'no longer supported; teammates are subagents, so subagent limits and inbox delivery apply' (TEAM_INVALID_CONFIG)",
+      "alpha2ServiceShape": "registers as 'agentTeams' but only exposes task-board API: setEnabled/isEnabled, tasks create/get/list/update over subagent tree roots; injects agents/sessions/sessionPersistence/sessionProjections/subagents",
+      "semanticsAbsorbedClaimUnproven": "dsh-subagent/lib/index.js interrupt() and sendMessage() carry inbox-delivery language that resembles the original invariants, but resemblance is NOT proof: the original full-log folding, child-owned suffix acceptance, removed-but-unsettled claims, and settlement/cancel recovery semantics are not covered by any reviewed test against the new API",
+      "compositionGapCheck": "composition.json dshRemovePackages has NO experimental/agent-team entry - not a deliberate composition removal (rules out class c)",
+      "noDownstreamPatchDependency": "grep over runtime/patches/*.diff: only this patch references dsh-experimental-agent-team; no later patch consumes recoverableInboxMessages/messageAccepted",
+      "renameAlreadyInUse": "validate-session-deletion.py lines 107-109 adapt the inherited test fixture dsh-experimental-agent-team -> dsh-agent-team (lib/types/projection.js exists in alpha.2)"
+    },
+    "originalFixture": "runtime/tests/support/team-input-recovery-fixture.mjs (464 lines) drives spawnTeammate + cold Lead resume classification against the provisioning subsystem; its API surface does not exist in alpha.2, so the fixture itself is obsolete, not portable"
+  },
+  "whyNotPort": "Porting to dsh-agent-team/lib/index.js is impossible: the provisioning functions the patch rewrites (pendingInboxMessages/messageAccepted and their three call sites) were deleted by the upstream rewrite, so there is no context to anchor a hunk. Whether the semantics survived under the new API is UNPROVEN - resemblance in dsh-subagent inbox delivery is not evidence.",
+  "actionForChain": "NONE from this investigation: it is a historical, NOT-adopted investigation. The retirement registry records this patch as pending-manual-review (verified false, not consumable); the ordered scan keeps reporting it honestly as blocked. Do not remove-or-skip on this document. True retirement requires new-API semantic tests bound to the investigated module hash, or an explicit maintainer decision to retire by intent."
+}

@@ -1,0 +1,21 @@
+--- a/node_modules/@deepseek-ai/dsh-tool-terminal/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-tool-terminal/lib/index.js
+@@ -401,6 +401,7 @@
+ 				const jobs = ctx.get("jobs");
+ 				if (jobs === void 0) throw new ToolContextUnavailableError("background terminal sends require @deepseek-ai/dsh-jobs and @deepseek-ai/dsh-tool-jobs");
+ 				let cancelRequested = false;
++				let cancelForwarded = false;
+ 				let operation;
+ 				return {
+ 					kind: "background",
+@@ -419,8 +420,10 @@
+ 							operation = started;
+ 							return {
+ 								cancel: () => {
++									if (cancelForwarded) return;
+ 									cancelRequested = true;
+ 									started.cancel();
++									cancelForwarded = true;
+ 								},
+ 								done: started.done.then((result) => ({
+ 									status: cancelRequested ? "killed" : "completed",

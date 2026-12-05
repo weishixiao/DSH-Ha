@@ -1,0 +1,55 @@
+--- a/node_modules/@deepseek-ai/dsh-subagent/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-subagent/lib/index.js
+@@ -1962,6 +1962,22 @@
+ 				if (inputs.composition.agentPreset === void 0) await applyChildComposition(childCtx, create?.parent, inputs.composition);
+ 				if (inputs.outputSchema !== void 0) structured = attachStructuredRuntime(childCtx, inputs.outputSchema, () => child.inbox.nextStep.length === 0 && child.inbox.nextTurn.length === 0);
+ 			};
++			/** Fold claimed-but-unsettled child-owned tasks from the full session log. */
++			function recoverableClaimedMessages(events) {
++				const inbox = { "next-turn": [], "next-step": [] };
++				let claimed = [];
++				for (const event of events) {
++					if (event.type === "user/message") { claimed = claimed.filter((entry) => entry.message.id !== event.data.id); continue; }
++					if (event.type === "turn/end") { if (["completed", "blocked", "max-tokens"].includes(event.data.reason?.kind)) claimed = []; continue; }
++					if (event.type !== "agent/inbox/spliced") continue;
++					const splice = event.data;
++					const removed = inbox[splice.target].splice(splice.start, splice.removedCount ?? 0, ...splice.inserted);
++					const settled = new Set([...(splice.settledIds ?? []), ...splice.inserted.map((message) => message.id)]);
++					claimed = claimed.filter((entry) => !settled.has(entry.message.id));
++					if (splice.outcome !== "canceled") claimed.push(...removed.map((message) => ({ message, target: splice.target })));
++				}
++				return claimed;
++			}
+ 			const handle = create === void 0 ? await this.ownerCtx.agents.resume({
+ 				resumeSessionId: childId,
+ 				agentOptions: inputs.agentOptions,
+@@ -1982,6 +1998,29 @@
+ 				signal: inputs.signal,
+ 				setup
+ 			});
++			if (create === void 0) {
++				// Cold resume of a persisted child: claimed-but-unsettled child-owned
++				// tasks (including the agent-message initial delegation) must not be
++				// silently lost. Re-insert each with its ORIGINAL id/source/content so
++				// the durable receipt still points at the same acceptance fact and the
++				// inbox projection is the single recovery point: an already-pending or
++				// settled message is never appended twice, and a canceled/terminal
++				// claim is never revived. Only child-owned suffix inserts count.
++				const inherited = handle.agent.session.inheritedEventCount;
++				const ownInserted = new Set(handle.agent.session.snapshotEvents().slice(inherited).flatMap((event) => event.type === "agent/inbox/spliced" ? event.data.inserted.map((message) => message.id) : []));
++				const settledIds = new Set(handle.agent.session.snapshotEvents().slice(inherited).filter((event) => event.type === "user/message").map((event) => event.data.id));
++				for (const entry of recoverableClaimedMessages(handle.agent.session.snapshotEvents())) {
++					if (!ownInserted.has(entry.message.id) || settledIds.has(entry.message.id)) continue;
++					const queue = entry.target === "next-turn" ? handle.agent.inbox.nextTurn : handle.agent.inbox.nextStep;
++					if (queue.some((message) => message.id === entry.message.id)) continue;
++					handle.agent.session.append("agent/inbox/spliced", {
++						target: entry.target,
++						start: queue.length,
++						removedCount: 0,
++						inserted: [entry.message]
++					});
++				}
++			}
+ 			resource = {
+ 				kind: "local",
+ 				handle,

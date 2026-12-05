@@ -1,0 +1,34 @@
+# Candidate port of piai-google-openai-store.diff to DSH 0.2.3-alpha.2.
+# Upstream changed the developer-role decision: isOpenRouterDeveloperRoleModel is gone
+# and supportsDeveloperRole is now "isOpenAI". The patch only suppresses the optional
+# `store` field for Google's OpenAI endpoint, so keep that change and leave upstream's
+# developer-role logic untouched. The two contexts are rewritten to the alpha.2 text.
+# Not registered in pins.json until the whole alpha.2 chain applies.
+--- a/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js
++++ b/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js
+@@ -1198,6 +1198,18 @@
+     const isNvidia = provider === "nvidia" || baseUrl.includes("integrate.api.nvidia.com");
+     const isAntLing = provider === "ant-ling" || baseUrl.includes("api.ant-ling.com");
+     const isCerebras = provider === "cerebras" || baseUrl.includes("cerebras.ai");
+     const isDeepSeek = provider === "deepseek" || baseUrl.toLowerCase().includes("deepseek.com");
++    // Google's documented OpenAI endpoint rejects the optional store field.
++    // Keep other compatibility defaults and explicit model.compat overrides.
++    let isGoogleOpenAI = false;
++    try {
++        const url = new URL(baseUrl);
++        isGoogleOpenAI = url.protocol === "https:" &&
++            url.hostname === "generativelanguage.googleapis.com" && url.port === "" &&
++            (url.pathname === "/v1beta/openai" || url.pathname === "/v1beta/openai/");
++    }
++    catch {
++        // Leave invalid URL handling to the existing client path.
++    }
+     const isNonStandard = isNvidia ||
+         isCerebras ||
+@@ -1227,5 +1239,5 @@
+     const isOpenAI = provider === "openai" || baseUrl.includes("api.openai.com");
+     const cacheControlFormat = provider === "openrouter" && model.id.startsWith("anthropic/") ? "anthropic" : undefined;
+     return {
+-        supportsStore: !isNonStandard,
++        supportsStore: !isNonStandard && !isGoogleOpenAI,
+         supportsDeveloperRole: isOpenAI,

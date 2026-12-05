@@ -1,0 +1,40 @@
+# Candidate port of cordis-inspect-catalog-on-query.diff to DSH 0.2.3-alpha.2.
+# Same intent: stop importing the api-catalog module eagerly and resolve it on first use.
+# Only the surrounding context changed upstream: alpha.2 added two imports at the top of
+# providers.js and a RUNTIME_OUTPUT block before HOST_EVENTS, so the original hunks no
+# longer matched. Not registered in pins.json until the whole alpha.2 chain applies.
+--- a/node_modules/@deepseek-ai/dsh-tool-cordis/lib/types/providers.js
++++ b/node_modules/@deepseek-ai/dsh-tool-cordis/lib/types/providers.js
+@@ -1,7 +1,6 @@
+ /** First-party Host inspect providers registered by the Cordis tool package. */
+ import { getDshRuntimeVersion } from '@deepseek-ai/dsh-app-boot';
+ import { InspectError } from '@deepseek-ai/dsh-cordis-host-runner';
+-import { EVENT_API, queryEventApi, queryServiceApi } from "./api-catalog.js";
+ import { queryLiveConfig } from "./config.js";
+ const EMPTY_INPUT = { type: 'object', properties: {}, additionalProperties: false };
+ const ANY_OUTPUT = { description: 'JSON data owned by this inspect provider.' };
+@@ -26,7 +25,7 @@
+ const CONFIG_OUTPUT = {
+     description: 'One directory page of live entries with patch ids, Config status, total, and nextOffset, or one entry\'s projected JSON Schema with shared definitions, omission acceptance, and projection limitations.',
+ };
+ const RUNTIME_OUTPUT = {
+     description: 'Object whose version field is the exact running DSH version.',
+ };
+-const HOST_EVENTS = EVENT_API.filter(event => !event.name.startsWith('cordis/'));
++let hostEvents;
+@@ -33,6 +32,13 @@
+  */
+ export function hostInspectProviders(ctx) {
+     return [
+-        registration('Service', 'Progressive Host Service discovery: compact capability/signature directory, then one exact coding contract.', 'listService', input => queryServiceApi(readExact(input, 'service')), SERVICE_INPUT, SERVICE_OUTPUT),
+-        registration('Event', 'Progressive Host Event discovery: compact listener directory, then one exact event contract.', 'listEvents', input => queryEventApi(readExact(input, 'event'), HOST_EVENTS), EVENT_INPUT, EVENT_OUTPUT),
++        registration('Service', 'Progressive Host Service discovery: compact capability/signature directory, then one exact coding contract.', 'listService', async input => {
++            const catalog = await import('./api-catalog.js');
++            return catalog.queryServiceApi(readExact(input, 'service'));
++        }, SERVICE_INPUT, SERVICE_OUTPUT),
++        registration('Event', 'Progressive Host Event discovery: compact listener directory, then one exact event contract.', 'listEvents', async input => {
++            const catalog = await import('./api-catalog.js');
++            hostEvents ??= catalog.EVENT_API.filter(event => !event.name.startsWith('cordis/'));
++            return catalog.queryEventApi(readExact(input, 'event'), hostEvents);
++        }, EVENT_INPUT, EVENT_OUTPUT),
+         registration('Config', 'Progressive live plugin Config discovery: paged entry directory with schema status, then one entry\'s exact JSON Schema.', 'listConfigs', input => queryLiveConfig(ctx, input), CONFIG_INPUT, CONFIG_OUTPUT),

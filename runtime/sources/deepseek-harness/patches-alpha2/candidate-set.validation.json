@@ -1,0 +1,153 @@
+{
+  "schema": 1,
+  "status": "linux-validation-pending",
+  "platform": "win32",
+  "node": "v26.13.1",
+  "sourceSha256": "502aef27d684159e33a7c8c75a7815942a26ab64f375d0d164e6a28a01c2496f",
+  "manifestSha256": "c076eddeba8dad40a957bd018e28a2279befba1153ce5537ddb18e18959ca5f3",
+  "originalPrefixTreeSha256": "d74a4cb414539c547b854c1505d9afd7b678169cbb9a79611276237abacfb376",
+  "finalTargets": {
+    "node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js": "580326a6b51ba2dbcdf32d744ef15a0fbc59b35f8ca9ff87125202727413e3f3",
+    "node_modules/@deepseek-ai/dsh-atomic-write/lib/index.js": "6d8082578bf01e68be52ed8005672063130f7cf5a5dd7a8f2818d35db1a35a9f",
+    "node_modules/@deepseek-ai/dsh-session-query/lib/index.js": "90061eea1f09d58eb839e8da028d1c18af21a230fc145c811393fe33c21bd36c",
+    "node_modules/@deepseek-ai/dsh-tools/lib/pipeline.js": "bcedb0f90e862a4686acad514fa73f617e922306d4b3a194b4fb2f8320f75636",
+    "node_modules/@deepseek-ai/dsh-tool-executor-ptc/lib/_chunks/ptc-calls-B2yhcs6M.js": "1b12b8286fb8c0852ab637ebcec1b5b51fc60976af76e0c46aa6d16a174f06ab",
+    "node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js": "a9d2d8be05e8bd1d0a1fecf39861ffe50ab092a4019267c8130ab2f4645bb1eb",
+    "node_modules/@deepseek-ai/dsh-tools/lib/types/contracts.d.ts": "8cead75ff16604715f86b07c83e4ca94a664d126f3dc61aa82b31dcd5a7f0eb1",
+    "node_modules/@deepseek-ai/dsh-mcp-client/lib/types/index.d.ts": "d2123245e128c0c4f738c6da200c8faa8f60ad7a837ff5ec48efabb9c540933f"
+  },
+  "checks": [
+    {
+      "name": "jsonl",
+      "status": "passed",
+      "command": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "runtime/tests/jsonl-root-check-retry.test.mjs",
+        "runtime/tests/jsonl-header-first-read.test.mjs",
+        "runtime/sources/deepseek-harness/patches-alpha2/jsonl-header-boundaries.test.mjs",
+        "runtime/tests/jsonl-decoder-stream-buffer.test.mjs",
+        "runtime/sources/deepseek-harness/patches-alpha2/jsonl-decoder-boundaries.test.mjs",
+        "runtime/tests/jsonl-frozen-live-event.test.mjs",
+        "runtime/sources/deepseek-harness/patches-alpha2/jsonl-frozen-boundaries.test.mjs"
+      ],
+      "returnCode": 0,
+      "counts": {
+        "tests": 18,
+        "pass": 18,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "output": "TAP version 13\n# Subtest: decoder assembles header output larger than 1 MiB without dropping bytes\nok 1 - decoder assembles header output larger than 1 MiB without dropping bytes\n  ---\n  duration_ms: 329.4209\n  type: 'test'\n  ...\n# Subtest: decoder rejects checksum-corrupt complete frame\nok 2 - decoder rejects checksum-corrupt complete frame\n  ---\n  duration_ms: 6.8501\n  type: 'test'\n  ...\n# Subtest: torn final frame retains complete preceding header\nok 3 - torn final frame retains complete preceding header\n  ---\n  duration_ms: 6.9258\n  type: 'test'\n  ...\n# Subtest: decode cancellation closes native stream and preserves original abort reason\nok 4 - decode cancellation closes native stream and preserves original abort reason\n  ---\n  duration_ms: 4.7539\n  type: 'test'\n  ...\n# Subtest: none: published event ownership stays detached, frozen and durable\nok 5 - none: published event ownership stays detached, frozen and durable\n  ---\n  duration_ms: 44.2214\n  type: 'test'\n  ...\n# Subtest: zstd: published event ownership stays detached, frozen and durable\nok 6 - zstd: published event ownership stays detached, frozen and durable\n  ---\n  duration_ms: 22.3517\n  type: 'test'\n  ...\n# Subtest: multi-chunk header survives reused read buffer and ignores corrupt event tail\nok 7 - multi-chunk header survives reused read buffer and ignores corrupt event tail\n  ---\n  duration_ms: 47.4952\n  type: 'test'\n  ...\n# Subtest: cancellation after second physical header read propagates original reason and closes handle\nok 8 - cancellation after second physical header read propagates original reason and closes handle\n  ---\n  duration_ms: 23.1209\n  type: 'test'\n  ...\n# Subtest: truncated multi-chunk header is omitted from discovery and targeted open rejects\nok 9 - truncated multi-chunk header is omitted from discovery and targeted open rejects\n  ---\n  duration_ms: 14.6335\n  type: 'test'\n  ...\n# Subtest: cold opening a Zstandard session uses at most one 1 MiB decoder output buffer\nok 10 - cold opening a Zstandard session uses at most one 1 MiB decoder output buffer\n  ---\n  duration_ms: 125.8145\n  type: 'test'\n  ...\n# Subtest: JSONL 入队复用 Session 已冻结的核心事件和插件记录\nok 11 - JSONL 入队复用 Session 已冻结的核心事件和插件记录\n  ---\n  duration_ms: 143.2028\n  type: 'test'\n  ...\n# Subtest: listing a complete Zstandard header in the first file read avoids copying that read\nok 12 - listing a complete Zstandard header in the first file read avoids copying that read\n  ---\n  duration_ms: 106.4453\n  type: 'test'\n  ...\n# Subtest: none: one failed root scan does not poison a later explicit create\nok 13 - none: one failed root scan does not poison a later explicit create\n  ---\n  duration_ms: 36.0686\n  type: 'test'\n  ...\n# Subtest: zstd: one failed root scan does not poison a later explicit create\nok 14 - zstd: one failed root scan does not poison a later explicit create\n  ---\n  duration_ms: 15.4675\n  type: 'test'\n  ...\n# Subtest: each failed explicit operation propagates its own current I/O error\nok 15 - each failed explicit operation propagates its own current I/O error\n  ---\n  duration_ms: 2.8292\n  type: 'test'\n  ...\n# Subtest: successful root validation remains memoized for pending-session stat\nok 16 - successful root validation remains memoized for pending-session stat\n  ---\n  duration_ms: 3.3421\n  type: 'test'\n  ...\n# Subtest: concurrent callers share the failed scan and a later caller can retry\nok 17 - concurrent callers share the failed scan and a later caller can retry\n  ---\n  duration_ms: 3.0141\n  type: 'test'\n  ...\n# Subtest: persistent opposite-encoding artifacts still reject every explicit check\nok 18 - persistent opposite-encoding artifacts still reject every explicit check\n  ---\n  duration_ms: 12.4898\n  type: 'test'\n  ...\n1..18\n# tests 18\n# suites 0\n# pass 18\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 534.8651\n",
+      "outputSha256": "8735515f5adfdf9fc3b271fdca8a538a3c0965fb4ec93fe78caefc7ad49f214b"
+    },
+    {
+      "name": "atomic-deterministic",
+      "status": "passed",
+      "command": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "runtime/sources/deepseek-harness/patches-alpha2/atomic-claim-boundaries.test.mjs"
+      ],
+      "returnCode": 0,
+      "counts": {
+        "tests": 6,
+        "pass": 6,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "output": "TAP version 13\n# Subtest: write failure removes acquired claim, closes descriptor and retains original error\nok 1 - write failure removes acquired claim, closes descriptor and retains original error\n  ---\n  duration_ms: 8.1454\n  type: 'test'\n  ...\n# Subtest: close failure removes acquired claim, closes descriptor and retains original error\nok 2 - close failure removes acquired claim, closes descriptor and retains original error\n  ---\n  duration_ms: 2.349\n  type: 'test'\n  ...\n# Subtest: write error identity survives simultaneous close and rm failures with explicit diagnostics\nok 3 - write error identity survives simultaneous close and rm failures with explicit diagnostics\n  ---\n  duration_ms: 3.13\n  type: 'test'\n  ...\n# Subtest: EEXIST before claim acquisition never removes another claimant\nok 4 - EEXIST before claim acquisition never removes another claimant\n  ---\n  duration_ms: 2.5702\n  type: 'test'\n  ...\n# Subtest: EPERM before claim acquisition never removes another claimant\nok 5 - EPERM before claim acquisition never removes another claimant\n  ---\n  duration_ms: 2.0173\n  type: 'test'\n  ...\n# Subtest: ordinary takeover closes its claim descriptor and later writer recovers after a write failure\nok 6 - ordinary takeover closes its claim descriptor and later writer recovers after a write failure\n  ---\n  duration_ms: 2.9699\n  type: 'test'\n  ...\n1..6\n# tests 6\n# suites 0\n# pass 6\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 82.7737\n",
+      "outputSha256": "3636b25085993949dd29b0b01352451b3b3dbab5546a25b4d93813863baab78a"
+    },
+    {
+      "name": "atomic-original",
+      "status": "linux-validation-pending",
+      "command": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "runtime/tests/atomic-claim-write-failure.test.mjs"
+      ],
+      "returnCode": 1,
+      "counts": {
+        "tests": 7,
+        "pass": 4,
+        "fail": 1,
+        "skipped": 2,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "output": "TAP version 13\n# Subtest: EFBIG writing a newly acquired claim removes only that claim and retains the dead lock\nok 1 - EFBIG writing a newly acquired claim removes only that claim and retains the dead lock # SKIP real RLIMIT_FSIZE/SIGXFSZ requires Linux\n  ---\n  duration_ms: 0.5671\n  type: 'test'\n  ...\n# Subtest: a later unlimited writer can recover after actual claim write failure\nok 2 - a later unlimited writer can recover after actual claim write failure # SKIP real RLIMIT_FSIZE/SIGXFSZ requires Linux\n  ---\n  duration_ms: 0.0838\n  type: 'test'\n  ...\n# Subtest: a live claimant keeps its existing claim and the old lock while another contender is refused\nok 3 - a live claimant keeps its existing claim and the old lock while another contender is refused\n  ---\n  duration_ms: 88.6957\n  type: 'test'\n  ...\n# Subtest: a previously killed claimant is still not automatically reclaimed\nok 4 - a previously killed claimant is still not automatically reclaimed\n  ---\n  duration_ms: 83.5667\n  type: 'test'\n  ...\n# Subtest: an existing empty legacy claim is not deleted by an unsuccessful exclusive open\nok 5 - an existing empty legacy claim is not deleted by an unsuccessful exclusive open\n  ---\n  duration_ms: 41.8728\n  type: 'test'\n  ...\n# Subtest: normal dead-holder takeover preserves result, mode, release, and the operation error identity\nnot ok 6 - normal dead-holder takeover preserves result, mode, release, and the operation error identity\n  ---\n  duration_ms: 57.3456\n  type: 'test'\n  location: 'E:\\\\dsh-Go-main\\\\dsh-Go-main\\\\runtime\\\\tests\\\\atomic-claim-write-failure.test.mjs:122:1'\n  failureType: 'testCodeFailure'\n  error: |-\n    The validation function is expected to return \"true\". Received false\n    \n    Caught error:\n    \n    AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n    \n    438 !== 384\n    \n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  stack: |-\n    async TestContext.<anonymous> (file:///E:/dsh-Go-main/dsh-Go-main/runtime/tests/atomic-claim-write-failure.test.mjs:125:3)\n    async Test.run (node:internal/test_runner/test:1409:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)\n  ...\n# Subtest: a live main lock never enters claim acquisition\nok 7 - a live main lock never enters claim acquisition\n  ---\n  duration_ms: 45.448\n  type: 'test'\n  ...\n1..7\n# tests 7\n# suites 0\n# pass 4\n# fail 1\n# cancelled 0\n# skipped 2\n# todo 0\n# duration_ms 391.2173\n",
+      "outputSha256": "76f5ee04c965c2853e1ba29a532ca28caa7d688e4ed50719ecd1f8b553defbd8"
+    },
+    {
+      "name": "membership",
+      "status": "passed",
+      "command": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "runtime/sources/deepseek-harness/patches-alpha2/session-id-membership.test.mjs"
+      ],
+      "returnCode": 0,
+      "counts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "output": "TAP version 13\n# Subtest: empty, singleton and duplicate id filters preserve record order and identity\nok 1 - empty, singleton and duplicate id filters preserve record order and identity\n  ---\n  duration_ms: 1.0446\n  type: 'test'\n  ...\n# Subtest: materialized filter owns caller array across mutation and repeated evaluations\nok 2 - materialized filter owns caller array across mutation and repeated evaluations\n  ---\n  duration_ms: 0.2138\n  type: 'test'\n  ...\n# Subtest: ANDed filters and empty records retain existing behavior\nok 3 - ANDed filters and empty records retain existing behavior\n  ---\n  duration_ms: 0.1418\n  type: 'test'\n  ...\n# Subtest: large id clause uses one Set and one has per record without array includes\nok 4 - large id clause uses one Set and one has per record without array includes\n  ---\n  duration_ms: 4.598\n  type: 'test'\n  ...\n1..4\n# tests 4\n# suites 0\n# pass 4\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 152.7047\n",
+      "outputSha256": "ae7e2a8c72c9061fe100bd04ad8e4ea0b63dd6641b28b7a963241d2becf8ad02"
+    },
+    {
+      "name": "phone-caller",
+      "status": "passed",
+      "command": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "runtime/sources/deepseek-harness/patches-alpha2/phone-caller.test.mjs"
+      ],
+      "returnCode": 0,
+      "counts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "output": "TAP version 13\n# Subtest: shared MCP client keeps two Agents and each turn separate, arguments cannot replace caller\nok 1 - shared MCP client keeps two Agents and each turn separate, arguments cannot replace caller\n  ---\n  duration_ms: 279.6669\n  type: 'test'\n  ...\n# Subtest: a delayed call keeps its admitted turn while a later turn completes\nok 2 - a delayed call keeps its admitted turn while a later turn completes\n  ---\n  duration_ms: 95.6818\n  type: 'test'\n  ...\n# Subtest: PTC inherits the outer caller through the real nested binding, with its own cancellation signal\nok 3 - PTC inherits the outer caller through the real nested binding, with its own cancellation signal\n  ---\n  duration_ms: 97.8011\n  type: 'test'\n  ...\n# Subtest: no host Agent/log, no opt-in, or old server capability preserves legacy wire\nok 4 - no host Agent/log, no opt-in, or old server capability preserves legacy wire\n  ---\n  duration_ms: 281.3816\n  type: 'test'\n  ...\n1..4\n# tests 4\n# suites 0\n# pass 4\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 867.4064\n",
+      "outputSha256": "b31b28f7ef326830582710298f76f343b2eca84499f02cc7f876d917b0bbe47b"
+    },
+    {
+      "name": "ios-api",
+      "status": "passed",
+      "command": [
+        "node",
+        "--test",
+        "--test-reporter=tap",
+        "runtime/sources/deepseek-harness/patches-alpha2/ios-phone-api.test.mjs"
+      ],
+      "returnCode": 0,
+      "counts": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "skipped": 0,
+        "cancelled": 0,
+        "todo": 0
+      },
+      "output": "TAP version 13\n# Subtest: real alpha2 MCP definitions register every current iOS tool and dispose exactly\nok 1 - real alpha2 MCP definitions register every current iOS tool and dispose exactly\n  ---\n  duration_ms: 33.1801\n  type: 'test'\n  ...\n# Subtest: real alpha2 executor preserves phone and root results and session/call ownership\nok 2 - real alpha2 executor preserves phone and root results and session/call ownership\n  ---\n  duration_ms: 43.9743\n  type: 'test'\n  ...\n# Subtest: alpha2 MCP isError becomes execution failure, including root nonzero exit\nok 3 - alpha2 MCP isError becomes execution failure, including root nonzero exit\n  ---\n  duration_ms: 16.27\n  type: 'test'\n  ...\n# Subtest: alpha2 execution cancellation and missing owner never obtain a native result\nok 4 - alpha2 execution cancellation and missing owner never obtain a native result\n  ---\n  duration_ms: 9.3599\n  type: 'test'\n  ...\n1..4\n# tests 4\n# suites 0\n# pass 4\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 321.9509\n",
+      "outputSha256": "8c38462d492c6ce470f762b81fe77ffb008172fd9a3d8c55613ef8aa193907ab"
+    }
+  ]
+}

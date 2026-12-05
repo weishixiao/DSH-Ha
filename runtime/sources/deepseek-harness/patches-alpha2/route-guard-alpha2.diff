@@ -1,0 +1,77 @@
+--- a/node_modules/@deepseek-ai/dsh-host-webserver/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-host-webserver/lib/index.js
+@@ -472,7 +472,8 @@
+ 			/* v8 ignore next -- `?? '/'` arm: node:http always sets url on server
+ 			requests; the field is only optional on the client-side IncomingMessage type */
+ 			const target = new URL(req.url ?? "/", "http://x");
+-			const responder = this.responderFor(target.pathname);
++			const route = this.match(target.pathname);
++			const responder = route ?? this.fallback;
+ 			if (responder === void 0) {
+ 				res.writeHead(404);
+ 				res.end();
+@@ -498,10 +499,14 @@
+ 					signal: abort.signal,
+ 					socket: req.socket
+ 				};
+-				const admission = this.authorize(request, responder.auth);
++				const admission = route === void 0 ? this.authorize(request, responder.auth)
++					: await this.dshGoRouteRejection(route.kind, route.path, request, responder.auth);
+ 				if (abort.signal.aborted || request.socket?.destroyed) return;
+ 				if (admission.kind === "deny") {
+-					res.writeHead(admission.status, { "Cache-Control": "no-store" });
++					res.writeHead(admission.status, {
++						"Cache-Control": "no-store",
++						...route !== void 0 && !WebServer.dshGoOpenRoutes.has(`${route.kind} ${route.path}`) ? { "x-dsh-go-guard": "reject" } : {}
++					});
+ 					res.end(admission.status === 401 ? "unauthorized" : admission.status === 503 ? "authentication unavailable" : "forbidden");
+ 					return;
+ 				}
+@@ -551,7 +556,7 @@
+ 					});
+ 				});
+ 			}
+-			this.server.on("upgrade", (req, socket, head) => {
++			this.server.on("upgrade", async (req, socket, head) => {
+ 				const onError = (error) => {
+ 					this.ctx.logger.warn(error);
+ 					socket.destroy();
+@@ -582,7 +587,7 @@
+ 					abort.abort();
+ 				});
+ 				try {
+-					const admission = this.authorize({
++					const admission = await this.dshGoRouteRejection("upgrade", target.pathname, {
+ 						headers: req.headers,
+ 						method: req.method,
+ 						url: target,
+@@ -598,7 +603,7 @@
+ 							503: "Service Unavailable"
+ 						}[admission.status];
+ 						const body = reason.toLowerCase();
+-						socket.end(`HTTP/1.1 ${String(admission.status)} ${reason}\r\nConnection: close\r\nCache-Control: no-store\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ${String(Buffer.byteLength(body))}\r\n\r\n${body}`);
++						socket.end(`HTTP/1.1 ${String(admission.status)} ${reason}\r\nConnection: close\r\nX-Dsh-Go-Guard: reject\r\nCache-Control: no-store\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ${String(Buffer.byteLength(body))}\r\n\r\n${body}`);
+ 						return;
+ 					}
+ 					const dispatch = async () => {
+@@ -643,6 +648,20 @@
+ 			};
+ 		}, "webServer.listen");
+ 	}
++	/** Named routes retain the mobile guard while admission stays owned by WebServer.
++	* The open exchanges keep their upstream policy. All other named routes require
++	* an authenticated Peer; an explicit upstream deny remains a deny.
++	*/
++	static dshGoOpenRoutes = new Set(["exact /connect", "exact /oauth/callback"]);
++	async dshGoRouteRejection(kind, path, request, auth) {
++		if (WebServer.dshGoOpenRoutes.has(`${kind} ${path}`)) return this.authorize(request, auth);
++		for (let waited = 0; this.ctx.get("connection") === void 0 && waited < 5e3 && !request.signal.aborted; waited += 50) {
++			await new Promise((resolve) => setTimeout(resolve, 50));
++		}
++		if (this.ctx.get("connection") === void 0) return { kind: "deny", status: 503 };
++		const policy = this.authPolicy(auth, request);
++		return this.authorize(request, policy === "deny" ? policy : "required");
++	}
+ 	/**
+ 	* The responder for one request path, shared by HTTP requests and
+ 	* {@link readResource}: the matched named route, otherwise the fallback.

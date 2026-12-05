@@ -1,0 +1,11 @@
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js
+@@ -1249,7 +1249,7 @@
+ 		}
+ 		try {
+ 			await current.wire.run(() => generation.request({method:"dsh-go/phone-run-end",params:{v:1,sessionId,runId,completion}},
+-				specTypeSchemas.EmptyResultSchema, {timeout:config.toolCallTimeoutMs}));
++				specTypeSchemas.EmptyResult, {timeout:config.toolCallTimeoutMs}));
+ 		} catch {
+ 			ctx.logger.warn(`${label}: phone run end unacknowledged; launch retirement is required for cleanup`);
+ 		}

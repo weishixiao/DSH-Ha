@@ -4,11 +4,18 @@ name: Engine source build
 
 on:
   workflow_dispatch:
+    inputs:
+      migration_report:
+        description: Also report the iOS seam and composition gates for this prefix
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
       - 'runtime/sources/**'
+      - 'runtime/provider-discovery/**'
       - 'runtime/lib/engine_source.py'
+      - 'runtime/lib/engine_patch_decisions.py'
       - '.github/workflows/engine-source.yml'
 
 permissions:
@@ -67,6 +74,32 @@ jobs:
           PY
           tar -C "$RUNNER_TEMP/engine-source-prefix" -czf "$RUNNER_TEMP/engine-source-prefix-linux-x64.tar.gz" .
 
+      - name: Prepare reproducible provider headers and validate generated codecs
+        run: |
+          prefix="$RUNNER_TEMP/provider-lock-prefix"
+          mkdir -p "$prefix"
+          cp runtime/locks/dsh-0.2.3-alpha.2/package{,-lock}.json "$prefix/"
+          (cd "$prefix" && npm ci --ignore-scripts --include=optional --no-audit --no-fund)
+          npm_cli="$(realpath "$(command -v npm)")"
+          python3 -I -B runtime/provider-discovery/prepare-ci.py \
+            --repo "$GITHUB_WORKSPACE" --prefix "$prefix" \
+            --node "$(command -v node)" --npm-cli "$npm_cli" \
+            --work "$RUNNER_TEMP/provider-generation"
+          python3 -I -B runtime/provider-discovery/validate-ci.py \
+            --repo "$GITHUB_WORKSPACE" --prefix "$prefix" --node "$(command -v node)" \
+            --receipt "$RUNNER_TEMP/provider-generation/generation-receipt.json" \
+            --report "$RUNNER_TEMP/provider-behavior.json" --work-dir "$RUNNER_TEMP/provider-behavior-work"
+      - name: Keep provider generation and behavior evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: provider-generation-and-behavior
+          path: |
+            ${{ runner.temp }}/provider-generation/generation-receipt.json
+            ${{ runner.temp }}/provider-generation/logs/
+            ${{ runner.temp }}/provider-behavior.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Validate the isolated alpha JSONL candidate against the built Linux prefix
         run: |
           python3 -B runtime/sources/deepseek-harness/patches-alpha2/validate-jsonl-frozen.py \
@@ -77,12 +110,602 @@ jobs:
           python3 -B runtime/sources/deepseek-harness/patches-alpha2/validate-atomic-claim.py \
             --node "$(command -v node)" --prefix "$RUNNER_TEMP/engine-source-prefix"
 
+      - name: Validate the isolated session ID membership candidate
+        run: |
+          python3 -B runtime/sources/deepseek-harness/patches-alpha2/validate-session-id-membership.py \
+            --node "$(command -v node)" --prefix "$RUNNER_TEMP/engine-source-prefix"
+
+      - name: Validate managed stdio phone caller propagation
+        run: |
+          python3 -B runtime/sources/deepseek-harness/patches-alpha2/validate-phone-caller.py \
+            --node "$(command -v node)" --prefix "$RUNNER_TEMP/engine-source-prefix"
+
+      - name: Exercise current iOS phone and root plugins against alpha engine APIs
+        env:
+          DSH_PREFIX: ${{ runner.temp }}/engine-source-prefix
+        run: node --test runtime/sources/deepseek-harness/patches-alpha2/ios-phone-api.test.mjs
+
+      - name: Validate all seven candidates together without changing the source prefix
+        run: |
+          python3 -B runtime/sources/deepseek-harness/patches-alpha2/validate-candidate-set.py \
+            --node "$(command -v node)" --prefix "$RUNNER_TEMP/engine-source-prefix" \
+            --report "$RUNNER_TEMP/candidate-set-validation.json"
+      - name: Keep joint candidate regression evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: engine-source-joint-candidates
+          path: ${{ runner.temp }}/candidate-set-validation.json
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Keep mobile compatibility findings even if the source build fails
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: engine-source-mobile-compatibility
-          path: ${{ runner.temp }}/mobile-compatibility.json
+          path: |
+            ${{ runner.temp }}/mobile-compatibility.json
+            ${{ runner.temp }}/engine-source-work/mobile-patch-decisions.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Report the iOS seam and composition gates
+        if: inputs.migration_report
+        continue-on-error: true
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/check-ios-seams.py \
+            --tree "$RUNNER_TEMP/engine-source-prefix" \
+            --report "$RUNNER_TEMP/ios-seams.json" || echo "seam gaps recorded"
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/check-composition-inputs.py \
+            --prefix "$RUNNER_TEMP/engine-source-prefix" \
+            --version "$(python3 -c 'import json,sys; print(json.load(open("runtime/sources/deepseek-harness/source.json"))["version"])')" \
+            --node-version "$NODE_VERSION" \
+            --report "$RUNNER_TEMP/composition-inputs.json" || echo "composition blockers recorded"
+          python3 - "$RUNNER_TEMP/ios-seams.json" "$RUNNER_TEMP/composition-inputs.json" <<'PY'
+          import json, sys
+          for path in sys.argv[1:]:
+              document = json.load(open(path, encoding='utf-8'))
+              print(path.rsplit('/', 1)[-1], json.dumps(document['summary'], sort_keys=True))
+          PY
+      - name: Assess the patch series on the tree the composition installs
+        if: inputs.migration_report
+        continue-on-error: true
+        run: |
+          version="$(python3 -c 'import json; print(json.load(open("runtime/sources/deepseek-harness/source.json"))["version"])')"
+          lock="runtime/locks/dsh-$version"
+          # compose installs this lock, and the package resolver it uses is not the
+          # one engine_source builds with, so patch replay has to be measured here.
+          mkdir -p "$RUNNER_TEMP/lock-prefix"
+          cp "$lock/package.json" "$lock/package-lock.json" "$RUNNER_TEMP/lock-prefix/"
+          ( cd "$RUNNER_TEMP/lock-prefix" && npm ci --ignore-scripts --omit=optional --include=dev \
+              --install-strategy=hoisted --install-links=true --no-audit --no-fund )
+          # npm links executable shims under node_modules/.bin; the prefix digest
+          # refuses any symlink, and the patch series only touches package files,
+          # so drop the shim links instead of relaxing that check.
+          find "$RUNNER_TEMP/lock-prefix" -type l -print -delete | sed 's/^/removed symlink /'
+          python3 -I -B runtime/lib/engine_source.py assess \
+            --prefix "$RUNNER_TEMP/lock-prefix" --out "$RUNNER_TEMP/lock-assessment.json"
+          test -f "$RUNNER_TEMP/lock-assessment.json"
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/list-patch-drift.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --report "$RUNNER_TEMP/patch-drift.json" \
+            || echo "patch drift recorded"
+          test -f "$RUNNER_TEMP/patch-drift.json"
+          python3 - "$RUNNER_TEMP/lock-assessment.json" <<'PY'
+          import json, sys
+          document = json.load(open(sys.argv[1], encoding='utf-8'))
+          counts = {}
+          for row in document['patches']:
+              counts[row['status']] = counts.get(row['status'], 0) + 1
+          print('lock-tree patch status', json.dumps(counts, sort_keys=True))
+          PY
+      - name: Validate alpha.2 route admission on the lock tree
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-route-guard.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/route-guard-alpha2-validation.json"
+      - name: Validate alpha.2 HMR cancelled-follower cleanup
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-hmr-closed-response.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/hmr-alpha2-validation.json"
+      - name: Validate alpha.2 client manifest and mobile newline ports
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-client-ports.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/client-ports-alpha2-validation.json"
+      - name: Validate alpha.2 Direct runtime boundary ports
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-direct-runtime.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/direct-runtime-alpha2-validation.json"
+      - name: Validate alpha.2 ConfigEditor path preflight
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-config-editor-path.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/config-editor-alpha2-validation.json"
+      - name: Validate alpha.2 cold-title cache refresh
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-title-cache-refresh.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/title-cache-alpha2-validation.json"
+      - name: Validate alpha.2 plugin config ownership and JSON503
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-plugin-config-readability.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/readability-alpha2-validation.json"
+      - name: Validate alpha.2 atomic claim port on the lock tree
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-atomic-claim.py \
+            --lock-tree --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/atomic-lock-alpha2-validation.json"
+      - name: Validate alpha.2 public bundle membership
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-bundle-membership.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/membership-alpha2-validation.json"
+      - name: Validate alpha.2 glob metadata retention
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-glob-card-retention.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/glob-alpha2-validation.json"
+      - name: Validate alpha.2 input recovery and durable receipts
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-input-recovery.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/input-recovery-alpha2-validation.json"
+      - name: Validate alpha.2 workspace grant paths
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-workspace-grant-paths.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/workspace-grant-alpha2-validation.json"
+      - name: Validate alpha.2 deletion lifecycle and writer leases
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-session-deletion.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/deletion-alpha2-validation.json"
+      - name: Validate alpha.2 MCP resource scope lookup on the lock tree
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-mcp-resource-lookup.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/mcp-lookup-alpha2-validation.json"
+      - name: Record and validate lock-tree upstream-satisfied evidence
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-lock-upstream.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --record --evidence "$RUNNER_TEMP/lock-upstream-decisions.json"
+      - name: Validate alpha.2 pi-ai developer-tool memoized lookup on the lock tree
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-piai-developer-tools.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/piai-devtools-alpha2-validation.json"
+      - name: Validate alpha.2 plugin list index and metadata inventory on the lock tree
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-plugin-list-index.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/plugin-list-index-alpha2-validation.json"
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-plugin-manager-metadata-inventory.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/metadata-inventory-alpha2-validation.json"
+      - name: Validate alpha.2 developer header lookup and session event admission on the lock tree
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-developer-header-lookup.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/developer-header-alpha2-validation.json"
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-session-event-admission.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/session-event-admission-alpha2-validation.json"
+      - name: Validate alpha.2 plugin pnpm log write path on the lock tree
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-plugin-manager-log-write-all.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/log-write-all-alpha2-validation.json"
+      - name: Validate alpha.2 model defaults and schedule authorization behavior
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-model-defaults.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/model-defaults-alpha2-validation.json"
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-schedule-authorization.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/schedule-authorization-alpha2-validation.json"
+      - name: Verify the retirement registry prototype and rejected evidence
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-retirement.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --record --evidence "$RUNNER_TEMP/retirement-decisions.json"
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-retirement.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --verify \
+            --evidence "$RUNNER_TEMP/retirement-decisions.json"
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test-retirement-negatives.py \
+            --prefix "$RUNNER_TEMP/lock-prefix"
+      - name: Validate reviewed UI ports against strict predecessor states
+        if: inputs.migration_report
+        run: |
+          REVIEWED_UI_NODE="$(command -v node)" python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_ui.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-ui.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-ui-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-ui-validation-work"
+      - name: Validate reviewed MCP ESM CJS and workspace modules
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_ohos.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-ohos.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-ohos-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-ohos-validation-work"
+      - name: Validate terminal cancellation with strict three-arm controls
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_terminal.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-terminal.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-terminal-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-terminal-work"
+      - name: Validate terminal readiness against forward and backward wall-clock jumps
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_terminal_clock.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-terminal-clock.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-terminal-clock-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-terminal-clock-work"
+      - name: Validate Web Search refused-write and retry contracts
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_web_search.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-web-search.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-web-search-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-web-search-work"
+      - name: Validate plan-mode memory boundary contracts (not persistence)
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_plan_mode.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-plan-mode.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-plan-memory-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-plan-memory-work"
+      - name: Validate attachment publication with filesystem fault controls
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_attachment.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-attachment.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-attachment-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-attachment-work"
+      - name: Validate PM update selection and precondition methods
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_pm_update.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-pm-update.py \
+            --case all --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-pm-update-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-pm-update-work"
+      - name: Validate reviewed LLM text preabort and attachment errors
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_llm_small.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-llm-small.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --predecessor-map "$GITHUB_WORKSPACE/runtime/sources/deepseek-harness/patches-alpha2/port-map.txt" \
+            --text-candidate "$GITHUB_WORKSPACE/runtime/sources/deepseek-harness/patches-alpha2/ohos-piai-text-preabort-alpha2.diff" \
+            --attachment-candidate "$GITHUB_WORKSPACE/runtime/sources/deepseek-harness/patches-alpha2/deepseek-attachment-error-alpha2.diff" \
+            --work-dir "$RUNNER_TEMP/reviewed-llm-small-work" \
+            --report "$RUNNER_TEMP/reviewed-llm-small-validation.json"
+      - name: Validate WebServer entry abort guard and authenticated HTTP resources
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_webserver.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-webserver.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-webserver-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-webserver-work"
+      - name: Validate editor BOM preservation through public tool dispatch
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_editor_bom.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-editor-bom.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-editor-bom-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-editor-bom-work"
+      - name: Validate public schema keyword checker on the alpha.2 chunk
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_tool_schema.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-tool-schema.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-tool-schema-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-tool-schema-work"
+      - name: Validate session listing isolation with strict operations preserved
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_session_list.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-session-list.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --candidate "$GITHUB_WORKSPACE/runtime/sources/deepseek-harness/patches-alpha2/reviewed-session-list-isolation-alpha2.diff" \
+            --predecessor-map "$GITHUB_WORKSPACE/runtime/sources/deepseek-harness/patches-alpha2/port-map.txt" \
+            --report "$RUNNER_TEMP/reviewed-session-list-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-session-list-work"
+      - name: Validate phone caller and companion result protocols
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_tools_protocol.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-tools-protocol.py \
+            --case all --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-tools-protocol-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-tools-protocol-work"
+      - name: Validate LiveShare owner availability with synthetic peers
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_liveshare.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-liveshare.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-liveshare-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-liveshare-work"
+      - name: Validate raw usage evidence consumption and empty-name replay
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_llm.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-llm.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-llm-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-llm-work"
+      - name: Validate phone run-end ACK retry and disposal lifecycle
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_phone_lifecycle.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-phone-lifecycle.py \
+            --stage all --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-phone-lifecycle-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-phone-lifecycle-work"
+      - name: Validate public schema intrinsic and pair contracts
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_tool_schema_intrinsics.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-tool-schema-intrinsics.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-schema-intrinsics-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-schema-intrinsics-work"
+      - name: Validate complete empty-reply projection and rendering contracts
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_web_empty.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-web-empty.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-web-empty-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-web-empty-work"
+      - name: Validate OHOS profile recovery and live PM rollback
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_ohos_pm.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-ohos-pm.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-ohos-pm-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-ohos-pm-work"
+      - name: Validate profile lock ordering with real HMR contention
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_config_lock.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-config-lock.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-config-lock-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-config-lock-work"
+      - name: Validate MCP routing and natural-order SDK close contracts
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_ohos_mcp_router.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-ohos-mcp-router.py \
+            --case all --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-mcp-router-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-mcp-router-work"
+      - name: Validate model-free provider registration and prepared routes
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_empty_models.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-empty-models.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-empty-models-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-empty-models-work"
+      - name: Validate provider stream timeout reset and cancellation
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_provider_stream_timeout.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-provider-stream-timeout.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-provider-stream-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-provider-stream-work"
+      - name: Prepare independent platform ripgrep input and validate search boundaries
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_prepare_reviewed_platform_rg.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/prepare-reviewed-platform-rg.py \
+            --source "$RUNNER_TEMP/lock-prefix" --out "$RUNNER_TEMP/reviewed-rg-prefix" \
+            --lock "$RUNNER_TEMP/lock-prefix/package-lock.json" --node "$(command -v node)" \
+            --cache "$RUNNER_TEMP/reviewed-rg-cache" --report "$RUNNER_TEMP/reviewed-rg-preparation.json"
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_ohos_virtual_search.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-ohos-virtual-search.py \
+            --prefix "$RUNNER_TEMP/reviewed-rg-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-virtual-search-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-virtual-search-work"
+      - name: Select exact mobile runtime Node for instruction-role validation
+        if: inputs.migration_report
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Validate DashScope instruction roles and exact URL boundaries
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_dashscope_role.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-dashscope-role.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --candidate "$GITHUB_WORKSPACE/runtime/sources/deepseek-harness/patches-alpha2/piai-dashscope-system-role-alpha2.diff" \
+            --predecessor-map "$GITHUB_WORKSPACE/runtime/sources/deepseek-harness/patches-alpha2/port-map.txt" \
+            --report "$RUNNER_TEMP/reviewed-dashscope-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-dashscope-work"
+      - name: Validate OHOS composition refusal and skill contracts
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_ohos_composition.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-ohos-composition.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --report "$RUNNER_TEMP/reviewed-ohos-composition-validation.json" \
+            --work-dir "$RUNNER_TEMP/reviewed-ohos-composition-work"
+      - name: Validate workspace transaction and sandbox consumer contracts
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_workspace_edit.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-workspace-edit.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --candidate "$GITHUB_WORKSPACE/runtime/sources/deepseek-harness/patches-alpha2/ohos-workspace-edit-alpha2.diff" \
+            --report "$RUNNER_TEMP/reviewed-workspace-edit-validation.json" --work-dir "$RUNNER_TEMP/reviewed-workspace-edit-work"
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_workspace_sandbox.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-workspace-sandbox.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --candidate "$GITHUB_WORKSPACE/runtime/sources/deepseek-harness/patches-alpha2/ohos-workspace-edit-alpha2.diff" \
+            --report "$RUNNER_TEMP/reviewed-workspace-sandbox-validation.json" --work-dir "$RUNNER_TEMP/reviewed-workspace-sandbox-work"
+      - name: Validate actual runtime capabilities service and route
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_ohos_runtime_capabilities.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-ohos-runtime-capabilities.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --candidate "$GITHUB_WORKSPACE/runtime/sources/deepseek-harness/patches-alpha2/zzzzzzzzzzzz-ohos-runtime-capabilities-alpha2.diff" \
+            --report "$RUNNER_TEMP/reviewed-runtime-capabilities-validation.json" --work-dir "$RUNNER_TEMP/reviewed-runtime-capabilities-work"
+      - name: Validate prepared lookup windows and request budget boundaries
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_lookup_answer_window.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-lookup-answer-window.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --candidate "$GITHUB_WORKSPACE/runtime/sources/deepseek-harness/patches-alpha2/companion-lookup-answer-window-alpha2.diff" \
+            --report "$RUNNER_TEMP/reviewed-lookup-window-validation.json" --work-dir "$RUNNER_TEMP/reviewed-lookup-window-work"
+      - name: Validate return-only Agent model call contracts
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_companion_agent_model.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-companion-agent-model.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --candidate "$GITHUB_WORKSPACE/runtime/sources/deepseek-harness/patches-alpha2/reviewed-companion-agent-model-call-after-screen-alpha2.diff" \
+            --report "$RUNNER_TEMP/reviewed-agent-model-validation.json" --work-dir "$RUNNER_TEMP/reviewed-agent-model-work"
+      - name: Validate atomic screen facade and Agent successor contracts
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_companion_screen.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-companion-screen.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --screen1-candidate "$GITHUB_WORKSPACE/runtime/sources/deepseek-harness/patches-alpha2/reviewed-companion-screen-image-after-lookup-alpha2.diff" \
+            --screen2-candidate "$GITHUB_WORKSPACE/runtime/sources/deepseek-harness/patches-alpha2/reviewed-companion-screen-piai-after-lookup-alpha2.diff" \
+            --agent-candidate "$GITHUB_WORKSPACE/runtime/sources/deepseek-harness/patches-alpha2/reviewed-companion-agent-model-call-after-screen-alpha2.diff" \
+            --agent-sha256 54cb905afc999f2085ca792186dc65a770015db87a2e2035365c1f172f60f15f \
+            --report "$RUNNER_TEMP/reviewed-screen-validation.json" --work-dir "$RUNNER_TEMP/reviewed-screen-work"
+      - name: Validate attachment diagnostics and wrapper cause boundaries
+        if: inputs.migration_report
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/test_validate_reviewed_attachment_diagnostic.py
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/validate-reviewed-attachment-diagnostic.py \
+            --prefix "$RUNNER_TEMP/lock-prefix" --node "$(command -v node)" \
+            --candidate "$GITHUB_WORKSPACE/runtime/sources/deepseek-harness/patches-alpha2/ohos-attachment-diagnostic-alpha2.diff" \
+            --report "$RUNNER_TEMP/reviewed-attachment-diagnostic-validation.json" --work-dir "$RUNNER_TEMP/reviewed-attachment-diagnostic-work"
+      - name: Keep the lock-tree assessment
+        if: always() && inputs.migration_report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: engine-source-lock-assessment
+          path: |
+            ${{ runner.temp }}/lock-assessment.json
+            ${{ runner.temp }}/patch-drift.json
+            ${{ runner.temp }}/route-guard-alpha2-validation.json
+            ${{ runner.temp }}/hmr-alpha2-validation.json
+            ${{ runner.temp }}/client-ports-alpha2-validation.json
+            ${{ runner.temp }}/direct-runtime-alpha2-validation.json
+            ${{ runner.temp }}/config-editor-alpha2-validation.json
+            ${{ runner.temp }}/title-cache-alpha2-validation.json
+            ${{ runner.temp }}/readability-alpha2-validation.json
+            ${{ runner.temp }}/deletion-alpha2-validation.json
+            ${{ runner.temp }}/atomic-lock-alpha2-validation.json
+            ${{ runner.temp }}/membership-alpha2-validation.json
+            ${{ runner.temp }}/glob-alpha2-validation.json
+            ${{ runner.temp }}/input-recovery-alpha2-validation.json
+            ${{ runner.temp }}/workspace-grant-alpha2-validation.json
+            ${{ runner.temp }}/mcp-lookup-alpha2-validation.json
+            ${{ runner.temp }}/lock-upstream-decisions.json
+            ${{ runner.temp }}/piai-devtools-alpha2-validation.json
+            ${{ runner.temp }}/plugin-list-index-alpha2-validation.json
+            ${{ runner.temp }}/metadata-inventory-alpha2-validation.json
+            ${{ runner.temp }}/developer-header-alpha2-validation.json
+            ${{ runner.temp }}/session-event-admission-alpha2-validation.json
+            ${{ runner.temp }}/log-write-all-alpha2-validation.json
+            ${{ runner.temp }}/model-defaults-alpha2-validation.json
+            ${{ runner.temp }}/schedule-authorization-alpha2-validation.json
+            ${{ runner.temp }}/retirement-decisions.json
+            ${{ runner.temp }}/reviewed-ui-validation.json
+            ${{ runner.temp }}/reviewed-ohos-validation.json
+            ${{ runner.temp }}/reviewed-terminal-validation.json
+            ${{ runner.temp }}/reviewed-terminal-clock-validation.json
+            ${{ runner.temp }}/reviewed-web-search-validation.json
+            ${{ runner.temp }}/reviewed-plan-memory-validation.json
+            ${{ runner.temp }}/reviewed-attachment-validation.json
+            ${{ runner.temp }}/reviewed-pm-update-validation.json
+            ${{ runner.temp }}/reviewed-llm-small-validation.json
+            ${{ runner.temp }}/reviewed-webserver-validation.json
+            ${{ runner.temp }}/reviewed-editor-bom-validation.json
+            ${{ runner.temp }}/reviewed-tool-schema-validation.json
+            ${{ runner.temp }}/reviewed-session-list-validation.json
+            ${{ runner.temp }}/reviewed-tools-protocol-validation.json
+            ${{ runner.temp }}/reviewed-liveshare-validation.json
+            ${{ runner.temp }}/reviewed-llm-validation.json
+            ${{ runner.temp }}/reviewed-phone-lifecycle-validation.json
+            ${{ runner.temp }}/reviewed-schema-intrinsics-validation.json
+            ${{ runner.temp }}/reviewed-web-empty-validation.json
+            ${{ runner.temp }}/reviewed-ohos-pm-validation.json
+            ${{ runner.temp }}/reviewed-config-lock-validation.json
+            ${{ runner.temp }}/reviewed-mcp-router-validation.json
+            ${{ runner.temp }}/reviewed-empty-models-validation.json
+            ${{ runner.temp }}/reviewed-provider-stream-validation.json
+            ${{ runner.temp }}/reviewed-rg-preparation.json
+            ${{ runner.temp }}/reviewed-virtual-search-validation.json
+            ${{ runner.temp }}/reviewed-dashscope-validation.json
+            ${{ runner.temp }}/reviewed-ohos-composition-validation.json
+            ${{ runner.temp }}/reviewed-workspace-edit-validation.json
+            ${{ runner.temp }}/reviewed-workspace-sandbox-validation.json
+            ${{ runner.temp }}/reviewed-runtime-capabilities-validation.json
+            ${{ runner.temp }}/reviewed-lookup-window-validation.json
+            ${{ runner.temp }}/reviewed-agent-model-validation.json
+            ${{ runner.temp }}/reviewed-screen-validation.json
+            ${{ runner.temp }}/reviewed-attachment-diagnostic-validation.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Keep the migration gate report
+        if: inputs.migration_report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: engine-source-migration-gates
+          path: |
+            ${{ runner.temp }}/ios-seams.json
+            ${{ runner.temp }}/composition-inputs.json
           if-no-files-found: warn
           retention-days: 14
 

@@ -240,9 +240,28 @@ INPUT_GUARDS = {'runtime/ohos/lifecycle/budget.mjs': ('export class ActiveBudget
                                             '    this.clock = new ActiveBudgetClock(bootId, () => this.#updateNativePolling());'),
  'runtime/ohos/lifecycle/index.mjs': ('Object.defineProperty(globalThis, lifecycleSymbol, { value: coordinator, '
                                       'configurable: false, writable: false });',)}
-def specialize(name, original):
+def edits_for_manifest(manifest):
+    edits = dict(EDITS)
+    if manifest.get('dshVersion') == '0.2.3-alpha.2':
+        local = 'node_modules/@deepseek-ai/dsh-fs-local/lib/index.js'
+        before, after = edits[local][0]
+        current = 'import { FileSystem, FsError, fsErrorFromErrno } from "@deepseek-ai/dsh-fs";'
+        edits[local] = ((current, after.replace(before, current)), *edits[local][1:])
+        search = 'node_modules/@deepseek-ai/dsh-tool-fs-search/lib/index.js'
+        before, after = edits[search][0]
+        current = 'import { isAbsolute, relative, sep } from "node:path";'
+        # alpha.2 resolves and constructs command after the confinement guard.
+        # Map the path only after initialization, before the one-use ticket.
+        guard, insertion = edits[search][1]
+        prepare = '\t\t\tcommand = await ctx.subprocess.prepare(command, { mode: "read-only", workspaceRoot }, exec.signal);'
+        edits[search] = ((current, after.replace(before, current)),
+                         (prepare, insertion.removesuffix(guard) + prepare))
+    return edits
+
+
+def specialize(name, original, edits=None):
     data = original
-    for before, after in EDITS[name]:
+    for before, after in (EDITS if edits is None else edits)[name]:
         before, after = before.encode(), after.encode()
         if data.count(before) != 1:
             raise ValueError('iOS guest input differs from verified shared source: ' + name)

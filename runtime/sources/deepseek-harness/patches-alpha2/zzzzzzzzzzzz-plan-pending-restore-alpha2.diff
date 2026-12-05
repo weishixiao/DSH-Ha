@@ -1,0 +1,54 @@
+--- a/node_modules/@deepseek-ai/dsh-plan-mode/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-plan-mode/lib/index.js
+@@ -353,9 +353,16 @@
+ 	loggedActive(session) {
+ 		return this.planState(session).active;
+ 	}
++	/** Prefer a current selection; otherwise restore only a successfully logged command. */
++	pendingIntent(session) {
++		const pending = this.pendingIntents.get(session);
++		if (pending !== void 0) return pending;
++		const wanted = this.planState(session).wanted;
++		return wanted === null ? void 0 : { active: wanted, narrate: true };
++	}
+ 	/** The state a proposed step presents: a pending selection, else the logged state. */
+ 	selectedActive(session) {
+-		return this.pendingIntents.get(session)?.active ?? this.loggedActive(session);
++		return this.pendingIntent(session)?.active ?? this.loggedActive(session);
+ 	}
+ 	hasOpenTurn(session) {
+ 		return this.ctx.agents.turnBoundaryOf(session).openTurnStartSeq !== null;
+@@ -373,7 +380,7 @@
+ 	*/
+ 	get(agent) {
+ 		const active = this.loggedActive(agent.session);
+-		const pending = this.pendingIntents.get(agent.session);
++		const pending = this.pendingIntent(agent.session);
+ 		return pending === void 0 ? { active } : {
+ 			active,
+ 			pending: pending.active
+@@ -398,7 +405,7 @@
+ 	*/
+ 	set(agent, active) {
+ 		const session = agent.session;
+-		if (active === (this.pendingIntents.get(session)?.active ?? this.loggedActive(session))) return "noop";
++		if (active === (this.pendingIntent(session)?.active ?? this.loggedActive(session))) return "noop";
+ 		if (this.hasOpenTurn(session)) {
+ 			this.pendingIntents.set(session, {
+ 				active,
+@@ -407,6 +414,7 @@
+ 			return this.loggedActive(session) === active ? "cancelled" : "queued";
+ 		}
+ 		if (active === this.loggedActive(session)) {
++			if (this.planState(session).wanted !== null) session.append("plan/mode", { active });
+ 			this.pendingIntents.delete(session);
+ 			return "cancelled";
+ 		}
+@@ -421,6 +429,7 @@
+ 		if (pending === void 0) return;
+ 		const target = pending.active;
+ 		if (target === this.loggedActive(session)) {
++			if (this.planState(session).wanted !== null) session.append("plan/mode", { active: target });
+ 			this.pendingIntents.delete(session);
+ 			return;
+ 		}

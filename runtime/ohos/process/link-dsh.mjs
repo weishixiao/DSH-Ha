@@ -5,9 +5,12 @@ import { fileURLToPath } from 'node:url';
 const prefix = process.argv[2];
 if (!prefix) throw new Error('用法：node link-dsh.mjs <已安装且版本锁定的 DSH prefix>');
 const source = await realpath(join(resolve(prefix), 'node_modules/@deepseek-ai'));
+// The subprocess packages must be the same build as the installed CLI; read that
+// version instead of pinning a literal so a composed upgrade stays self-consistent.
+const cli = JSON.parse(await readFile(join(source, 'dsh', 'package.json'), 'utf8'));
 for (const name of ['dsh-subprocess', 'dsh-subprocess-local', 'dsh-sandbox']) {
   const pkg = JSON.parse(await readFile(join(source, name, 'package.json'), 'utf8'));
-  if (pkg.version !== '0.2.2-rc.1') throw new Error(`${name} 版本不符：${pkg.version}`);
+  if (pkg.version !== cli.version) throw new Error(`${name} 版本不符：${pkg.version}，CLI 为 ${cli.version}`);
 }
 const target = join(dirname(fileURLToPath(import.meta.url)), 'node_modules/@deepseek-ai');
 const existing = await lstat(target).catch(error => {

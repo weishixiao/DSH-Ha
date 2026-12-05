@@ -46,7 +46,9 @@ class InputStoreTest(unittest.TestCase):
         current = store.inventory(REPO)
         historical = store.inventory(REPO, all_locks=True)
         self.assertEqual(len(current), 736)
-        self.assertEqual(len(historical), 1074)
+        # The historical union spans every lock under runtime/locks; the alpha.2
+        # lock adds 410 npm objects the older DSH locks never referenced.
+        self.assertEqual(len(historical), 1484)
         npm = [obj for obj in current if obj["algorithm"] == "sha512"]
         self.assertEqual(len(npm), 674)
         self.assertEqual(sum(len(obj["refs"]) for obj in npm), 675)

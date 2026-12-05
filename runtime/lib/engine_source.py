@@ -73,7 +73,7 @@ def unpack(destination):
     return manifest
 
 
-def assess(source, prefix=None):
+def assess(source, prefix=None, decisions_document=None):
     """Report package migrations, or replay every patch in memory against built files."""
     spec = importlib.util.spec_from_file_location('rtbuild', RUNTIME / 'lib/rtbuild.py')
     module = importlib.util.module_from_spec(spec)
@@ -88,10 +88,12 @@ def assess(source, prefix=None):
     decision_spec.loader.exec_module(decisions_module)
     decision_path = SOURCE / 'mobile-patch-decisions.json'
     decisions = {}
-    if decision_path.exists():
+    if decisions_document is None and decision_path.exists():
+        decisions_document = json.loads(decision_path.read_text(encoding='utf-8'))
+    if decisions_document is not None:
         manifest = json.loads((SOURCE / 'source.json').read_text(encoding='utf-8'))
         decisions = decisions_module.validate(
-            json.loads(decision_path.read_text(encoding='utf-8')), manifest['sha256'],
+            decisions_document, manifest['sha256'],
             prefix_digest=tree_digest(prefix) if prefix is not None else None)
     rows, state = [], {}
     for name in module.patch_names(str(RUNTIME / 'patches')):
@@ -130,11 +132,15 @@ def assess(source, prefix=None):
 
 def tree_digest(prefix):
     rows = []
-    for path in sorted(prefix.rglob('*')):
+    for path in prefix.rglob('*'):
         if path.is_symlink():
             raise ValueError('Source prefix contains symlink: ' + str(path))
         if path.is_file() and path.name != 'source-build.json':
             rows.append([path.relative_to(prefix).as_posix(), sha(path)])
+    # Sort by POSIX relative path string: sorted(Path) order differs between
+    # Windows and Linux (case + separator ordering), which would make the same
+    # tree digest platform-dependent.
+    rows.sort(key=lambda row: row[0])
     return hashlib.sha256(json.dumps(rows, separators=(',', ':')).encode()).hexdigest()
 
 
@@ -233,10 +239,25 @@ def build(args):
     receipt = {'schema': 1, 'version': manifest['version'], 'sourceSha256': manifest['sha256'],
                'metadataCommit': args.metadata_commit, **facts, 'treeSha256': tree_digest(output)}
     write_json(output / 'source-build.json', receipt)
-    report = assess(work, output)
+    record_build_assessment(work, output, args.node)
+
+
+def pending_patch_count(report):
+    return sum(row['status'] in {'needs-port', 'package-moved', 'requires-built-replay'}
+               for row in report['patches'])
+
+
+def record_build_assessment(work, output, node):
+    """Only report upstream satisfaction after regressions execute on this finalized prefix."""
+    spec = importlib.util.spec_from_file_location('engine_patch_decisions', RUNTIME / 'lib/engine_patch_decisions.py')
+    decisions = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(decisions)
+    document = decisions.record(output, str(node), evidence_out=work / 'mobile-patch-decisions.json')
+    report = assess(work, output, decisions_document=document)
     write_json(work / 'mobile-compatibility.json', report)
     print(json.dumps({'prefix': str(output), 'compatibility': str(work / 'mobile-compatibility.json'),
-                      'pendingPatches': sum(row['status'] != 'replays-unpinned' for row in report['patches'])}))
+                      'pendingPatches': pending_patch_count(report)}))
+    return report
 
 
 def main():

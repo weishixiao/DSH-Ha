@@ -26,14 +26,18 @@ class LogView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
     final colors = terminal ? TerminalCard.colorsOf(context) : DshColors.of(context);
     final accent = terminal ? TerminalPalette.of(context).accent : Theme.of(context).colorScheme.primary;
     final base = AppType.monoSmall(color: colors.codeWellFg);
+    // The engine log well shows the shipped artwork when it has no lines; a
+    // caller-supplied message still wins so job/safe-mode output keeps its
+    // specific reason for being empty.
     final body = lines.isEmpty
-        ? Center(
-            child: Text(emptyText ?? l10n.phoneLogEmpty, style: base.copyWith(color: colors.textTertiary)),
-          )
+        ? emptyText == null
+              ? const _LogPlaceholder()
+              : Center(
+                  child: Text(emptyText!, style: base.copyWith(color: colors.textTertiary)),
+                )
         : SelectionArea(
             child: ListView.builder(
               reverse: true,
@@ -66,6 +70,29 @@ class LogView extends StatelessWidget {
   static bool _looksLikeError(String line) {
     final lower = line.toLowerCase();
     return lower.contains('error') || lower.contains('fatal') || lower.contains('exception');
+  }
+}
+
+/// Artwork shown in place of an empty log well (engine screen and any caller
+/// that does not supply its own empty message).
+class _LogPlaceholder extends StatelessWidget {
+  const _LogPlaceholder();
+
+  static const _asset = 'assets/engine/log/dsh-ha-log.jpg';
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Image.asset(
+          _asset,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.medium,
+          semanticLabel: context.l10n.phoneLogEmpty,
+        ),
+      ),
+    );
   }
 }
 

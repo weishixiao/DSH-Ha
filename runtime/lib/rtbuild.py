@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tarfile
 import zlib
+from pathlib import Path
 
 EM_NAMES = {3: "i386", 40: "arm", 62: "x86-64", 183: "aarch64"}
 NPMMIRROR = "https://registry.npmmirror.com/"
@@ -328,6 +329,12 @@ def parse_unified_diff(text):
                 if i >= len(lines):
                     raise ValueError("truncated hunk in %s" % cur[0])
                 body = lines[i]
+                # An over-counted hunk must not consume the next file's header
+                # as removal/addition content and assign its hunks to this file.
+                if (body.startswith("--- a/") and i + 2 < len(lines)
+                        and lines[i + 1].startswith("+++ b/")
+                        and lines[i + 2].startswith("@@")):
+                    raise ValueError("hunk line counts cross the next file header in %s" % cur[0])
                 i += 1
                 if body.startswith("\\"):        # "\ No newline at end of file"
                     continue
@@ -417,11 +424,43 @@ def select_dsh_patches(pins, directory, target):
     return names, sorted(present)
 
 
-def dsh_patch_inputs(pins, directory, names, target, version):
+def retirement_selection(names, version, registry=None, pristine=None):
+    import importlib.util
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location('rt_retirement_consumer', root / 'runtime/lib/engine_retirement_consumer.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.consume(names, version, registry, pristine, root)
+
+
+def patch_source_path(pins, directory, name, version):
+    """Resolve a version-specific source without changing the default patch directory."""
+    mapping = pins.get('patchSources', {}).get(version, {}).get(name)
+    if mapping is None:
+        return os.path.join(directory, name)
+    if not isinstance(mapping, dict) or set(mapping) != {'path', 'sha256'}:
+        raise ValueError('Invalid patch source mapping: ' + name)
+    relative = mapping['path']
+    if not isinstance(relative, str) or relative.startswith(('/', '\\')) or os.path.isabs(relative) or '..' in relative.replace('\\', '/').split('/'):
+        raise ValueError('Unsafe patch source path: ' + name)
+    root = Path(directory).resolve().parents[1]
+    candidate = (root / relative).resolve()
+    if not candidate.is_relative_to(root) or not candidate.is_file():
+        raise ValueError('Version patch source is missing or escapes the repository: ' + name)
+    if hashlib.sha256(candidate.read_bytes()).hexdigest() != mapping['sha256']:
+        raise ValueError('Version patch source changed: ' + name)
+    return candidate
+
+
+def dsh_patch_inputs(pins, directory, names, target, version, retirement=None):
     inputs = {"schema": 1, "target": target, "dshVersion": version, "patches": []}
+    if retirement is not None:
+        inputs['retirement'] = retirement
     for name in names:
+        source = patch_source_path(pins, directory, name, version)
         inputs["patches"].append({"name": name,
-            "sha256": hashlib.sha256(open(os.path.join(directory, name), "rb").read()).hexdigest(),
+            "sha256": hashlib.sha256(open(source, "rb").read()).hexdigest(),
             "pins": pins["patches"][name][version]})
     if "zzzzzz-session-deletion.diff" in names:
         source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "session-deletion", "core.mjs")
@@ -437,11 +476,25 @@ def cmd_patch_dsh(args):
     original must match `before` and the result `after`; files are replaced (write + rename), so a
     hard-linked tree is never modified in place. --record applies the hunks strictly and writes the
     observed hashes for this DSH version (use after reviewing the upstream file and the patch)."""
-    pins_path = os.path.join(args.patches, "pins.json")
+    pins_path = getattr(args, "pins", None) or os.path.join(args.patches, "pins.json")
     pins = json.load(open(pins_path)) if os.path.isfile(pins_path) else {}
     names, all_names = select_dsh_patches(pins, args.patches, args.target)
+    names, retirement = retirement_selection(names, args.dsh_version,
+        getattr(args, 'retirement_registry', None), getattr(args, 'retirement_prefix', None))
+    if retirement is not None:
+        from pathlib import Path
+        pristine = Path(args.retirement_prefix).resolve(strict=True)
+        application = Path(args.prefix).resolve(strict=True)
+        if pristine.is_relative_to(application) or application.is_relative_to(pristine):
+            raise ValueError('Retirement pristine and application prefixes must be disjoint')
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('rt_retirement_source', Path(__file__).resolve().with_name('engine_source.py'))
+        source_module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(source_module)
+        if source_module.tree_digest(application) != retirement['identity']['prefixTreeSha256']:
+            raise ValueError('Retirement application must start at the exact evidenced pristine tree')
     print("DSH patch target: %s; selected %d of %d declared patches" % (args.target, len(names), len(all_names)))
-    parsed = {name: parse_unified_diff(open(os.path.join(args.patches, name), encoding="utf-8").read()) for name in names}
+    parsed = {name: parse_unified_diff(open(patch_source_path(pins, args.patches, name, args.dsh_version), encoding="utf-8").read()) for name in names}
     # Several independently reviewed patches may touch the same file. Their
     # pins must form one ordered chain, and a fully patched tree is a valid
     # idempotent input. Never accept an arbitrary intermediate/custom hash.
@@ -550,7 +603,7 @@ def cmd_patch_dsh(args):
         with open(args.out, "w") as f:
             json.dump(applied, f)
     if args.target_report:
-        inputs, input_hash = dsh_patch_inputs(pins, args.patches, names, args.target, args.dsh_version)
+        inputs, input_hash = dsh_patch_inputs(pins, args.patches, names, args.target, args.dsh_version, retirement)
         with open(args.target_report, "w") as f:
             json.dump({"schema": 1, "target": args.target, "dshVersion": args.dsh_version,
                        "selected": names, "excluded": sorted(set(all_names) - set(names)),
@@ -1912,7 +1965,10 @@ def main():
                    help="required target patch set; no default (also required with --record)")
     p.add_argument("--patches", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "patches"))
     p.add_argument("--record", action="store_true", help="write the observed hashes as this version's pins")
+    p.add_argument("--pins", help="read and record pins in this file instead of <patches>/pins.json; use a copy while a candidate version is still being ported")
     p.add_argument("--out", help="write the applied patch names (JSON list) here")
+    p.add_argument("--retirement-registry", help="explicit schema-3 evidence; requires a separate pristine prefix")
+    p.add_argument("--retirement-prefix", help="immutable pristine npm tree used to revalidate retirement evidence")
     p.add_argument("--target-report", help="write target, selected, and excluded patch sets as JSON")
     p.set_defaults(fn=cmd_patch_dsh)
 

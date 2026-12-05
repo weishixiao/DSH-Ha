@@ -1,0 +1,109 @@
+--- a/node_modules/@deepseek-ai/dsh-tools/lib/pipeline.js
++++ b/node_modules/@deepseek-ai/dsh-tools/lib/pipeline.js
+@@ -2,6 +2,7 @@
+ import { scopeTarget } from "@deepseek-ai/dsh-scope";
+ import { HarnessError, createToolResultMessage } from "@deepseek-ai/dsh-llm";
+ import { assertNever, deepFreeze, snapshotJsonValue } from "@deepseek-ai/dsh-util-values";
++import { randomUUID } from "node:crypto";
+ //#region lib/types/batch.js
+ /**
+ * Schedules one assistant step's tool calls. Exclusive calls form barriers;
+@@ -25,8 +26,15 @@
+ * @returns model-ordered outcomes after every started body has settled.
+ * @throws RangeError when the explicit concurrency override is not a positive integer.
+ */
++const phoneAgentEpochs = new WeakMap();
+ async function executeToolBatch(input, pipeline, maxParallel) {
+ 	const { calls: toolCalls, signal, agent, toolSet, maxParallelToolCalls } = input;
++	let phoneCaller;
++	if (agent !== void 0 && input.log !== void 0) {
++		let epoch = phoneAgentEpochs.get(agent);
++		if (epoch === void 0) phoneAgentEpochs.set(agent, epoch = randomUUID());
++		phoneCaller = Object.freeze({ sessionId: agent.session.id, runId: `${epoch}:${input.log.turn}` });
++	}
+ 	if (maxParallelToolCalls !== void 0 && (!Number.isInteger(maxParallelToolCalls) || maxParallelToolCalls < 1)) throw new RangeError("maxParallelToolCalls must be a positive integer");
+ 	const settlement = new BatchSettlement(input);
+ 	try {
+@@ -37,6 +45,7 @@
+ 				name: block.name,
+ 				arguments: parseArguments(block.arguments),
+ 				...agent === void 0 ? {} : { agent },
++				...phoneCaller === void 0 ? {} : { phoneCaller },
+ 				...toolSet === void 0 ? {} : { toolSet },
+ 				signal
+ 			}
+@@ -297,6 +306,7 @@
+ 		const rootCallId = exec.rootCallId ?? callId;
+ 		const name = exec.name;
+ 		const agent = exec.agent;
++		const phoneCaller = exec.phoneCaller;
+ 		const parent = exec.parent;
+ 		const signal = exec.signal;
+ 		const visible = this.get(name, agent, exec.toolSet);
+@@ -310,6 +320,7 @@
+ 			name,
+ 			signal,
+ 			...agent !== void 0 ? { agent } : {},
++			...phoneCaller !== void 0 ? { phoneCaller } : {},
+ 			...exec.toolSet !== void 0 ? { toolSet: exec.toolSet } : {},
+ 			...parent !== void 0 ? { parent } : {},
+ 			...exec.schema !== void 0 ? { schema: exec.schema } : {},
+--- a/node_modules/@deepseek-ai/dsh-tool-executor-ptc/lib/_chunks/ptc-calls-B2yhcs6M.js
++++ b/node_modules/@deepseek-ai/dsh-tool-executor-ptc/lib/_chunks/ptc-calls-B2yhcs6M.js
+@@ -473,6 +473,7 @@
+ 						schema,
+ 						arguments: normalized.dispatched,
+ 						...exec.agent ? { agent: exec.agent } : {},
++						...exec.phoneCaller !== void 0 ? { phoneCaller: exec.phoneCaller } : {},
+ 						...exec.toolSet !== void 0 ? { toolSet: exec.toolSet } : {},
+ 						parent: exec.token,
+ 						signal: runController.signal
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/lib/index.js
+@@ -654,7 +654,9 @@
+ 					try {
+ 						result = await client.callTool({
+ 							name: tool.name,
+-							arguments: args
++							arguments: args,
++							...opts.dshGoPhoneCaller && execution.phoneCaller !== void 0 && client.getServerCapabilities()?.experimental?.["dsh-go/phone-caller"]?.v === 1
++								? { _meta: { ["dsh-go/phone-caller"]: { v: 1, ...execution.phoneCaller, callId: execution.callId } } } : {}
+ 						}, {
+ 							signal: AbortSignal.any([execution.signal, opts.signal]),
+ 							timeout: opts.toolCallTimeoutMs,
+@@ -1295,6 +1297,7 @@
+ 				disposers = await syncTools(record.wire.client, ctx, {
+ 					serverName: config.serverName,
+ 					toolCallTimeoutMs: config.toolCallTimeoutMs,
++					dshGoPhoneCaller: config.transport === "stdio" && config.dshGoPhoneCaller === true,
+ 					signal,
+ 					...binding.redacting ? { redact: (text) => binding.redact(text) } : {},
+ 					...loader === void 0 ? {} : { loader }
+@@ -1608,6 +1611,7 @@
+ /** Schema of {@link StdioConfig}. */
+ const StdioSchema = z.object({
+ 	transport: z.const("stdio"),
++	dshGoPhoneCaller: z.boolean().default(false),
+ 	serverName: z.string().required().pattern(SERVER_NAME_PATTERN),
+ 	command: z.string().required(),
+ 	args: z.array(String).default([]),
+--- a/node_modules/@deepseek-ai/dsh-tools/lib/types/contracts.d.ts
++++ b/node_modules/@deepseek-ai/dsh-tools/lib/types/contracts.d.ts
+@@ -174,6 +174,7 @@
+     readonly arguments: unknown;
+     /** The agent on whose behalf the call runs (set by the agent loop). */
+     readonly agent?: Agent;
++    readonly phoneCaller?: Readonly<{ sessionId: string; runId: string }>;
+     /** Step admission shared by Native and PTC dispatch. Conditional tools require it. */
+     readonly toolSet?: ResolvedToolSet;
+     /**
+--- a/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/index.d.ts
++++ b/node_modules/@deepseek-ai/dsh-mcp-client/lib/types/index.d.ts
+@@ -40,6 +40,7 @@
+ export interface StdioConfig {
+     /** Selects child-process stdio transport. */
+     transport: 'stdio';
++    dshGoPhoneCaller?: boolean;
+     /**
+      * Stable local namespace for this server's model-facing tool names
+      * (`mcp__<serverName>__<rawName>`). Must match `[A-Za-z0-9_-]{1,32}` and be

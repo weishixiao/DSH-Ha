@@ -2,3 +2,5 @@
 tooling/ios/phone-self-runner/*.patch -text
 runtime/tawcroot/*.diff -text
 runtime/sources/deepseek-harness/patches-alpha2/*.diff -text whitespace=-space-before-tab
+# Provider generation receipts bind this reviewed tool lock byte for byte.
+runtime/provider-discovery/tools/package-lock.json text eol=lf

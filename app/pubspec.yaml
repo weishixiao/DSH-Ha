@@ -176,6 +176,8 @@ flutter:
     # Engine-side subscription sign-in, copied by runtime/AppAuthGuest.kt.
     - assets/engine/auth/
     - assets/engine/auth/siwc/
+    # Engine log well artwork (lib/ui/engine/log_view.dart).
+    - assets/engine/log/
     # 社区 hub content shipped with the app (lib/state/community_state.dart),
     # shown until a newer community.json is fetched.
     - assets/community/

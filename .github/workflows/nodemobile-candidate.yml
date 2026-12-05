@@ -81,8 +81,12 @@ jobs:
           import pathlib, shutil, sys
           source, work = map(pathlib.Path, sys.argv[1:])
           framework = source / 'out_ios/NodeMobile.xcframework'
-          headers = list(framework.rglob('node.h'))
-          assert headers and all(p.stat().st_size > 0 for p in headers), 'framework node.h headers are missing or empty'
+          # Headers ship beside the xcframework, exactly as prepare-engine.sh
+          # extracts 'NodeMobile.xcframework/*' and 'include/*' from this zip.
+          headers = list((source / 'out_ios/include').rglob('node.h'))
+          assert headers and all(p.stat().st_size > 0 for p in headers), 'exported node.h headers are missing or empty'
+          slices = sorted(p.name for p in framework.iterdir() if p.is_dir())
+          assert slices == ['ios-arm64', 'ios-arm64-simulator'], 'xcframework slices differ: ' + ', '.join(slices)
           notices = work / 'notices'
           notices.mkdir()
           assert (source / 'LICENSE').stat().st_size > 0
@@ -94,7 +98,7 @@ jobs:
               assert p.stat().st_size > 0
               shutil.copy2(p, notices / ('recipe-' + p.name))
           PY
-          tar -C "$source/out_ios" -czf "$RUNNER_TEMP/NodeMobile-candidate.xcframework.tar.gz" NodeMobile.xcframework
+          tar -C "$source/out_ios" -czf "$RUNNER_TEMP/NodeMobile-candidate.xcframework.tar.gz" NodeMobile.xcframework include
           echo 'Candidate framework built. This does not establish iOS deployment compatibility or switch the shipped engine.' >> "$GITHUB_STEP_SUMMARY"
       - name: Keep build-host preparation diagnostics even on failure
         if: always()

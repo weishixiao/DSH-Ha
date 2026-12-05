@@ -1,0 +1,82 @@
+--- a/node_modules/@deepseek-ai/dsh-client-hmr/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-client-hmr/lib/index.js
+@@ -103,9 +103,10 @@
+ 		}
+ 		static inject = ["clientModules"];
+ 		followers = (__runInitializers(this, _instanceExtraInitializers), /* @__PURE__ */ new Set());
+-		/** @param ctx - Host context with the Web client graph. */
+-		constructor(ctx) {
++		/** @param ctx - Host context with the Web client graph. @param config - optional followerHooks owned by the mounting plugin. */
++		constructor(ctx, config) {
+ 			super(ctx, "pluginEvents", { namespace: "pluginEvents" });
++			this.followerHooks = config?.followerHooks ?? new Set();
+ 			ctx.effect(() => {
+ 				const offGraph = ctx.clientModules.onGraphChanged(() => {
+ 					this.publishGraph();
+@@ -134,10 +135,12 @@
+ 			signal.throwIfAborted();
+ 			const follower = new Follower(principalOf(this.ctx.invocation));
+ 			this.followers.add(follower);
++			this.notifyFollowerCount();
+ 			const abort = () => {
+ 				// A transport may stop requesting frames after disconnecting. Do not
+ 				// retain its closed follower until the generator resumes its finally.
+ 				this.followers.delete(follower);
++				this.notifyFollowerCount();
+ 				follower.close();
+ 			};
+ 			signal.addEventListener("abort", abort, { once: true });
+@@ -154,8 +157,12 @@
+ 			} finally {
+ 				signal.removeEventListener("abort", abort);
+ 				this.followers.delete(follower);
++				this.notifyFollowerCount();
+ 				follower.close();
+ 			}
++		}
++		notifyFollowerCount() {
++			for (const hook of this.followerHooks) hook(this.followers.size);
+ 		}
+ 		publish(frame) {
+ 			for (const follower of this.followers) follower.push(frame);
+@@ -262,18 +269,36 @@
+ 		}
+ 		for (const [id, watch] of rows) if (!watched.has(id)) watchRow(id, watch);
+ 	};
++	let timer;
++	const followerHooks = new Set();
++	ctx.plugin(PluginEvents, { followerHooks });
+ 	ctx.effect(() => {
+ 		syncWatches();
+ 		const unsubscribe = ctx.clientModules.onGraphChanged(syncWatches);
+-		const timer = setInterval(pollWatches, pollIntervalMs);
+-		timer.unref();
++		const stopPolling = () => {
++			if (timer === void 0) return;
++			clearInterval(timer);
++			timer = void 0;
++		};
++		const onFollowerCount = (count) => {
++			if (count > 0) {
++				// Reconcile offline writes before this browser receives its initial graph.
++				pollWatches();
++				if (timer === void 0) {
++					timer = setInterval(pollWatches, pollIntervalMs);
++					timer.unref();
++				}
++			} else stopPolling();
++		};
++		followerHooks.add(onFollowerCount);
++		stopPolling();
+ 		return () => {
+ 			unsubscribe();
+-			clearInterval(timer);
++			followerHooks.delete(onFollowerCount);
++			stopPolling();
+ 			watched.clear();
+ 		};
+ 	}, "client-hmr: bundle watches");
+-	ctx.plugin(PluginEvents);
+ }
+ //#endregion
+ export { Config, apply, inject, name };

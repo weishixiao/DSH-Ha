@@ -181,7 +181,18 @@ async function login(ready) {
     if (reply.status !== 200) fail(`RPC ${endpoint}: HTTP ${reply.status}`);
     const wire = JSON.parse(reply.text);
     if (wire.rpcId !== rpcId || wire.type !== 'server-response') fail(`RPC ${endpoint}: invalid envelope`);
-    if (wire.result?.ok !== true) fail(`RPC ${endpoint}: ${wire.result?.error?.code}: ${wire.result?.error?.message}`);
+    if (wire.result?.ok !== true) {
+      const error = wire.result?.error ?? {};
+      const details = error.details;
+      const reason = typeof details?.reason === 'string' ? details.reason : undefined;
+      const safeReason = reason
+        ?.replace(/([?&]token=)[^\s]+/giu, '$1<redacted>')
+        .replace(/\bBearer\s+[^\s,;]+/giu, 'Bearer <redacted>')
+        .replace(/((?:api[_-]?key|token|password|secret)\s*[:=]\s*)[^\s,;]+/giu, '$1<redacted>')
+        .slice(0, 1000);
+      report.rpcError = { endpoint, code: error.code, message: error.message, ...(safeReason ? { reason: safeReason } : {}) };
+      fail(`RPC ${endpoint}: ${error.code}: ${error.message}${safeReason ? ` (${safeReason})` : ''}`);
+    }
     return wire.result.value;
   };
   return { cookie, rpc };

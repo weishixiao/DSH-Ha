@@ -1,0 +1,30 @@
+--- a/node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js
+@@ -7,7 +7,8 @@
+ import { extractTextContent, requestImageBudgetFailure, uniqueRequestImageRefs } from "@deepseek-ai/dsh-llm/message";
+ import { requestImageDimensions } from "@deepseek-ai/dsh-attachment";
+ import z from "@deepseek-ai/schemastery";
+-import { builtinModels, builtinProviders, getAllBuiltinModels, getBuiltinModels } from "@earendil-works/pi-ai/providers/all";
++import { createModels } from "@earendil-works/pi-ai/models";
++import { builtinProviders, getAllBuiltinModels, getBuiltinModels } from "@earendil-works/pi-ai/providers/all";
+ import { anthropicMessagesApi } from "@earendil-works/pi-ai/api/anthropic-messages.lazy";
+ import { googleGenerativeAIApi } from "@earendil-works/pi-ai/api/google-generative-ai.lazy";
+ import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
+@@ -747,17 +748,6 @@
+ }
+ //#endregion
+ //#region lib/types/models.js
+-/** pi-ai model helpers assembled from public narrow entry points. */
+-/**
+-* Create an empty pi-ai collection without importing its aggregate entry point.
+-* @param options - credential storage and ambient authentication integrations.
+-* @returns a mutable collection with no registered providers.
+-*/
+-function createModels(options) {
+-	const models = builtinModels(options);
+-	models.clearProviders();
+-	return models;
+-}
+ /**
+ * Create the static, single-protocol provider used by configured custom routes.
+ * @param input - provider identity, models, authentication, and protocol implementation.
