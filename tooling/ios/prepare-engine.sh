@@ -35,7 +35,7 @@ import hashlib, json, re, stat, sys, zipfile
 from pathlib import Path
 
 def verify_runtime(path, expected):
-    if expected != '16c453f505f32d3b8e5cafd153bb0ab98b9e51e581ff1508b676b1418fbc71b3':
+    if expected != 'ba216af7f44ec3ba3f8415ed298e8262cafdc939cbacbfa7f439c4338e963349':
         raise ValueError('runtime SHA is not the reviewed artifact')
     path = Path(path)
     if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
@@ -50,7 +50,7 @@ def validate_members(archive):
         raise ValueError('duplicate members or missing first manifest')
     manifest_bytes = archive.read('manifest.json')
     manifest = json.loads(manifest_bytes)
-    identity = ('0.2.3-alpha.2', '24.22.3', 'ios-5ba82383d68dfbfad71325c7')
+    identity = ('0.2.3-alpha.2', '24.22.3', 'ios-301a1e1f29c74d28e830930c')
     if manifest.get('schema') != 1 or tuple(manifest.get(k) for k in ('dshVersion','nodeVersion','runtimeVersion')) != identity:
         raise ValueError('runtime identity differs from reviewed iOS input')
     rows = manifest['files']
@@ -72,7 +72,7 @@ def validate_members(archive):
         data = archive.read(entry)
         if row['size'] != len(data) or row['sha256'] != hashlib.sha256(data).hexdigest():
             raise ValueError('payload hash/size differs: ' + name)
-    if hashlib.sha256(manifest_bytes).hexdigest() != '1edb82fb4dc67d745dcde55458b3c92d27e5293a73ff85b7eec4edc506812b27':
+    if hashlib.sha256(manifest_bytes).hexdigest() != 'c0fc9823ac7bc74879fb200c57992fbeed52832f9db79e89f282c89a1d95a764':
         raise ValueError('manifest differs from reviewed artifact')
     if json.loads(archive.read('files/node_modules/@deepseek-ai/node-addon-system/package.json'))['version'] != '0.1.2':
         raise ValueError('flock source package identity differs')

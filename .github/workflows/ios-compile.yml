@@ -46,17 +46,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh api "repos/$GH_REPO/actions/runs/47319858378" > "$RUNNER_TEMP/source-run.json"
+          gh api "repos/$GH_REPO/actions/runs/48094572452" > "$RUNNER_TEMP/source-run.json"
           python3 - "$RUNNER_TEMP/source-run.json" <<'PY'
           import json, sys
           run = json.load(open(sys.argv[1]))
-          expected = ('completed', 'success', 'main', '5b8490352dccb1c2a4a714ab3a3f2180692195af')
+          expected = ('completed', 'success', 'main', 'ee72b2aa21de7e218526052b6123346ecb4dda9a')
           if tuple(run.get(k) for k in ('status','conclusion','head_branch','head_sha')) != expected:
               sys.exit('Reviewed source run identity/status changed')
           if run.get('path') != '.github/workflows/alpha2-compose-experiment.yml':
               sys.exit('Reviewed source workflow differs')
           PY
-          gh run download 47319858378 --name alpha2-compose-experiment-evidence --dir "$RUNNER_TEMP/reviewed"
+          gh run download 48094572452 --name alpha2-compose-experiment-evidence --dir "$RUNNER_TEMP/reviewed"
           # This is the exact outer artifact ZIP pinned by prepare-engine.sh, not a re-packed framework.
           gh api "repos/$GH_REPO/actions/artifacts/15267986422/zip" > "$RUNNER_TEMP/nodemobile.zip"
       - name: Verify final receipts and every payload member before reserving a Mac
@@ -66,8 +66,8 @@ jobs:
           from pathlib import Path
           root = Path(sys.argv[1])
           pins = {
-              'ios-report.json': '1d09f1220bd21344233e5fdbb71cf055935ac34349c9050645cd2be531fa9a30',
-              'imports-report.json': 'f7c615b5b3bdbe76c755dba5a64f1124298fca09509adc130658382f1f3368e2',
+              'ios-report.json': 'd7a7a4760411f48c8735b4d7d4277bae56e5612daffa2caf03c70c0400320484',
+              'imports-report.json': '00c28f3cc2bb8fac7de1cc69f0a29f14126c855a8cfb75262524e2321e0240be',
           }
           for name, expected in pins.items():
               if hashlib.sha256((root/name).read_bytes()).hexdigest() != expected:
@@ -82,7 +82,7 @@ jobs:
           echo '08b4a6a2c73d3ea8f8a7f4f8b87111f2ebe4dc410d6e29673318ade39f3a8d70  '"$RUNNER_TEMP/nodemobile.zip" | sha256sum -c -
           bash tooling/ios/prepare-engine.sh --verify-runtime-only \
             --runtime-zip "$RUNNER_TEMP/reviewed/ios-final/runtime.zip" \
-            --runtime-sha256 16c453f505f32d3b8e5cafd153bb0ab98b9e51e581ff1508b676b1418fbc71b3
+            --runtime-sha256 ba216af7f44ec3ba3f8415ed298e8262cafdc939cbacbfa7f439c4338e963349
           python3 -B tooling/ios/test-prepare-engine.py --runtime-zip "$RUNNER_TEMP/reviewed/ios-final/runtime.zip" -v
           mkdir -p "$RUNNER_TEMP/engine-input"
           cp "$RUNNER_TEMP/reviewed/ios-final/"{runtime.zip,ios-report.json,imports-report.json} "$RUNNER_TEMP/engine-input/"
@@ -279,7 +279,7 @@ jobs:
           log="$(mktemp)"
           if ! bash tooling/ios/prepare-engine.sh \
             --runtime-zip "$RUNNER_TEMP/engine-input/runtime.zip" \
-            --runtime-sha256 16c453f505f32d3b8e5cafd153bb0ab98b9e51e581ff1508b676b1418fbc71b3 2>&1 | tee "$log"; then
+            --runtime-sha256 ba216af7f44ec3ba3f8415ed298e8262cafdc939cbacbfa7f439c4338e963349 2>&1 | tee "$log"; then
             tail -n 8 "$log" | cut -c1-600 | sed -e 's/%/%25/g' -e 's/^/::error title=prepare-engine::/'
             exit 1
           fi
@@ -684,7 +684,7 @@ jobs:
           with zipfile.ZipFile(sys.argv[1]) as ipa:
               if ipa.namelist().count(name) != 1:
                   sys.exit('IPA is missing its unique embedded runtime')
-              if hashlib.sha256(ipa.read(name)).hexdigest() != '16c453f505f32d3b8e5cafd153bb0ab98b9e51e581ff1508b676b1418fbc71b3':
+              if hashlib.sha256(ipa.read(name)).hexdigest() != 'ba216af7f44ec3ba3f8415ed298e8262cafdc939cbacbfa7f439c4338e963349':
                   sys.exit('IPA embedded runtime differs from reviewed input')
           PY
 
