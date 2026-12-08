@@ -69,9 +69,10 @@ void main() {
     // The glyph sits in the tile's visible square like the launcher's glyph.
     expect(BrandGlyph.tileBox.contains(BrandGlyph.box.topLeft), isTrue);
     expect(BrandGlyph.tileBox.contains(BrandGlyph.box.bottomRight), isTrue);
-    // Visual centre: a little below the box's middle, near the middle across.
+    // The rising tail places the whale's visual centre slightly left of its box.
+    // Its rounded body keeps that centre below the middle vertically.
     expect(BrandMark.visualCentre.dy, inInclusiveRange(0.5, 0.65));
-    expect((BrandMark.visualCentre.dx - 0.5).abs(), lessThan(0.05));
+    expect((BrandMark.visualCentre.dx - 0.5).abs(), lessThan(0.08));
   });
 
   testWidgets('sizes: the glyph keeps its aspect, the tile is square', (tester) async {
@@ -93,7 +94,7 @@ void main() {
     expect(tester.getSize(find.byKey(const ValueKey('tile'))), const Size(52, 52));
     final shift = BrandMark.opticalShift(40);
     expect(shift.dy, lessThan(0));
-    expect(shift.dx.abs(), lessThan(40 * BrandMark.aspect * 0.05));
+    expect(shift.dx.abs(), lessThan(40 * BrandMark.aspect * 0.08));
   });
 
   group('lockup', () {

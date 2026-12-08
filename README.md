@@ -8,7 +8,7 @@ DSH-Ha 是由 [weishixiao](https://github.com/weishixiao) 维护的二次开发�
   <b>简体中文</b> · <a href="README.en.md">English</a>
 </p>
 
-<p align="center"><img src="app/assets/brand/dsh-ha-icon.png" alt="DSH-Ha HA logo" width="160"></p>
+<p align="center"><img src="app/assets/brand/dsh-ha-icon.png" alt="DSH-Ha 原创鲸形标识" width="160"></p>
 
 <p align="center">
   DeepSeek Harness 的手机应用：Android 版已发布；iOS 版仍在开发和真机测试，需在 Mac 上自行签名编译（<a href="app/ios/README.md">iOS 工程</a> · <a href="docs/architecture.md">架构</a>）。

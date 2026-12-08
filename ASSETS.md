@@ -2,7 +2,9 @@
 
 ## DSH-Ha 原创品牌
 
-DSH-Ha 由 weishixiao 维护，基于 ccch1mneyyy 的 DSH Go 二次开发。当前 `app/assets/brand/` 的 HA 几何字母标识与 `dsh-ha-icon.png` 是本衍生项目的新绘制素材，按 AGPL-3.0 随源码提供；不是上游鱼尾气泡图形。`app/tool/make_ha_brand.py` 是其可重复生成入口，生成 Flutter 品牌数据以及 Android/OHOS launcher 图层。默认求 Star 弹窗使用新 HA 标识。
+DSH-Ha 由 weishixiao 维护，基于 ccch1mneyyy 的 DSH Go 二次开发。当前 `app/assets/brand/` 的简洁蓝色鲸形标识与 `dsh-ha-icon.png` 是本衍生项目独立绘制的原创素材：圆润鲸身、扬起的尾部和上方信号点组成轮廓，按 AGPL-3.0 随源码提供。它取代先前的 HA 几何字母标识，不是 DeepSeek 官方图标，也不是上游鱼尾气泡图形。
+
+从仓库根目录运行 `python3 app/tool/make_ha_brand.py`（依赖 Pillow），统一生成品牌 SVG/PNG、Flutter 品牌数据、Android launcher/单色通知图标、iOS 主图标/备用图标/启动图、OHOS launcher/启动图、网站品牌图标、根目录 APT 仓库图标 `CydiaIcon.png` 和空日志占位图 `app/assets/engine/log/dsh-ha-log.jpg`。Flutter 轮廓数据由该入口调用 `app/tool/make_brand_mark.py` 从 SVG 生成；默认求 Star 弹窗、分享卡和二维码中心使用同一套品牌控件。
 
 ## 上游与可选素材
 
@@ -14,7 +16,7 @@ DSH Go 的源码以 AGPL-3.0 发布（见 [LICENSE](LICENSE)），但下面这�
 
 | 素材 | 位置 | 来源 |
 |---|---|---|
-| 上游 DSH Go 品牌标识（鱼尾与气泡） | 上游版本的 `app/assets/brand/` 及其 launcher/Flutter 派生物；当前 DSH-Ha 默认资源已由 HA 标识替换，旧图形仍可能出现在历史截图与上游网站素材中 | ccch1mneyyy 的 DSH Go 原品牌图形，原有使用条件继续适用 |
+| 上游 DSH Go 品牌标识（鱼尾与气泡） | 上游版本的 `app/assets/brand/` 及其 launcher/Flutter 派生物；当前 DSH-Ha 产品图标已由原创鲸形替换，旧图形仍可能出现在保留的历史截图中 | ccch1mneyyy 的 DSH Go 原品牌图形，原有使用条件继续适用 |
 | Deepy 小鲸鱼（像素鲸鱼桌宠） | 源文件 `app/tool/pet_src/deepy-whale/`；宠物包 `app/assets/pets/deepy-whale/` | DSH-TUI 的吉祥物。源文件按 [Clawd on Desk](https://github.com/rullerzhou-afk/clawd-on-desk) 的主题包格式制作，只沿用了它的格式 |
 | 小粉鱼（半身桌宠） | 原图与构建脚本 `app/tool/pet_src/pink-fish/`；宠物包 `app/assets/pets/pink-fish/` | ccch1mneyyy 用 AI 生成的原创形象；动画帧由 GPT 生图在原图上逐帧绘制 |
 | 鲸娘（像素鲸鱼娘表情） | 源文件 `app/tool/pet_src/whale-girl/`（`index.html` 是 https://dshtui.com/pets/whale-girl-emoji/ 原页面，里面有事件对应关系和逐帧时长）；宠物包 `app/assets/pets/whale-girl/`；求 Star 弹窗的贴纸 `app/assets/star/star_whale.webp` | DSH-TUI 的吉祥物，最初发布在 dshtui.com |
@@ -23,7 +25,7 @@ DSH Go 的源码以 AGPL-3.0 发布（见 [LICENSE](LICENSE)），但下面这�
 
 这些鲸鱼形象是 DSH-TUI 自己的非官方形象，和 DeepSeek 没有关系，也不代表 DeepSeek。
 
-go.dshtui.com 首页（`site/home/`）由社区开发者 ClayGao233 / 采云师烧饼制作，网页本身的来源和使用条件见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。其中的 `dist/assets/dsh-go.svg`（`app/assets/brand/tile.svg` 的副本）、`dist/assets/dsh-go-pop.svg`（由品牌图形改出的立体版）、`dist/assets/author/share.png`（`docs/assets/social-preview.png` 的副本）和功能展示图里的品牌图形、鲸娘形象同样适用本页的条件。
+go.dshtui.com 首页（`site/home/`）由社区开发者 ClayGao233 / 采云师烧饼制作，网页本身的来源和使用条件见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。当前 `dist/assets/dsh-go.svg`、`dist/assets/dsh-go-pop.svg` 和 `site/share/` 的品牌图标由 DSH-Ha 的原创鲸形生成，文件名沿用现有网页引用；这些当前品牌图标适用上文的 AGPL-3.0 声明。保留的 `dist/assets/author/share.png`（`docs/assets/social-preview.png` 的副本）和功能展示图中的上游品牌图形、鲸娘形象仍适用本节的原有条件，历史展示不改写为 DSH-Ha 原创素材。
 
 仓库首页 README 用到的展示素材 `docs/assets/`（首图、社交预览图、桌宠动图、社群二维码）同样适用本页的条件：可以随本仓库一起查看和转载介绍，不要用在你自己发布的产品上。
 

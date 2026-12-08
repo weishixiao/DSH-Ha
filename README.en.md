@@ -8,7 +8,7 @@ Use this DSH-Ha repository for source, releases and issue reports. The upstream 
   <a href="README.md">简体中文</a> · <b>English</b>
 </p>
 
-<p align="center"><img src="app/assets/brand/dsh-ha-icon.png" alt="DSH-Ha HA logo" width="160"></p>
+<p align="center"><img src="app/assets/brand/dsh-ha-icon.png" alt="DSH-Ha original whale logo" width="160"></p>
 
 <p align="center">
   A mobile client for DeepSeek Harness. Android is released; iOS is in development and device testing, and currently needs a Mac build signed with your own team (<a href="app/ios/README.md">iOS project</a> · <a href="docs/architecture.md">architecture</a>).
