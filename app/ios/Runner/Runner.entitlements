@@ -6,6 +6,11 @@
 	<array>
 		<string>group.io.github.weishixiao.dshha</string>
 	</array>
+	<!-- The root helper's AF_UNIX socket lives in the bootstrap root, outside the App
+	     container. Without this entitlement the sandbox refuses connect() with EPERM,
+	     and application-groups is dropped by a TrollStore re-sign anyway. -->
+	<key>platform-application</key>
+	<true/>
 	<key>keychain-access-groups</key>
 	<array>
 		<string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)</string>

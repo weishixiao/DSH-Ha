@@ -31,6 +31,14 @@ DEB 中包含逻辑 rootless 路径 `var/jb/usr/libexec/dsh-ha-root-helper` 和 
 
 socket 的逻辑路径为 `/var/jb/var/run/dshha.sock`；RootHide 使用实际 `jbroot()` 映射后的绝对路径，短文件名用于避免超出 Unix socket 路径长度。模板使用 `--allow-app`、`--socket` 和 `--client-secret-file`，没有自动安装或加载脚本。
 
+**socket 位置与 App 沙盒（真机结论，已定稿）**：App 经 TrollStore 安装后是标准沙盒 App，`Runner.entitlements` 里的 `application-groups` 会被整体丢弃，因此 helper 把 socket 绑在 bootstrap/root 侧（`/var/jb/var/run/dshha.sock`）时，App `connect()` 会被沙盒拒绝并返回 `EPERM`（`ios_root_ipc_denied`，`errno=1`）。
+
+两条规避路线中，**采用**：给 App 加 `platform-application` 授权（`app/ios/Runner/Runner.entitlements`），TrollStore 重新签名会保留该授权，App 即脱离沙盒、可直接 `connect()` bootstrap 内 socket；helper 不需要任何改动，socket 仍在 `<jbroot>/var/run/dshha.sock`。
+
+**已放弃**：把 socket 绑到 App data 容器内。root 守护进程在 launchd 下无法在 App 容器里 `bind`，真机验证失败；对应的 `--socket @app-container` 与 App 侧容器候选已从代码中移除，不要再加回来。
+
+改 `platform-application` 后必须 Mac 重建 IPA 并 TrollStore 重装（授权在签名里，替换二进制不生效）。
+
 在目标设备的可信 root shell 上生成仅设备本地使用的配对秘密，例如：
 
 ```bash

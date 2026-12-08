@@ -87,37 +87,8 @@ struct IOSRootHelperClient {
     var request = try JSONSerialization.data(withJSONObject: ["payload": payload.base64EncodedString(), "mac": mac])
     guard request.count <= 262144 else { throw IOSRootFailure(code: "ERR_IOS_ROOT_INPUT", message: "Root request exceeds 262144 bytes.") }
     request.append(10)
-    let path = IOSRootPaths.resolve(IOSRootPaths.logicalSocket)
-    var info = stat()
-    guard lstat(path, &info) == 0 else { throw failure("ios_root_helper_missing", "lstat helper socket") }
-    guard (info.st_mode & S_IFMT) == S_IFSOCK, info.st_uid == 0 else {
-      throw IOSRootFailure(code: "ios_root_ipc_denied", message: "Helper endpoint is not a root-owned Unix socket.")
-    }
-    let fd = socket(AF_UNIX, SOCK_STREAM, 0)
-    guard fd >= 0 else { throw failure("ios_root_ipc_denied", "socket") }
+    let fd = try connectHelper()
     defer { close(fd) }
-    var noSigpipe: Int32 = 1
-    setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noSigpipe, socklen_t(MemoryLayout.size(ofValue: noSigpipe)))
-    var timeout = timeval(tv_sec: 40, tv_usec: 0)
-    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout.size(ofValue: timeout)))
-    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout.size(ofValue: timeout)))
-    var address = sockaddr_un()
-    address.sun_family = sa_family_t(AF_UNIX)
-    let encoded = Array(path.utf8) + [0]
-    guard encoded.count <= MemoryLayout.size(ofValue: address.sun_path) else {
-      throw IOSRootFailure(code: "ios_root_ipc_denied", message: "Resolved helper socket path exceeds sockaddr_un capacity.")
-    }
-    withUnsafeMutableBytes(of: &address.sun_path) { bytes in encoded.withUnsafeBytes { source in
-      bytes.baseAddress!.copyMemory(from: source.baseAddress!, byteCount: source.count)
-    } }
-    let connected = withUnsafePointer(to: &address) { pointer in
-      pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
-    }
-    guard connected == 0 else { throw failure("ios_root_ipc_denied", "connect helper socket") }
-    var uid: uid_t = 0, gid: gid_t = 0
-    guard getpeereid(fd, &uid, &gid) == 0, uid == 0 else {
-      throw IOSRootFailure(code: "ios_root_ipc_denied", message: "Connected helper peer is not root.")
-    }
     try request.withUnsafeBytes { bytes in
       var offset = 0
       while offset < bytes.count {
@@ -152,6 +123,46 @@ struct IOSRootHelperClient {
       throw IOSRootFailure(code: "ERR_IOS_ROOT_RESULT", message: "Helper response does not match this request; do not replay.")
     }
     return value
+  }
+  /// Connects to the helper's bootstrap socket. Reaching it from inside the App needs
+  /// the platform-application entitlement, which the App's entitlements declare.
+  private func connectHelper() throws -> Int32 {
+    let path = IOSRootPaths.resolve(IOSRootPaths.logicalSocket)
+    var info = stat()
+    guard lstat(path, &info) == 0 else { throw failure("ios_root_helper_missing", "lstat \(path)") }
+    guard (info.st_mode & S_IFMT) == S_IFSOCK, info.st_uid == 0 else {
+      throw IOSRootFailure(code: "ios_root_ipc_denied", message: "Helper endpoint is not a root-owned Unix socket: \(path)")
+    }
+    var address = sockaddr_un()
+    address.sun_family = sa_family_t(AF_UNIX)
+    let encoded = Array(path.utf8) + [0]
+    guard encoded.count <= MemoryLayout.size(ofValue: address.sun_path) else {
+      throw IOSRootFailure(code: "ios_root_ipc_denied", message: "Helper socket path exceeds sockaddr_un capacity: \(path)")
+    }
+    withUnsafeMutableBytes(of: &address.sun_path) { bytes in encoded.withUnsafeBytes { source in
+      bytes.baseAddress!.copyMemory(from: source.baseAddress!, byteCount: source.count)
+    } }
+    let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+    guard fd >= 0 else { throw failure("ios_root_ipc_denied", "socket") }
+    var noSigpipe: Int32 = 1
+    setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &noSigpipe, socklen_t(MemoryLayout.size(ofValue: noSigpipe)))
+    var timeout = timeval(tv_sec: 40, tv_usec: 0)
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout.size(ofValue: timeout)))
+    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout.size(ofValue: timeout)))
+    let connected = withUnsafePointer(to: &address) { pointer in
+      pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
+    }
+    if connected != 0 {
+      let error = failure("ios_root_ipc_denied", "connect helper socket \(path)")
+      close(fd)
+      throw error
+    }
+    var uid: uid_t = 0, gid: gid_t = 0
+    guard getpeereid(fd, &uid, &gid) == 0, uid == 0 else {
+      close(fd)
+      throw IOSRootFailure(code: "ios_root_ipc_denied", message: "Connected helper peer is not root: \(path)")
+    }
+    return fd
   }
   private func failure(_ code: String, _ operation: String) -> IOSRootFailure {
     let number = errno

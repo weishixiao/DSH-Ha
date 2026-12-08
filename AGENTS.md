@@ -19,6 +19,14 @@ tooling/                     APK 构建与构建号脚本；tooling/ohos/ 是鸿
 docs/                        架构、发布、路线图、用户指南（鸿蒙版在 docs/guide/harmony/，设计在 docs/design/harmonyos/）
 ```
 
+## root 守护协作边界
+
+用户指定由 Apelin 会话 `f185b4e8-a875-44a0-b55b-b1631f78071e` 维护 root 守护。其他 AI 执行任务时不要修改 `runtime/ios/root-helper/`、`runtime/ios/root/root.test.mjs`、`tooling/ios/apelin-root-helper.py` 及工作区的 root helper 外部构建配置；如需关联改动，先与该会话协调。设备上的 helper、配对文件及 launchd 配置同样由该会话负责。
+
+## Apelin 设备端 root helper 打包
+
+本工作区的 `apelin-project.json` 外部构建入口是 `tooling/ios/apelin-root-helper.py`，只通过 `apelin_project_build` 运行。它使用已准备的 clang、lipo、ldid 和 dpkg-deb，按 `APELIN_BOOTSTRAP` 生成 RootHide arm64e 或 rootless arm64/arm64e 包，输出到 `APELIN_PACKAGE_DIR`，不写入仓库。包内 helper 以 `runtime/ios/root-helper/dsh-ha-root-helper.entitlements`（`platform-application`、`com.apple.private.security.container-required=false`）ad-hoc 签名；缺这两项时 RootHide 的 launchd 拒绝启动（`last exit code = 78: EX_CONFIG`），同一二进制手动执行却能跑通。LaunchDaemon 保留安装占位符，需要按 `runtime/ios/root-helper/README.md` 配置，包不会自动启动服务；占位符要填内核可见的真实路径（含当时 jbroot 的绝对路径），jbroot 改名后必须重新生成。已在 RootHide 设备上验证：安装后按模板填充 plist、`launchctl bootstrap system`，服务为 running，socket 为 `root:mobile 0660`。路径映射可在设备上用包含 `main.m` 的隔离程序调用实际 dispatch 验证；协议回归命令为 `node --test runtime/ios/root/root.test.mjs`，缺少 Node 时明确报告未运行。
+
 ## 命令
 
 按改动面选择验证，在 PR/报告里写实际执行的命令和结果。完整说明见 [CONTRIBUTING.md](CONTRIBUTING.md)。
