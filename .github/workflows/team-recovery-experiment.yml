@@ -1,0 +1,124 @@
+# Experimental POSIX evidence for the team-input-recovery port candidate.
+# Manual or scoped main-push; constructs private prefixes from repo lock inputs (never
+# touches the shared compose lock-prefix or registry evidence). No secrets:
+# npm ci reads the public registry; permissions stay contents:read.
+name: Team recovery experiment
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - runtime/sources/deepseek-harness/patches-alpha2/team-owned-acceptance-alpha2.diff
+      - runtime/sources/deepseek-harness/patches-alpha2/team-input-recovery-cold-e.test.mjs
+      - runtime/sources/deepseek-harness/patches-alpha2/prepare-experiment.py
+      - .github/workflows/team-recovery-experiment.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: team-recovery-experiment
+  cancel-in-progress: false
+
+jobs:
+  cold-e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Pin the supported Node toolchain
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.22.3
+
+      - name: Show the toolchain
+        run: |
+          node --version
+          npm --version
+
+      - name: Prepare the pristine experiment prefix
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/prepare-experiment.py \
+            --lock-dir runtime/locks/dsh-0.2.3-alpha.2 \
+            --work "$RUNNER_TEMP" --side pristine \
+            --report "$RUNNER_TEMP/prepare-pristine.json"
+
+      - name: Run case E on the pristine prefix (must fail)
+        run: |
+          set -euo pipefail
+          E_FILE=runtime/sources/deepseek-harness/patches-alpha2/team-input-recovery-cold-e.test.mjs
+          # Case E must fail: disable errexit around the pipeline, capture the
+          # status immediately, then restore it for the gates below.
+          set +e
+          DSH_RECOVERY_CASE=original DSH_PREFIX="$RUNNER_TEMP/lock-prefix-e-pristine" node \
+            --test-reporter=tap --test-isolation=none "$E_FILE" \
+            2>&1 | tee "$RUNNER_TEMP/e2e-pristine.log"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -eq 0 ]; then
+            echo "::error title=team-recovery-experiment::pristine side PASSED case E; it must fail the cold-recovery assertion"
+            exit 1
+          fi
+          grep -q "cold1 re-claims the ORIGINAL id exactly once" "$RUNNER_TEMP/e2e-pristine.log" || {
+            echo "::error title=team-recovery-experiment::pristine failure is not the target assertion"; exit 1; }
+          grep -qE "^# tests 1$" "$RUNNER_TEMP/e2e-pristine.log" || {
+            echo "::error title=team-recovery-experiment::pristine side did not run exactly one test"; exit 1; }
+          grep -qE "^# skipped 0$" "$RUNNER_TEMP/e2e-pristine.log" || {
+            echo "::error title=team-recovery-experiment::pristine side skipped case E"; exit 1; }
+          grep -qE "^# fail 1$" "$RUNNER_TEMP/e2e-pristine.log" || {
+            echo "::error title=team-recovery-experiment::pristine side did not fail exactly one"; exit 1; }
+
+      - name: Prepare the patched experiment prefix
+        run: |
+          python3 -I -B runtime/sources/deepseek-harness/patches-alpha2/prepare-experiment.py \
+            --lock-dir runtime/locks/dsh-0.2.3-alpha.2 \
+            --work "$RUNNER_TEMP" --side patched \
+            --patch runtime/sources/deepseek-harness/patches-alpha2/team-owned-acceptance-alpha2.diff \
+            --report "$RUNNER_TEMP/prepare-patched.json"
+
+      - name: Run case E on the patched prefix (must pass)
+        run: |
+          set -euo pipefail
+          E_FILE=runtime/sources/deepseek-harness/patches-alpha2/team-input-recovery-cold-e.test.mjs
+          DSH_RECOVERY_CASE=original DSH_PREFIX="$RUNNER_TEMP/lock-prefix-e-patched" node \
+            --test-reporter=tap --test-isolation=none "$E_FILE" \
+            2>&1 | tee "$RUNNER_TEMP/e2e-patched.log"
+          grep -qE "^# tests 1$" "$RUNNER_TEMP/e2e-patched.log" || {
+            echo "::error title=team-recovery-experiment::patched side did not run exactly one test"; exit 1; }
+          grep -qE "^# skipped 0$" "$RUNNER_TEMP/e2e-patched.log" || {
+            echo "::error title=team-recovery-experiment::patched side skipped case E"; exit 1; }
+          grep -qE "^# fail 0$" "$RUNNER_TEMP/e2e-patched.log" || {
+            echo "::error title=team-recovery-experiment::patched side failed case E"; exit 1; }
+          grep -qE "^# pass 1$" "$RUNNER_TEMP/e2e-patched.log" || {
+            echo "::error title=team-recovery-experiment::patched side did not pass case E"; exit 1; }
+
+      - name: Verify durable admission is not duplicated by the next cold
+        run: |
+          set -euo pipefail
+          E_FILE=runtime/sources/deepseek-harness/patches-alpha2/team-input-recovery-cold-e.test.mjs
+          DSH_RECOVERY_CASE=admission DSH_PREFIX="$RUNNER_TEMP/lock-prefix-e-patched" node \
+            --test-reporter=tap --test-isolation=none "$E_FILE" \
+            2>&1 | tee "$RUNNER_TEMP/admitted-cold.log"
+          grep -qE '^# tests 1$' "$RUNNER_TEMP/admitted-cold.log"
+          grep -qE '^# pass 1$' "$RUNNER_TEMP/admitted-cold.log"
+          for count in fail skipped cancelled todo; do
+            grep -qE "^# $count 0$" "$RUNNER_TEMP/admitted-cold.log"
+          done
+
+      - name: Upload the experiment evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: team-recovery-experiment
+          path: |
+            ${{ runner.temp }}/e2e-pristine.log
+            ${{ runner.temp }}/e2e-patched.log
+            ${{ runner.temp }}/admitted-cold.log
+            ${{ runner.temp }}/prepare-pristine.json
+            ${{ runner.temp }}/prepare-patched.json
+          if-no-files-found: error
+          retention-days: 14

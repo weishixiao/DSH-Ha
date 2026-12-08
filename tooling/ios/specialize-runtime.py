@@ -124,7 +124,7 @@ DIAGNOSTIC_EDITS = {
         ('Node scripts require the inherited OHOS product preload', 'Node scripts require the inherited iOS product preload'),
     ),
     'runtime/ohos/net/bootstrap.mjs': (
-        ('OHOS network bootstrap requires the locked DSH 0.2.2-rc.1 entry with Undici 8.11.2', 'iOS network bootstrap requires the locked DSH 0.2.2-rc.1 entry with Undici 8.11.2'),
+        ('OHOS network bootstrap requires a locked DSH entry:', 'iOS network bootstrap requires a locked DSH entry:'),
         ('OHOS network bootstrap was initialized for another DSH entry', 'iOS network bootstrap was initialized for another DSH entry'),
         ('OHOS DSH network preload must run before the first Undici/global-dispatcher API import', 'iOS DSH network preload must run before the first Undici/global-dispatcher API import'),
     ),
@@ -221,14 +221,38 @@ def activity_for_ios(name, original):
     return data
 
 
-def diagnostics_for_ios(name, original):
+def diagnostics_for_ios(name, original, edits=None):
     data = original
-    for before, after in DIAGNOSTIC_EDITS[name]:
+    for before, after in (DIAGNOSTIC_EDITS if edits is None else edits)[name]:
         before, after = before.encode(), after.encode()
         if data.count(before) != 1:
             raise ValueError('iOS diagnostic differs from composed input: ' + name)
         data = data.replace(before, after)
     return data
+
+
+REMOVED_ALPHA2_OFFICE = 'node_modules/@deepseek-ai/dsh-office-to-pdf/lib/index.js'
+
+
+def diagnostic_edits_for_manifest(manifest, files):
+    """Select exact consumer-owned diagnostics for the manifest's source version."""
+    edits = dict(DIAGNOSTIC_EDITS)
+    entries = {row['path'] for row in manifest['files']}
+    if manifest.get('dshVersion') == '0.2.3-alpha.2':
+        if REMOVED_ALPHA2_OFFICE in entries or (files / REMOVED_ALPHA2_OFFICE).exists():
+            raise ValueError('alpha.2 composition still contains the retired Office package')
+        del edits[REMOVED_ALPHA2_OFFICE]
+        edits['node_modules/@deepseek-ai/dsh-office-kit/lib/index.js'] = (
+            ('鸿蒙本机不支持 Office 转换、渲染或重算', 'iOS 本机不支持 Office 转换、渲染或重算'),
+        )
+        # The alpha.2 search patch emits this message as JS Unicode escapes;
+        # the tool still owns confinement and the global-ignore description.
+        search = 'node_modules/@deepseek-ai/dsh-tool-fs-search/lib/index.js'
+        before, after = edits[search][0]
+        edits[search] = ((before.encode('unicode_escape').decode('ascii'), after), *edits[search][1:])
+        # The public /operations CLI consumer retains its original platform
+        # guard contract; a missing diagnostic is a production patch failure.
+    return edits
 
 
 def specialize(expanded, out, composer):
@@ -248,9 +272,10 @@ def specialize(expanded, out, composer):
                 for name in ACTIVITY_EDITS}
     clock = (Path(__file__).resolve().parents[2] / ACTIVITY_CLOCK).read_bytes()
     diagnostics = {}
-    for name in DIAGNOSTIC_EDITS:
+    diagnostic_edits = diagnostic_edits_for_manifest(manifest, expanded / 'files')
+    for name in diagnostic_edits:
         data = attachments if name == ATTACHMENTS else (expanded / 'files' / name).read_bytes()
-        diagnostics[name] = diagnostics_for_ios(name, data)
+        diagnostics[name] = diagnostics_for_ios(name, data, diagnostic_edits)
     guest_spec = importlib.util.spec_from_file_location('ios_guest_specialization', Path(__file__).with_name('guest-specialization.py'))
     guest = importlib.util.module_from_spec(guest_spec)
     guest_spec.loader.exec_module(guest)
@@ -261,13 +286,14 @@ def specialize(expanded, out, composer):
         for anchor in anchors:
             if data.count(anchor.encode()) != 1:
                 raise ValueError('iOS guest cleanup owner API differs from pinned source: ' + name)
+    guest_edits = guest.edits_for_manifest(manifest)
     guest_overrides = {}
     guest_mapping = {}
-    for name in guest.EDITS:
+    for name in guest_edits:
         data = diagnostics.get(name, (expanded / 'files' / name).read_bytes())
         target = 'runtime/ios/guest/overrides/' + name
         guest_mapping[name] = target
-        guest_overrides[target] = guest.specialize(name, data)
+        guest_overrides[target] = guest.specialize(name, data, guest_edits)
     codec = (Path(__file__).resolve().parents[2] / 'runtime/ios/image/ios-sharp.cjs').read_bytes()
     worker_env = (Path(__file__).resolve().parents[2] / WORKER_ENV).read_bytes()
     relocation = {name: (Path(__file__).resolve().parents[2] / name).read_bytes()
@@ -281,7 +307,7 @@ def specialize(expanded, out, composer):
     relocation.update(guest_overrides)
     relocation['runtime/ios/guest/overrides.json'] = composer.json_bytes(guest_mapping)
     relocation['runtime/ohos/preload-guest.mjs'] = ("await import('../ios/guest/overrides.mjs');\n" + guest_boot).encode()
-    for name in (HELPER, PROVENANCE, ATTACHMENTS, PRELOAD, *DIAGNOSTIC_EDITS, *guest.EDITS):
+    for name in (HELPER, PROVENANCE, ATTACHMENTS, PRELOAD, *diagnostic_edits, *guest_edits):
         data = (expanded / 'files' / name).read_bytes()
         if entries[name]['sha256'] != composer.digest(data) or entries[name]['size'] != len(data):
             raise ValueError('iOS specialization input differs from shared manifest: ' + name)

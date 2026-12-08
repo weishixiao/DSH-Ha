@@ -1,0 +1,115 @@
+--- a/node_modules/@deepseek-ai/dsh-subagent/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-subagent/lib/index.js
+@@ -399,6 +399,85 @@
+ * @module @deepseek-ai/dsh-subagent/continuation-messages
+ */
+ /** Build durable attribution for one Agent message. */
++/** Fold pending input and unadmitted claims using the standard inbox rules. */
++function recoverableOwnedInput(events, inheritedEventCount) {
++	const own = events.slice(inheritedEventCount);
++	const ownedIds = new Set(own.flatMap(event => event.type === "agent/inbox/spliced" ? event.data.inserted.map(message => message.id) : []));
++	const inbox = { "next-turn": [], "next-step": [] };
++	let claimed = [];
++	for (const event of events) {
++		if (event.type === "user/message") { claimed = claimed.filter(entry => entry.message.id !== event.data.id); continue; }
++		if (event.type === "turn/end") { if (["completed", "blocked", "max-tokens"].includes(event.data.reason?.kind)) claimed = []; continue; }
++		if (event.type !== "agent/inbox/spliced") continue;
++		const splice = event.data;
++		const removed = inbox[splice.target].splice(splice.start, splice.removedCount ?? 0, ...splice.inserted);
++		const settled = new Set([...(splice.settledIds ?? []), ...splice.inserted.map(message => message.id)]);
++		claimed = claimed.filter(entry => !settled.has(entry.message.id));
++		if (splice.outcome !== "canceled") claimed.push(...removed.map(message => ({ message, target: splice.target })));
++	}
++	const admitted = new Set(own.filter(event => event.type === "user/message").map(event => event.data.id));
++	return [...Object.entries(inbox).flatMap(([target, messages]) => messages.map(message => ({ message, target }))), ...claimed]
++		.filter(entry => ownedIds.has(entry.message.id) && !admitted.has(entry.message.id));
++}
++/** Only child-owned input is evidence; inherited parent history is not acceptance. */
++function ownedMessageAccepted(events, inheritedEventCount, predicate) {
++	return events.slice(inheritedEventCount).some(event => event.type === "user/message" && predicate(event.data)) ||
++		recoverableOwnedInput(events, inheritedEventCount).some(entry => predicate(entry.message));
++}
++/** A settled claim still proves activation; canceled, never-claimed input does not. */
++function historicallyOwnedMessageAccepted(events, inheritedEventCount, predicate) {
++	if (ownedMessageAccepted(events, inheritedEventCount, predicate)) return true;
++	const inbox = { "next-turn": [], "next-step": [] };
++	const ownedIds = new Set();
++	for (let index = 0; index < events.length; index++) {
++		const event = events[index];
++		if (event.type !== "agent/inbox/spliced") continue;
++		const splice = event.data;
++		const removed = inbox[splice.target].splice(splice.start, splice.removedCount ?? 0, ...splice.inserted);
++		if (index < inheritedEventCount) continue;
++		if (splice.outcome !== "canceled" && removed.some(message => ownedIds.has(message.id) && predicate(message))) return true;
++		for (const message of splice.inserted) ownedIds.add(message.id);
++	}
++	return false;
++}
++/** Agent addresses in rendered text are not credentials: use durable relay attribution. */
++function initialMessageFromParent(message, parentSessionId) {
++	return message.source.kind === "user" || message.source.kind === "agent-message" &&
++		message.source.form === "relay" && message.source.senderSessionId === parentSessionId;
++}
++/** Reinsert only missing recoverable input while the child is unpublished/maintained. */
++async function recoverOwnedInput(childCtx, child) {
++	const session = child.session;
++	const events = session.snapshotEvents();
++	const pending = new Set([...child.inbox.nextTurn, ...child.inbox.nextStep].map(message => message.id));
++	let changed = false;
++	for (const { message, target } of recoverableOwnedInput(events, session.inheritedEventCount)) {
++		if (pending.has(message.id)) continue;
++		const queue = target === "next-turn" ? child.inbox.nextTurn : child.inbox.nextStep;
++		session.append("agent/inbox/spliced", { target, start: queue.length, removedCount: 0, inserted: [message] });
++		pending.add(message.id);
++		changed = true;
++	}
++	if (changed) {
++		try { if (!await childCtx.sessions.flush(session)) throw new Error("No session durability listener participated"); }
++		catch (cause) { throw new SubagentError("subagent recovered input persistence was not confirmed", "PERSISTENCE_UNAVAILABLE", { cause }); }
++	}
++}
++/** A durable initial receipt must precede its creator catalog publication. */
++async function confirmInitialMessage(activation, messageId) {
++	const child = requireLocalActivation(activation).handle.agent;
++	// Caller-delivered, nonpersistent subagents keep their existing in-memory contract.
++	if (child.ctx.get("sessionPersistence") === void 0) return;
++	try {
++		if (!await child.ctx.sessions.flush(child.session)) throw new Error("No session durability listener participated");
++	} catch (cause) {
++		throw new SubagentError("subagent initial input persistence was not confirmed", "PERSISTENCE_UNAVAILABLE", { cause });
++	}
++	if (!ownedMessageAccepted(child.session.snapshotEvents(), child.session.inheritedEventCount, message => message.id === messageId)) {
++		throw new SubagentError("subagent initial input was not durably accepted", "NOT_RESUMABLE");
++	}
++}
++
+ function agentMessageSource(sender) {
+ 	return {
+ 		kind: "agent-message",
+@@ -1961,6 +2040,7 @@
+ 				}
+ 				if (inputs.composition.agentPreset === void 0) await applyChildComposition(childCtx, create?.parent, inputs.composition);
+ 				if (inputs.outputSchema !== void 0) structured = attachStructuredRuntime(childCtx, inputs.outputSchema, () => child.inbox.nextStep.length === 0 && child.inbox.nextTurn.length === 0);
++				if (create === void 0) await recoverOwnedInput(childCtx, child);
+ 			};
+ 			const handle = create === void 0 ? await this.ownerCtx.agents.resume({
+ 				resumeSessionId: childId,
+@@ -2291,6 +2371,10 @@
+ 				}
+ 				if (descriptor === void 0 || descriptor.mode !== "continuable") throw new SubagentError(`subagent "${childId}" has no supported continuation state and cannot be resumed; choose a different target`, "NOT_RESUMABLE");
+ 				const { ancestors, path } = await this.resolveCreationAncestry(source, signal, root);
++				if (!historicallyOwnedMessageAccepted(source.events, source.inheritedEventCount,
++					message => initialMessageFromParent(message, source.header.parentSession))) {
++					throw new SubagentError(`subagent "${childId}" initial input was not durably accepted`, "NOT_RESUMABLE");
++				}
+ 				let activation;
+ 				try {
+ 					const projectedPreset = source.projections?.values.agentPreset;
+@@ -2337,6 +2421,7 @@
+ 				if (activation.closing !== void 0) throw new SubagentError(`subagent "${activation.childId}" is closing`, "ACTIVATION_CLOSING");
+ 			}
+ 			const messageId = this.submitAdmitted(activation, content, options, parent);
++			if (commit !== void 0) await confirmInitialMessage(activation, messageId);
+ 			commit?.();
+ 			this.accept(activation);
+ 			return messageId;

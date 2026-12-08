@@ -25,7 +25,9 @@ struct RuntimeManifest: Codable {
   let files: [RuntimeFile]
 
   func validated() throws -> RuntimeManifest {
-    guard schema == 1, !runtimeVersion.isEmpty, nodeVersion == "24.22.1", !files.isEmpty else {
+    let supportedNode = nodeVersion == "24.22.1"
+      || (nodeVersion == "24.22.3" && dshVersion == "0.2.3-alpha.2")
+    guard schema == 1, !runtimeVersion.isEmpty, supportedNode, !files.isEmpty else {
       throw EngineFailure("ios_manifest_invalid", "运行时清单的版本或文件列表无效。")
     }
     var paths = Set<String>()

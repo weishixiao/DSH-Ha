@@ -18,6 +18,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import traceback
 import zipfile
 
 sys.dont_write_bytecode = True
@@ -349,14 +350,22 @@ def required_entries(repo: Path):
     return sorted(set(entries))
 
 
-def check_patches(repo: Path, prefix: Path, target_report: Path, dsh_version: str):
+def check_patches(repo: Path, prefix: Path, target_report: Path, dsh_version: str,
+                  retirement_registry=None, retirement_prefix=None, patches_dir=None, patch_pins=None):
+    if (patches_dir is None) != (patch_pins is None):
+        raise ValueError('patches-dir and patch-pins must be supplied together')
     spec = importlib.util.spec_from_file_location('ohos_rtbuild', repo / 'runtime/lib/rtbuild.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    pins = json.loads((repo / 'runtime/patches/pins.json').read_text())
-    names, _ = module.select_dsh_patches(pins, str(repo / 'runtime/patches'), 'ohos')
-    _, identity = module.dsh_patch_inputs(pins, str(repo / 'runtime/patches'), names, 'ohos', dsh_version)
+    directory = Path(patches_dir).resolve(strict=True) if patches_dir is not None else repo / 'runtime/patches'
+    pin_path = Path(patch_pins).resolve(strict=True) if patch_pins is not None else directory / 'pins.json'
+    pins = json.loads(pin_path.read_text())
+    names, _ = module.select_dsh_patches(pins, str(directory), 'ohos')
+    names, retirement = module.retirement_selection(names, dsh_version, retirement_registry, retirement_prefix)
+    _, identity = module.dsh_patch_inputs(pins, str(directory), names, 'ohos', dsh_version, retirement)
     report = json.loads(target_report.read_text())
+    if report.get('selected') != names:
+        raise ValueError('Target report selected set differs from composition selection')
     if report.get('target') != 'ohos' or report.get('dshVersion') != dsh_version or report.get('inputSha256') != identity:
         raise ValueError('Requires the current actual --target ohos patch report')
     final = {}
@@ -416,11 +425,37 @@ def deletion_variants(repo: Path, prefix: Path, output: Path):
     return report
 
 
+def compose_node_identity(composer, repo, staging, node_version, contract_selected):
+    if not contract_selected:
+        composer.add(repo / 'runtime/ohos/node-version.json', repo, 'repository', 'runtime/ohos/node-version.json')
+    else:
+        node_identity = staging / 'generated/node-version.json'
+        node_identity.parent.mkdir(parents=True, exist_ok=True)
+        node_identity.write_bytes(json_bytes(node_version))
+        composer.add(node_identity, staging / 'generated', 'generated-node-identity', 'runtime/ohos/node-version.json')
+
+
 def assemble(args):
     repo = Path(__file__).resolve().parents[3]
     required = required_entries(repo)
-    config_path = Path(__file__).with_name('composition.json')
-    config = json.loads(config_path.read_text())
+    input_spec = importlib.util.spec_from_file_location('ohos_prepared_inputs', Path(__file__).with_name('prepare-inputs.py'))
+    input_module = importlib.util.module_from_spec(input_spec)
+    input_spec.loader.exec_module(input_module)
+    config_path, config = input_module.load_contract(getattr(args, 'contract', None))
+    contract_pins = config.get('patchPins')
+    contract_registry = config.get('retirementRegistry')
+    if getattr(args, 'patch_pins', None) is not None and contract_pins is not None:
+        if Path(args.patch_pins).resolve() != Path(contract_pins).resolve():
+            raise ValueError('Explicit patch pins differ from the formal contract')
+    if getattr(args, 'retirement_registry', None) is not None and contract_registry is not None:
+        if Path(args.retirement_registry).resolve() != Path(contract_registry).resolve():
+            raise ValueError('Explicit retirement registry differs from the formal contract')
+    patches_dir = Path(args.patches_dir).resolve(strict=True) if getattr(args, 'patches_dir', None) is not None else repo / 'runtime/patches'
+    patch_pins = Path(args.patch_pins).resolve(strict=True) if getattr(args, 'patch_pins', None) is not None else (
+        Path(contract_pins).resolve() if contract_pins is not None else patches_dir / 'pins.json')
+    retirement_registry, retirement_prefix = input_module.retirement_paths(getattr(args, 'retirement_registry', None), getattr(args, 'retirement_prefix', None))
+    if retirement_registry is None and contract_registry is not None:
+        retirement_registry = Path(contract_registry).resolve()
     if config['schema'] != 1 or args.target != config['target']:
         raise ValueError('Unsupported composition target/schema')
     dsh = args.dsh_prefix.resolve(strict=True)
@@ -436,11 +471,14 @@ def assemble(args):
                 'process': checked_lock(process, config['processLockSha256']),
                 'bridge': checked_lock(bridge_prefix, digest(
                     (repo / 'runtime/bridge/dsh-go-bridge/package-lock.json').read_bytes()))}
-    input_spec = importlib.util.spec_from_file_location('ohos_prepared_inputs', Path(__file__).with_name('prepare-inputs.py'))
-    input_module = importlib.util.module_from_spec(input_spec)
-    input_spec.loader.exec_module(input_module)
-    receipt_identity = input_module.verify_inputs(args.prepared_inputs, config, dsh, process)
-    patch_identity = check_patches(repo, dsh, args.target_report, config['dshVersion'])
+    retirement_registry, retirement_prefix = input_module.retirement_paths(retirement_registry, retirement_prefix)
+    explicit_patches = any(getattr(args, key, None) is not None for key in ('patches_dir', 'patch_pins', 'retirement_registry', 'retirement_prefix')) or contract_pins is not None or contract_registry is not None
+    patch_selection = input_module.patch_binding(repo, config, str(patches_dir), str(patch_pins), retirement_registry, retirement_prefix) if explicit_patches else None
+    if patch_selection is not None: input_module.verify_patch_report(args.target_report, patch_selection)
+    receipt_identity = input_module.verify_inputs(args.prepared_inputs, config, dsh, process,
+                                                  contract_path=getattr(args, 'contract', None), patch_selection=patch_selection)
+    patch_identity = check_patches(repo, dsh, args.target_report, config['dshVersion'],
+        retirement_registry, retirement_prefix, str(patches_dir), str(patch_pins))
     regex = args.regex_artifact.resolve(strict=True)
     if digest(regex.read_bytes()) != config['regexSha256']:
         raise ValueError('Private RE2 artifact differs from the locked output')
@@ -468,8 +506,9 @@ def assemble(args):
         if args.python_bundle:
             compose_python(composer, args.python_bundle, source_runtime, repo)
         linux_assets = compose_linux_assets(composer, args.linux_assets) if args.linux_assets else None
-        for name in ('preload.mjs', 'node-version.json'):
-            composer.add(source_runtime / name, repo, 'repository', 'runtime/ohos/' + name)
+        composer.add(source_runtime / 'preload.mjs', repo, 'repository', 'runtime/ohos/preload.mjs')
+        compose_node_identity(composer, repo, staging, config['nodeVersion'],
+                              getattr(args, 'contract', None) is not None)
         composer.add(source_runtime / 'linux/native/THIRD-PARTY-NOTICES.txt', repo, 'repository',
                      'runtime/ohos/licenses/tinyemu-2019-12-21-NOTICES.txt')
         helper = source_runtime / 'native/hap-loader'
@@ -509,7 +548,8 @@ def assemble(args):
         for source in records(built):
             composer.add(source, built, 'generated-just-bash', 'runtime/ohos/process/build/just-bash/' + source.relative_to(built).as_posix())
         composer.add(regex, regex.parent, 'generated-regex', 'runtime/ohos/process/build/re2js-unicode.mjs')
-        omissions = json.loads(Path(__file__).with_name('dynamic-omissions.json').read_text())
+        omissions_path = getattr(args, 'dynamic_omissions', None) or Path(__file__).with_name('dynamic-omissions.json')
+        omissions = json.loads(Path(omissions_path).read_text())
         provenance = json.loads((built / 'PROVENANCE.json').read_text())
         for item in omissions:
             if item['importer'] == 'runtime/ohos/process/build/just-bash/index.js':
@@ -538,7 +578,7 @@ def assemble(args):
         raw.mkdir(parents=True, exist_ok=True)
         (raw / 'manifest.json').write_bytes(json_bytes(manifest))
         validator = [str(args.node), str(Path(__file__).with_name('validate-manifest.mjs')),
-                     str(args.runtime_core), str(raw / 'manifest.json')]
+                     str(args.runtime_core), str(raw / 'manifest.json'), config['nodeVersion']]
         validated = subprocess.run(validator, capture_output=True, text=True, timeout=30)
         (staging / 'manifest-validation.json').write_bytes(json_bytes({
             'command': validator, 'code': validated.returncode,
@@ -579,6 +619,11 @@ def assemble(args):
                   'removed': composer.removed, 'buildCommand': command,
                   'importsCommand': imports_command, 'importsReportSha256': digest(args.imports_report.read_bytes()),
                   'compileCache': 'HostOptions.cacheDir/node-compile-cache; never part of immutable rawfile'}
+        if patch_selection is not None:
+            current_selection = input_module.patch_binding(repo, config, str(patches_dir), str(patch_pins), retirement_registry, retirement_prefix)
+            if current_selection != patch_selection:
+                raise ValueError('Patch inputs changed during composition')
+            report['patchSelection'] = patch_selection
         if linux_assets:
             report['linuxAssets'] = linux_assets
         (staging / 'composition-report.json').write_bytes(json_bytes(report))
@@ -592,8 +637,14 @@ def assemble(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--target', choices=['ohos'], required=True)
+    parser.add_argument('--contract', type=Path, help='Independent shared contract; default remains composition.json')
     for name in ('dsh-prefix', 'process-prefix', 'target-report', 'prepared-inputs', 'regex-artifact', 'esbuild-prefix', 'imports-report', 'out'):
         parser.add_argument('--' + name, type=Path, required=True)
+    parser.add_argument('--patches-dir', type=Path, help='Explicit patch directory, paired with patch-pins')
+    parser.add_argument('--patch-pins', type=Path, help='Explicit pins file, paired with patches-dir')
+    parser.add_argument('--retirement-registry', type=Path, help='Explicit schema-3 evidence also consumed by patch-dsh')
+    parser.add_argument('--retirement-prefix', type=Path, help='Separate immutable pristine tree for retirement identity')
+    parser.add_argument('--dynamic-omissions', type=Path, help='Version-specific reviewed dynamic import exceptions; default remains the repository file')
     parser.add_argument('--python-bundle', type=Path, help='Verified CPython bundle from prepare-bundle.py; optional')
     parser.add_argument('--linux-assets', type=Path, help='Trusted six-file assets directory from build-linux-assets.py; optional')
     parser.add_argument('--node', type=Path, required=True)
@@ -605,7 +656,7 @@ def main():
     try:
         report = assemble(args)
     except (OSError, ValueError, KeyError, zipfile.LargeZipFile) as error:
-        print(f'OHOS composition refused: {error}', file=sys.stderr)
+        print(f'OHOS composition refused: {error}\n{traceback.format_exc()}', file=sys.stderr)
         raise SystemExit(2) from None
     print(json.dumps({key: report[key] for key in ('runtimeVersion', 'payloadBytes', 'payloadFiles', 'archiveBytes', 'archiveRoundTrip')}))
 

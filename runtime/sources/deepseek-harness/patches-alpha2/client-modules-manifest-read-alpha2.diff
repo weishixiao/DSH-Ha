@@ -1,0 +1,29 @@
+--- a/node_modules/@deepseek-ai/dsh-client-modules/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-client-modules/lib/index.js
+@@ -1055,7 +1055,7 @@
+ 		const located = this.locatePkgJson(loaderName, baseUrl);
+ 		if (located === void 0) return null;
+ 		const { packageName, path: pkgPath } = located;
+-		const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
++		const pkg = located.manifest ?? JSON.parse(readFileSync(pkgPath, "utf8"));
+ 		const dsh = pkg.dsh;
+ 		const decl = parseDshClient(packageName, dsh !== null && typeof dsh === "object" ? dsh.client : void 0);
+ 		if (decl === void 0 || decl.platform !== "web") return null;
+@@ -1121,12 +1121,15 @@
+ 			const candidate = join(dir, "package.json");
+ 			if (existsSync(candidate)) {
+ 				let name;
++				let manifest;
+ 				try {
+-					name = JSON.parse(readFileSync(candidate, "utf8")).name;
++					manifest = JSON.parse(readFileSync(candidate, "utf8"));
++					name = manifest.name;
+ 				} catch (_unreadableManifest) {}
+ 				if (typeof name === "string" && (expectedPackageName === void 0 || name === expectedPackageName)) return {
+ 					path: candidate,
+-					packageName: name
++					packageName: name,
++					manifest
+ 				};
+ 			}
+ 			const parent = dirname(dir);

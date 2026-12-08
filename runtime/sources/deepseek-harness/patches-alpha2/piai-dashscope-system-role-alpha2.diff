@@ -1,0 +1,28 @@
+--- a/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js
++++ b/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js
+@@ -1222,13 +1222,24 @@
+         isAntLing ||
+         isZai;
+     const isGrok = provider === "xai" || baseUrl.includes("api.x.ai");
++    // DashScope/Qianwen Chat uses system instructions, including on reasoning models.
++    let isDashScopeOpenAI = false;
++    try {
++        const url = new URL(baseUrl);
++        isDashScopeOpenAI = url.protocol === "https:" && url.port === "" &&
++            (url.hostname === "dashscope.aliyuncs.com" || url.hostname === "dashscope-intl.aliyuncs.com" ||
++                url.hostname === "cn-hongkong.dashscope.aliyuncs.com" ||
++                url.hostname === "maas.qianwenaiapi.com" || url.hostname === "cn-beijing.maas.qianwenaiapi.com" ||
++                /^[^.]+\.[^.]+\.maas\.aliyuncs\.com$/.test(url.hostname)) &&
++            (url.pathname === "/compatible-mode/v1" || url.pathname === "/compatible-mode/v1/");
++    } catch {}
+     // The developer role is OpenAI's. Other hosts' chat templates often reject it (#10741),
+     // and every host accepts system, so only OpenAI's own API gets developer by default.
+     const isOpenAI = provider === "openai" || baseUrl.includes("api.openai.com");
+     const cacheControlFormat = provider === "openrouter" && model.id.startsWith("anthropic/") ? "anthropic" : undefined;
+     return {
+         supportsStore: !isNonStandard && !isGoogleOpenAI && !isMistralNative,
+-        supportsDeveloperRole: isOpenAI,
++        supportsDeveloperRole: !isDashScopeOpenAI && isOpenAI,
+         supportsReasoningEffort: !isGrok && !isZai && !isMoonshot && !isTogether && !isCloudflareAiGateway && !isNvidia && !isAntLing,
+         supportsUsageInStreaming: true,
+         supportsFinishReason: true,

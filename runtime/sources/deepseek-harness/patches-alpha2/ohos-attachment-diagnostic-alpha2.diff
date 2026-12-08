@@ -1,0 +1,20 @@
+--- a/node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js
+@@ -5,7 +5,7 @@
+ import { brandString } from "@deepseek-ai/dsh-brand";
+ import { MAX_TIMER_DELAY_MS, idleWatchdog, timeoutOf } from "@deepseek-ai/dsh-timeout";
+ import { extractTextContent, requestImageBudgetFailure, uniqueRequestImageRefs } from "@deepseek-ai/dsh-llm/message";
+-import { requestImageDimensions } from "@deepseek-ai/dsh-attachment";
++import { AttachmentError, requestImageDimensions } from "@deepseek-ai/dsh-attachment";
+ import z from "@deepseek-ai/schemastery";
+ import { createModels } from "@earendil-works/pi-ai/models";
+ import { builtinProviders, getAllBuiltinModels, getBuiltinModels } from "@earendil-works/pi-ai/providers/all";
+@@ -2329,6 +2329,8 @@
+ 			} catch (error) {
+ 				if (timeoutOf(watchdog.signal, "LLM_STREAM_IDLE_TIMEOUT") !== void 0) throw new LlmError(`pi-ai stream idle timeout after ${streamIdleTimeoutMs}ms`, "TIMEOUT", { cause: error });
+ 				if (options.signal?.aborted) throw new LlmError("pi-ai request aborted by caller", "ABORTED", { cause: error });
++				// Preserve the OH adapter error type/cause boundary after timeout and caller cancellation.
++				if (process.platform === "openharmony" && error instanceof AttachmentError) throw new LlmError(error.message, error.code, { cause: error });
+ 				throw error;
+ 			} finally {
+ 				consumer.abort("pi-ai stream consumer stopped");

@@ -29,7 +29,7 @@ def link_directory(source, destination):
         destination.symlink_to(source, target_is_directory=True)
 
 
-def validate(prefix, node, report=None):
+def validate(prefix, node, report=None, lock_tree=False):
     prefix = prefix.resolve(strict=True)
     metadata = json.loads((HERE / 'atomic-claim-write-failure.json').read_text(encoding='utf-8'))
     patch = HERE / metadata['patch']
@@ -39,12 +39,27 @@ def validate(prefix, node, report=None):
         raise ValueError('Unexpected candidate target')
     if sha(patch) != metadata['patchSha256'] or sha(prefix / target) != metadata['beforeSha256']:
         raise ValueError('Candidate patch or original package bytes differ')
-    receipt = json.loads((prefix / 'source-build.json').read_text(encoding='utf-8'))
-    if receipt['sourceSha256'] != metadata['sourceSha256']:
-        raise ValueError('Candidate source archive differs')
+    if lock_tree:
+        version = json.loads((prefix / 'node_modules/@deepseek-ai/dsh/package.json').read_text(encoding='utf-8'))['version']
+        locked = ROOT / 'runtime/locks' / ('dsh-' + version)
+        if version != '0.2.3-alpha.2' or any((prefix / name).read_bytes().replace(b'\r\n', b'\n') != (locked / name).read_bytes().replace(b'\r\n', b'\n')
+                for name in ('package.json', 'package-lock.json')):
+            raise ValueError('Candidate lock identity differs')
+        alias = HERE / 'zzzzzzz-atomic-claim-write-failure-alpha2.diff'
+        if alias.read_bytes() != patch.read_bytes():
+            raise ValueError('Ordered series port differs from vetted atomic candidate')
+        source = json.loads((ROOT / 'runtime/sources/deepseek-harness/source.json').read_text(encoding='utf-8'))
+        if source['sha256'] != metadata['sourceSha256']:
+            raise ValueError('Atomic candidate source identity differs')
+    else:
+        receipt = json.loads((prefix / 'source-build.json').read_text(encoding='utf-8'))
+        if receipt['sourceSha256'] != metadata['sourceSha256']:
+            raise ValueError('Candidate source archive differs')
     tests = metadata['tests']
     for test in tests:
-        if sha(ROOT / test['path']) != test['sha256']:
+        test_bytes = (ROOT / test['path']).read_bytes()
+        test_digest = hashlib.sha256(test_bytes.replace(b'\r\n', b'\n') if lock_tree else test_bytes).hexdigest()
+        if test_digest != test['sha256']:
             raise ValueError('Candidate regression test bytes differ')
     with tempfile.TemporaryDirectory(prefix='dsh-atomic-candidate-') as directory:
         overlay = Path(directory).resolve(strict=True)
@@ -91,7 +106,7 @@ def validate(prefix, node, report=None):
         if sha(prefix / target) != metadata['beforeSha256']:
             raise ValueError('Original package bytes changed')
         evidence = {'schema':1, 'status':'candidate-validated' if sys.platform == 'linux' else 'linux-validation-pending',
-                    'platform':sys.platform, 'sourceSha256':metadata['sourceSha256'],
+                    'platform':sys.platform, 'prefixKind':'lock-tree' if lock_tree else 'source-build', 'sourceSha256':metadata['sourceSha256'],
                     'beforeSha256':metadata['beforeSha256'],'afterSha256':metadata['afterSha256'],
                     'checks':checks}
         if report is not None:
@@ -105,5 +120,6 @@ if __name__ == '__main__':
     parser.add_argument('--prefix', required=True, type=Path)
     parser.add_argument('--node', default='node')
     parser.add_argument('--report', type=Path)
+    parser.add_argument('--lock-tree', action='store_true', help='Validate exact repository lock identity instead of a source-build receipt')
     args = parser.parse_args()
-    validate(args.prefix, args.node, args.report)
+    validate(args.prefix, args.node, args.report, lock_tree=args.lock_tree)

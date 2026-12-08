@@ -1,0 +1,61 @@
+name: Publication native seven (manual experiment)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publication-native-seven.yml'
+      - 'runtime/tests/ohos/run-publication-native-seven.py'
+      - 'runtime/tests/ohos/test_run_publication_native_seven.py'
+permissions:
+  contents: read
+concurrency:
+  group: publication-native-seven-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  native-seven:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Download verified official Node and create isolated source view
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/publication-native-seven"
+          mkdir "$work"
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
+            https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-x64.tar.xz -o "$work/node.tar.xz"
+          printf '%s  %s\n' 4f2b175a6d53a5c617a80dba2676238a0688cef28c6da4eba35c7d844e66fcfb "$work/node.tar.xz" | sha256sum --check -
+          tar -xJf "$work/node.tar.xz" -C "$work"
+          mkdir "$work/source"
+          git archive HEAD | tar -xf - -C "$work/source"
+          echo "PUBLICATION_NATIVE_WORK=$work" >> "$GITHUB_ENV"
+      - name: Compile same-source pre-Start binding and execute original seven
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$PUBLICATION_NATIVE_WORK"
+          python3 -I -B "$work/source/runtime/tests/ohos/test_run_publication_native_seven.py"
+          python3 -I -B "$work/source/runtime/tests/ohos/run-publication-native-seven.py" \
+            --repo "$work/source" --node-root "$work/node-v24.22.3-linux-x64" \
+            --work "$work/run" --report "$work/report.json"
+      - name: Keep native evidence even on failure (no runtime publication)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: publication-native-seven-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/publication-native-seven/report.json
+            ${{ runner.temp }}/publication-native-seven/run/*.json
+            ${{ runner.temp }}/publication-native-seven/run/*.log
+            ${{ runner.temp }}/publication-native-seven/run/native/SHA256.txt
+          if-no-files-found: warn
+          retention-days: 14

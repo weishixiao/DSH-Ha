@@ -1,12 +1,6 @@
-# Candidate port of install-log-redaction.diff to DSH 0.2.3-alpha.2.
-# Only the surrounding signature changed upstream: runPnpm gained an `expected`
-# argument and its doc comment now describes it. The line being replaced and the
-# following context are unchanged, so the hunk is rewritten with alpha.2's text.
-# Not registered in pins.json until the whole alpha.2 chain applies.
 --- a/node_modules/@deepseek-ai/dsh-plugin-manager/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-plugin-manager/lib/index.js
-@@ -3188,8 +3188,10 @@
- 		}
+@@ -1,7 +1,9 @@
  		/** Run one pnpm command in the profile, streaming its output as install-log chunks; `expected` is the package an `add` must install. */
  		async runPnpm(args, signal, requestId, expected) {
  			const jobId = randomUUID();

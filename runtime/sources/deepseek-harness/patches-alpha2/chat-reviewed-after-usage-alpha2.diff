@@ -1,0 +1,194 @@
+--- a/node_modules/@deepseek-ai/dsh-llm/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-llm/lib/index.js
+@@ -16,6 +16,7 @@
+ const recallDrivers = new WeakMap();
+ const recallRequests = new WeakMap();
+ const phoneMemoryRequests = new WeakMap();
++const companionChatRequests = new WeakMap();
+ const recallPhysicalRequests = new WeakMap();
+ const recallAssemblies = new WeakMap();
+ const recallToolExecutions = new WeakMap();
+@@ -182,6 +183,14 @@
+ 		recallOriginCurrent(origin);
+ 		recallPhysicalRequests.set(options, { origin, permit });
+ 		recallDrivers.get(origin.agent).physicalPermit = permit;
++	},
++	chatUsage(options) {
++		return companionChatRequests.get(options);
++	},
++	// Accounting failures must not change the ordinary provider stream.
++	chatObserve(observer, method, ...args) {
++		try { return observer?.[method]?.(...args); }
++		catch { try { observer?.failed?.(); } catch {} }
+ 	},
+ 	guardFetch(options) {
+ 		const phone = phoneMemoryRequests.get(options);
+@@ -2069,6 +2078,7 @@
+ 		}
+ 		dshGoRecallVersion = 1;
+ 		dshGoPhoneMemory = true;
++		dshGoCompanionChatUsage = true;
+ 		adapters = (__runInitializers(this, _instanceExtraInitializers), /* @__PURE__ */ new Map());
+ 		directory = /* @__PURE__ */ new Map();
+ 		discoveries = /* @__PURE__ */ new Map();
+@@ -2625,7 +2635,7 @@
+ 		* downstream consumer failures remain thrown plugin or consumer errors.
+ 		*/
+ 		async *adapterStream(options, prepared) {
+-			let iterator;
++			let iterator, chatUsage;
+ 			try {
+ 				const registration = prepared?.registration ?? this.registration(options.provider);
+ 				const adapter = registration.adapter;
+@@ -2675,12 +2685,15 @@
+ 						if (agent) {
+ 							const request = context.forRequest(agent, adapterOptions);
+ 							if (request !== adapterOptions) phoneMemoryRequests.set(request, { ctx: this.ctx, context, agent });
++							chatUsage = dshGoRecall.chatObserve(context, "observeUsageRequest", agent, request, adapter.dshGoCompanionChatUsage === true);
++							if (chatUsage) companionChatRequests.set(request, chatUsage);
+ 							adapterOptions = request;
+ 						}
+ 					}
+ 				}
+ 				iterator = dispatch(dshGoRecall.inheritRequest(options, adapterOptions))[Symbol.asyncIterator]();
+ 			} catch (error) {
++				dshGoRecall.chatObserve(chatUsage, "close", error, options.signal?.aborted === true);
+ 				yield adapterFailureChunk(error, options.signal);
+ 				return;
+ 			}
+@@ -2696,6 +2709,7 @@
+ 						};
+ 					} catch (error) {
+ 						completed = true;
++						dshGoRecall.chatObserve(chatUsage, "close", error, options.signal?.aborted === true);
+ 						yield adapterFailureChunk(error, options.signal);
+ 						return;
+ 					}
+@@ -2703,12 +2717,17 @@
+ 						completed = true;
+ 						return;
+ 					}
++					dshGoRecall.chatObserve(chatUsage, "chunk", item.value);
+ 					yield item.value;
+ 				}
+ 			} finally {
+-				if (!completed) {
+-					const close = iterator.return?.bind(iterator);
+-					if (close) await close();
++				try {
++					if (!completed) {
++						const close = iterator.return?.bind(iterator);
++						if (close) await close();
++					}
++				} finally {
++					dshGoRecall.chatObserve(chatUsage, "close", void 0, options.signal?.aborted === true || !completed);
+ 				}
+ 			}
+ 		}
+
+--- a/node_modules/@deepseek-ai/dsh-llm-deepseek/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-llm-deepseek/lib/index.js
+@@ -2086,7 +2086,7 @@
+ * @param model - requested model id stored in durable replay state.
+ * @returns blocks, then final usage and a finish chunk on completion. A refusal yields final usage before throwing `CONTENT_REFUSED`.
+ */
+-async function* translate(events, model, auxiliary) {
++async function* translate(events, model, auxiliary, chat) {
+ 	const blocks = /* @__PURE__ */ new Map();
+ 	const usage = {
+ 		inputTokens: 0,
+@@ -2099,3 +2099,4 @@
+ 		if (event.type === "message_start") {
+ 			if (started) return malformed("duplicate message_start");
+ 			companionAuxiliaryUsage(auxiliary, "message_start", object(event.message).usage);
++			companionChatUsage(chat, "message_start", object(event.message).usage);
+@@ -2154,6 +2155,8 @@
+ 			if (delta.stop_reason === "refusal") refused = refusal(delta.stop_details);
+ 			else if (delta.stop_reason != null) {
+ 				auxiliary?.observer.observe({ type: "stop", stopReason: delta.stop_reason });
++				dshGoRecall.chatObserve(chat, "observe", { type: "stop", stopReason: delta.stop_reason });
+ 				reason = stopReason(delta.stop_reason);
+ 			}
+ 			companionAuxiliaryUsage(auxiliary, "message_delta", event.usage);
++			companionChatUsage(chat, "message_delta", event.usage);
+@@ -2169,6 +2172,8 @@
+ 			}
+ 			if (reason === void 0 || [...blocks.values()].some((block) => !block.closed)) return malformed("message_stop without settled blocks and stop reason");
+ 			auxiliary?.observer.observe({ type: "complete" });
++			dshGoRecall.chatObserve(chat, "observe", { type: "complete" });
++			dshGoRecall.chatObserve(chat, "observe", { type: "terminal", reason });
+ 		if (blocks.size === 0 && reason.kind === "stop") throw new LlmError("DeepSeek Messages returned no content", "EMPTY_RESPONSE");
+ 			if (reason.kind !== "max-tokens") for (const { content } of blocks.values()) {
+ 				if (content.type !== "tool-call") continue;
+@@ -2276,10 +2281,22 @@
+ 		type: "usage", event, semantics: "cumulative", raw: structuredClone(raw)
+ 	});
+ }
++// Ordinary chat uses an independent read-only observer. It must not inherit
++// the auxiliary path's one-POST guard, extension bypass or retry restriction.
++function companionChatFetch(chat, physical, auxiliary, url, init) {
++	if (chat === void 0) return companionAuxiliaryFetch(auxiliary, url, init);
++	const atMs = Date.now();
++	try { return companionAuxiliaryFetch(auxiliary, url, init); }
++	finally { physical.observer = dshGoRecall.chatObserve(chat, "beginPhysical", atMs); }
++}
++function companionChatUsage(chat, event, raw) {
++	if (raw !== void 0) dshGoRecall.chatObserve(chat, "observe", { type: "usage", event, raw });
++}
+ /** DeepSeek provider using Messages content and native thinking replay. */
+ var DeepSeekAdapter = class extends LlmAdapter {
+ 	dshGoRecallVersion = 1;
+ 	dshGoCompanionAuxiliary = true;
++	dshGoCompanionChatUsage = true;
+ 	dependencies;
+ 	files;
+ 	imageAccess = (ref) => {
+@@ -2379,6 +2396,7 @@
+ 		}
+ 	}
+ 	async *request(options, connection, signal, activity, auxiliary) {
++		const chat = auxiliary === void 0 ? dshGoRecall.chatUsage(options) : void 0;
+ 		signal.throwIfAborted();
+ 		const { messages, versions } = await prepareImages(options.messages, connection, options.model, this.dependencies.resolveAttachments?.(), this.imageAccess, signal);
+ 		const auth = await this.dependencies.resolveAuth(connection, connection.baseURL);
+@@ -2433,7 +2451,10 @@
+ 			await dshGoRecall.beforeFetch(options);
+ 			signal.throwIfAborted();
+ 			dshGoRecall.guardFetch(options);
+-				const response = await companionAuxiliaryFetch(auxiliary, `${messagesApiRoot(connection.baseURL)}/messages`, {
++							const physical = { observer: void 0 };
++			let observationError;
++			try {
++				const response = await companionChatFetch(chat, physical, auxiliary, `${messagesApiRoot(connection.baseURL)}/messages`, {
+ 					method: "POST",
+ 					signal: live,
+ 					body: extensions.payload,
+@@ -2451,6 +2472,7 @@
+ 					}
+ 				});
+ 				auxiliary?.observer.observe({ type: "http", status: response.status });
++				dshGoRecall.chatObserve(physical.observer, "observe", { type: "http", status: response.status });
+ 				if (!response.ok) {
+ 					const text = await response.text();
+ 					let raw;
+@@ -2468,8 +2490,18 @@
+ 				}
+ 				await extensions.accept();
+ 				if (response.body === null) throw new LlmError("DeepSeek Messages returned no response body", "EMPTY_RESPONSE");
+-				yield* translate(parseSse(response.body, activity), options.model, auxiliary);
++				yield* translate(parseSse(response.body, activity), options.model, auxiliary, physical.observer);
+ 				return;
++			} catch (error) {
++				observationError = error;
++				throw error;
++			} finally {
++				const timedOut = timeoutOf(signal, "MESSAGES_IDLE") !== void 0;
++				const observedError = timedOut ? { code: "TIMEOUT" } : observationError instanceof LlmError
++					? observationError : observationError === void 0 ? void 0 : { code: "TRANSPORT" };
++				dshGoRecall.chatObserve(physical.observer, "close", void 0, observedError, signal.aborted && !timedOut);
++			}
++			return;
+ 			}
+ 		} catch (error) {
+ 			if (auth.onRequestError !== void 0) {
+

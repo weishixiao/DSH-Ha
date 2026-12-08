@@ -27,10 +27,10 @@ export function validPayloadPath(path: string): boolean {
     !path.split('/').some((part: string) => part === '' || part === '.' || part === '..') && !/(?:\.node|\.so(?:\.\d+)*)$/i.test(path);
 }
 
-export function validateManifest(manifest: RuntimeManifest): RuntimeManifest {
+export function validateManifest(manifest: RuntimeManifest, expectedNodeVersion: string = '24.22.1'): RuntimeManifest {
   if (manifest.schema !== 1 || typeof manifest.runtimeVersion !== 'string' ||
       manifest.runtimeVersion.length === 0 || typeof manifest.dshVersion !== 'string' ||
-      manifest.nodeVersion !== '24.22.1' || !Array.isArray(manifest.files) || manifest.files.length === 0) {
+      manifest.nodeVersion !== expectedNodeVersion || !Array.isArray(manifest.files) || manifest.files.length === 0) {
     throw new RuntimeChannelError('ohos_manifest_invalid', '运行时清单的版本或文件列表无效。');
   }
   const paths = new Set<string>();

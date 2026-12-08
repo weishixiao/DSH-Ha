@@ -1,0 +1,12 @@
+--- a/node_modules/@modelcontextprotocol/client/dist/stdio.mjs
++++ b/node_modules/@modelcontextprotocol/client/dist/stdio.mjs
+@@ -1 +1,3 @@
+ 			this._process.on("close", (_code) => {
++			// A cancelled admission may close without spawn or error.
++			reject(new SdkError(SdkErrorCode.ConnectionClosed, "Stdio process closed before startup completed"));
+--- a/node_modules/@modelcontextprotocol/client/dist/stdio.cjs
++++ b/node_modules/@modelcontextprotocol/client/dist/stdio.cjs
+@@ -1 +1,3 @@
+ 			this._process.on("close", (_code) => {
++			// A cancelled admission may close without spawn or error.
++			reject(new require_src.SdkError(require_src.SdkErrorCode.ConnectionClosed, "Stdio process closed before startup completed"));

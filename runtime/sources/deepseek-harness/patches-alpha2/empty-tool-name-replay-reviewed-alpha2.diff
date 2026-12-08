@@ -1,0 +1,20 @@
+--- a/node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-llm-pi-ai/lib/index.js
+@@ -2153,3 +2153,8 @@
+ 						count
+ 					});
+ 				});
++				if (model.api === "openai-completions") for (const message of context.messages) {
++					if (message.role === "assistant") {
++						for (const block of message.content) if (block.type === "toolCall" && block.name === "") block.name = "unknown";
++					} else if (message.role === "toolResult" && message.toolName === "") message.toolName = "unknown";
++				}
+--- a/node_modules/@deepseek-ai/dsh-llm-deepseek/lib/index.js
++++ b/node_modules/@deepseek-ai/dsh-llm-deepseek/lib/index.js
+@@ -1764,5 +1764,5 @@
+ 			case "tool-call": return {
+ 				type: "tool_use",
+ 				id: block.id,
+-				name: block.name,
++				name: block.name === "" ? "unknown" : block.name,
+ 				input: toolInput(block.arguments)
