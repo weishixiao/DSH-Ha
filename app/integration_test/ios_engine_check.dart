@@ -65,10 +65,16 @@ Future<void> _start(String label) => _answer(
 
 Future<int> _foreground(String token, {int afterRevision = 0, Duration timeout = const Duration(seconds: 15)}) async {
   final limit = Stopwatch()..start();
+  var observations = 0;
+  Map<String, Object?> lastLifecycle = const {};
   while (limit.elapsed < timeout) {
     final status = await _status();
+    observations++;
     if (status['token'] != token) throw StateError('Foreground restored a different engine');
     final lifecycle = status['lifecycle'] as Map?;
+    lastLifecycle = {
+      for (final key in ['foreground', 'revision', 'acknowledgedRevision', 'error']) key: lifecycle?[key],
+    };
     final revision = lifecycle?['revision'];
     if (lifecycle?['foreground'] == true &&
         lifecycle?['error'] == null &&
@@ -79,7 +85,8 @@ Future<int> _foreground(String token, {int afterRevision = 0, Duration timeout =
     }
     await Future<void>.delayed(const Duration(milliseconds: 100));
   }
-  throw StateError('The running engine did not acknowledge the foreground observation');
+  throw StateError('The running engine did not acknowledge the foreground observation '
+      'after $observations observations: ${jsonEncode(lastLifecycle)}');
 }
 
 class _BackgroundCycle with WidgetsBindingObserver {
