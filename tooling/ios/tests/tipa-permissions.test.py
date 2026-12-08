@@ -26,7 +26,9 @@ class TipaPermissions(unittest.TestCase):
         actual = signer.resolved(ROOT / 'app/ios/Runner/Runner.entitlements', 'io.github.weishixiao.dshha')
         self.assertIn('TROLLTROLL.io.github.weishixiao.dshha', actual['keychain-access-groups'])
         self.assertNotIn('$(', str(actual))
-        self.assertNotIn('platform-application', actual)
+        # The App connects to the root helper outside its container. Keep the
+        # real platform entitlement and its boolean type through identity resolution.
+        self.assertIs(actual.get('platform-application'), True)
         self.assertNotIn('com.apple.developer.platform-application', actual)
         policy = plistlib.loads(signer.POLICY.read_bytes())
         self.assertNotIn('task_for_pid-allow', policy)

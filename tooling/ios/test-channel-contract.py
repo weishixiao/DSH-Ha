@@ -15,14 +15,14 @@ class SpeechChannelContract(unittest.TestCase):
             if source.name.startswith('._'):
                 continue
             dart_channels.update(re.findall(
-                r'(?:MethodChannel|EventChannel)\(\s*[\'\"](dsh/[^\'\"]+)', source.read_text(errors='ignore')))
+                r'(?:MethodChannel|EventChannel)\(\s*[\'\"](dsh/[^\'\"]+)', source.read_text(encoding='utf-8', errors='ignore')))
         ios_channels = set()
         for source in (ROOT / 'app/ios/Runner').rglob('*.swift'):
             if source.name.startswith('._'):
                 continue
             ios_channels.update(re.findall(
                 r'(?:FlutterMethodChannel|FlutterEventChannel|SilentEvents)\(name:\s*"(dsh/[^"]+)',
-                source.read_text(errors='ignore')))
+                source.read_text(encoding='utf-8', errors='ignore')))
         # These are reviewed in CHANNEL_COVERAGE.md. Some are OHOS/Android-only;
         # unresolved iOS capabilities remain visible there until implemented.
         exceptions = {
@@ -35,9 +35,9 @@ class SpeechChannelContract(unittest.TestCase):
                          sorted(dart_channels - ios_channels - exceptions))
 
     def test_shared_speech_channel_is_registered_with_its_methods(self):
-        dart = (ROOT / 'app/lib/speech/speech_audio.dart').read_text()
-        swift = (ROOT / 'app/ios/Runner/VoiceChannel.swift').read_text()
-        plugin = (ROOT / 'app/ios/Runner/DshPlugin.swift').read_text()
+        dart = (ROOT / 'app/lib/speech/speech_audio.dart').read_text(encoding='utf-8')
+        swift = (ROOT / 'app/ios/Runner/VoiceChannel.swift').read_text(encoding='utf-8')
+        plugin = (ROOT / 'app/ios/Runner/DshPlugin.swift').read_text(encoding='utf-8')
         self.assertIn("MethodChannel('dsh/speech')", dart)
         self.assertIn('FlutterMethodChannel(name: "dsh/speech"', swift)
         self.assertIn('IOSSpeechChannel(messenger: messenger)', plugin)
@@ -51,8 +51,8 @@ class SpeechChannelContract(unittest.TestCase):
         self.assertFalse(dart_methods - ios_methods, sorted(dart_methods - ios_methods))
 
     def test_gallery_video_save_has_a_native_handler(self):
-        dart = (ROOT / 'app/lib/media/gallery.dart').read_text()
-        swift = (ROOT / 'app/ios/Runner/DshPlugin.swift').read_text()
+        dart = (ROOT / 'app/lib/media/gallery.dart').read_text(encoding='utf-8')
+        swift = (ROOT / 'app/ios/Runner/DshPlugin.swift').read_text(encoding='utf-8')
         self.assertIn("invokeMethod<String>('saveVideoFile'", dart)
         native = swift.split('private final class MediaChannel', 1)[1].split('// MARK: - dsh/notify', 1)[0]
         self.assertIn('case "saveVideoFile":', native)
@@ -61,7 +61,7 @@ class SpeechChannelContract(unittest.TestCase):
 class IOSProjectSourceContract(unittest.TestCase):
     @staticmethod
     def project_objects():
-        project = (ROOT / 'app/ios/Runner.xcodeproj/project.pbxproj').read_text()
+        project = (ROOT / 'app/ios/Runner.xcodeproj/project.pbxproj').read_text(encoding='utf-8')
         project = re.sub(r'/\*.*?\*/', '', project, flags=re.S)
         # Top-level object definitions have two tabs; nested TargetAttributes
         # also use UUID keys but do not define project objects with an isa.
