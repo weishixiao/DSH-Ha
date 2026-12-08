@@ -8,7 +8,7 @@ import {test} from 'node:test';
 import {apply} from '../bridge/dsh-go-bridge/lib/index.js';
 import {withSources} from './plugin-config-source-fixture.mjs';
 
-async function fixture(t, {connection = true, guardRoutes = false, rejection, graph, entries} = {}) {
+async function fixture(t, {connection = true, guardRoutes = false, rejection, graph, entries, alpha2 = false} = {}) {
   const dispose = [];
   const editor = {canWrite: () => true, entries: () => entries};
   const webServer = {
@@ -21,12 +21,22 @@ async function fixture(t, {connection = true, guardRoutes = false, rejection, gr
     },
     registerUpgrade(route) { this.upgrades.set(route.path, route); return () => this.upgrades.delete(route.path); },
     getOrigin: () => `http://127.0.0.1:${server.address().port}`,
+    ...(alpha2 ? {authorize(request, policy) {
+      assert.equal(policy, 'required');
+      assert(request.url instanceof URL);
+      assert(request.signal instanceof AbortSignal);
+      assert.equal(request.transport, 'http');
+      assert(request.socket);
+      return rejection === undefined
+        ? {kind: 'allow', peer: {signal: new AbortController().signal}}
+        : {kind: 'deny', status: rejection};
+    }} : {}),
   };
   webServer.register({kind: 'exact', path: '/fixture-route', handler(_req, res) { res.end('fixture'); }});
   const ctx = {
     webServer, logger: {warn() {}}, on() {}, provide() {},
     get(name) {
-      if (name === 'connection' && connection) return {requestRejection: () => rejection};
+      if (name === 'connection' && connection) return alpha2 ? {} : {requestRejection: () => rejection};
       if (name === 'clientModules' && graph) return {graph};
       if (name === 'configEditor' && entries) return editor;
       if (name === 'loader' && entries) return {entries: () => entries};
@@ -240,6 +250,17 @@ test('capabilities HEAD returns GET metadata without a response body', async t =
     assert.equal(head.headers.get(name), get.headers.get(name), name);
   }
 });
+
+for (const guardRoutes of [false, true]) for (const rejection of [undefined, 401, 403, 503]) {
+  test(`alpha2 capabilities preserve admission ${rejection ?? 'allow'}, fallback=${guardRoutes}`, async t => {
+    const request = await fixture(t, {alpha2: true, rejection, guardRoutes});
+    const response = await request('/dsh-go/v1/capabilities');
+    assert.equal(response.status, rejection ?? 200);
+    if (rejection === undefined) assert.equal(response.body.v, 1);
+    else if (guardRoutes) assert.equal(response.headers.get('x-dsh-go-guard'), 'reject');
+    if (guardRoutes) assert.equal((await request('/fixture-route')).status, rejection ?? 200);
+  });
+}
 
 for (const guardRoutes of [false, true]) for (const status of [401, 403, 503]) {
   test(`capabilities respect Connection verdict ${status}, fallback=${guardRoutes}`, async t => {

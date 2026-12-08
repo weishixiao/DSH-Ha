@@ -1,3 +1,4 @@
+import { requestRejection } from '../../bridge/dsh-go-bridge/lib/request-admission.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { STATUS_CODES } from 'node:http';
 import { performance } from 'node:perf_hooks';
@@ -364,7 +365,7 @@ export function registerLinuxControlRoutes(ctx, control) {
     const reply = (status, body) => { if (status === 408 || status === 413) headers.connection = 'close';
       if (!res.destroyed && !res.writableEnded) { res.writeHead(status, headers); res.end(req.method === 'HEAD' ? undefined : JSON.stringify(body)); } };
     try {
-      const connection = ctx.get('connection'), rejection = connection === undefined ? 503 : connection.requestRejection(req);
+      const rejection = requestRejection(ctx, req, res);
       if (rejection !== undefined) { reply(rejection, { error: STATUS_CODES[rejection] ?? 'Request rejected' }); return; }
       if (!['GET', 'POST'].includes(req.method)) { headers.allow = 'GET, POST'; reply(405, { error: 'Method Not Allowed' }); return; }
       if (req.url !== route) throw requestError('Control route does not accept query or path arguments');

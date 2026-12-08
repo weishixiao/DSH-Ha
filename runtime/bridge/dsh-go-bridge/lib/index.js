@@ -1,3 +1,4 @@
+import { requestRejection } from './request-admission.js';
 import { mountCompanionTasks } from "./companion/task-service.js";
 // dsh-go-bridge, host half (docs/design/plugin-seams.md §5.2, §9.2).
 //
@@ -167,12 +168,6 @@ function send(res, status, body) {
   res.end(text);
 }
 
-/** Connection's verdict for one request: undefined (admit), 401, 403, or 503 while it is absent. */
-function rejectionOf(ctx, req) {
-  const connection = ctx.get("connection");
-  return connection === undefined ? 503 : connection.requestRejection(req);
-}
-
 /**
  * Fallback guard for webservers without the dsh-app route-guard patch: wraps every route
  * already in the tables and every later registration. Returns the guard state.
@@ -188,7 +183,7 @@ function installFallbackGuard(webCtx, open) {
       ...route,
       [GUARDED]: route,
       handler: async (req, res) => {
-        const status = rejectionOf(webCtx, req);
+        const status = requestRejection(webCtx, req, res);
         if (status !== undefined) {
           const unavailable = status === 503 && (sessionDeletionUnavailable(req) || pluginConfigUnavailable(req));
           res.writeHead(status, { "cache-control": "no-store", "content-type": unavailable ? "application/json; charset=utf-8" : "text/plain; charset=utf-8", "x-dsh-go-guard": "reject" });
@@ -205,7 +200,7 @@ function installFallbackGuard(webCtx, open) {
       ...route,
       [GUARDED]: route,
       handler: (req, socket, head) => {
-        const status = rejectionOf(webCtx, req);
+        const status = requestRejection(webCtx, req, socket, 'upgrade');
         if (status === undefined) return route.handler(req, socket, head);
         socket.end(`HTTP/1.1 ${status} ${STATUS_CODES[status]}\r\nConnection: close\r\nContent-Length: 0\r\nX-Dsh-Go-Guard: reject\r\n\r\n`);
       },
@@ -411,7 +406,7 @@ export function apply(ctx, config) {
     webCtx.effect(() => webCtx.webServer.registerUpgrade({
       path: STREAM_PATH,
       handler: (req, socket, head) => {
-        const rejection = rejectionOf(webCtx, req);
+        const rejection = requestRejection(webCtx, req, socket, 'upgrade');
         if (rejection !== undefined) {
           socket.end(`HTTP/1.1 ${rejection} ${STATUS_CODES[rejection]}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
           return;
@@ -421,7 +416,7 @@ export function apply(ctx, config) {
     }), "dsh-go-bridge: native stream");
 
     const handler = async (req, res) => {
-      const rejection = rejectionOf(webCtx, req);
+      const rejection = requestRejection(webCtx, req, res);
       if (rejection !== undefined) return send(res, rejection, rejection === 503 && (sessionDeletionUnavailable(req) || pluginConfigUnavailable(req)) || STATUS_CODES[rejection]);
       const url = new URL(req.url ?? "/", "http://dsh-go.invalid");
       const path = url.pathname;

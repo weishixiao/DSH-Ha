@@ -1,3 +1,4 @@
+import { requestRejection } from '../../bridge/dsh-go-bridge/lib/request-admission.js';
 import { randomUUID } from 'node:crypto';
 import { realpath } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -49,8 +50,7 @@ export function registerLifecycleRoutes(ctx, coordinator, transport) {
       res.writeHead(status, headers); res.end(req.method === 'HEAD' ? undefined : JSON.stringify(body));
     };
     try {
-      const connection = ctx.get('connection');
-      const rejected = connection === undefined ? 503 : connection.requestRejection(req);
+      const rejected = requestRejection(ctx, req, res);
       if (rejected !== undefined) { reply(rejected, { error: STATUS_CODES[rejected] ?? 'Request rejected' }); return; }
       const allowed = resultRoute ? ['GET'] : ['GET', 'POST'];
       if (!allowed.includes(req.method)) { headers.allow = allowed.join(', '); reply(405, { error: 'Method Not Allowed' }); return; }

@@ -1,3 +1,4 @@
+import { requestRejection } from '../../bridge/dsh-go-bridge/lib/request-admission.js';
 import { STATUS_CODES } from 'node:http';
 import { PhoneProtocolError } from './queue.mjs';
 
@@ -68,8 +69,7 @@ export function registerPhoneRoutes(ctx, queue) {
       res.writeHead(status, headers); res.end(req.method === 'HEAD' ? undefined : JSON.stringify(body));
     };
     try {
-      const connection = ctx.get('connection');
-      const rejected = connection === undefined ? 503 : connection.requestRejection(req);
+      const rejected = requestRejection(ctx, req, res);
       if (rejected !== undefined) { reply(rejected, { error: { code: 'host_auth', message: STATUS_CODES[rejected] } }); return; }
       if (req.method !== 'POST') { headers.allow = 'POST'; reply(405, { error: { code: 'method', message: 'Method Not Allowed' } }); return; }
       if (new URL(req.url, 'http://localhost').search) throw fail('unexpected_query');

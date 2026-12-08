@@ -1,3 +1,4 @@
+import { requestRejection } from '../../bridge/dsh-go-bridge/lib/request-admission.js';
 import { STATUS_CODES } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { runtimeCapabilities } from './snapshot.mjs';
@@ -16,8 +17,7 @@ export function apply(ctx) {
       handler(req, res) {
         // Use the existing connection's Host/Origin/authentication decision,
         // including its not-ready state. A read-only route gets no exemption.
-        const connection = webCtx.get('connection');
-        const rejection = connection === undefined ? 503 : connection.requestRejection(req);
+        const rejection = requestRejection(webCtx, req, res);
         const status = rejection ?? (req.method === 'GET' ? 200 : 405);
         const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
           'content-type': status === 200 ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8' };
