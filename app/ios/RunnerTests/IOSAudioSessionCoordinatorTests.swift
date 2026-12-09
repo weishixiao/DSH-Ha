@@ -870,9 +870,9 @@ final class IOSAudioSessionCoordinatorTests: XCTestCase {
       if background { try audioTestOnBackgroundWhileMainWaits { transfer.discard() } }
       else { transfer.discard() }
       XCTAssertNil(weakChannel)
-      let drained = expectation(description: "unused channel cleanup passed")
-      DispatchQueue.main.async { drained.fulfill() }
-      await fulfillment(of: [drained], timeout: 2)
+      await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+        DispatchQueue.main.async { continuation.resume() }
+      }
       XCTAssertEqual(made, 0)
       XCTAssertTrue(backend.configurations.isEmpty)
       XCTAssertTrue(backend.activations.isEmpty)
@@ -897,9 +897,9 @@ final class IOSAudioSessionCoordinatorTests: XCTestCase {
     let transfer = AudioTestTransfer(channel)
     channel = nil
     try audioTestOnBackgroundWhileMainWaits { transfer.discard() }
-    let drained = expectation(description: "existing caption cleanup passed")
-    DispatchQueue.main.async { drained.fulfill() }
-    await fulfillment(of: [drained], timeout: 2)
+    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+      DispatchQueue.main.async { continuation.resume() }
+    }
     XCTAssertEqual(made, 1)
     XCTAssertEqual(caption.hides, 1)
     XCTAssertTrue(backend.activations.isEmpty)
