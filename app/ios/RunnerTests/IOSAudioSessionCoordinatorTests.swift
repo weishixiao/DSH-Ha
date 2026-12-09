@@ -832,9 +832,11 @@ final class IOSAudioSessionCoordinatorTests: XCTestCase {
     let mic = lease(.recording, coordinator)
     try mic.acquire()
     XCTAssertEqual(Array(order.prefix(2)), ["stop-old", "configure-new"])
-    let drained = expectation(description: "queued cleanup passed")
-    DispatchQueue.main.async { drained.fulfill() }
-    await fulfillment(of: [drained], timeout: 2)
+    // Queue behind the deferred release and suspend this actor until it drains.
+    // This verifies ordering without imposing a simulator scheduling deadline.
+    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+      DispatchQueue.main.async { continuation.resume() }
+    }
     XCTAssertTrue(mic.isValid) // Old deferred release cannot release this token.
     XCTAssertEqual(backend.activations, [true, true])
     mic.release()
@@ -847,9 +849,9 @@ final class IOSAudioSessionCoordinatorTests: XCTestCase {
     try audioTestOnBackgroundWhileMainWaits { cleanup.perform(); cleanup.perform() }
     cleanup.perform()
     XCTAssertEqual(calls, 1)
-    let drained = expectation(description: "duplicate queued cleanup passed")
-    DispatchQueue.main.async { drained.fulfill() }
-    await fulfillment(of: [drained], timeout: 2)
+    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+      DispatchQueue.main.async { continuation.resume() }
+    }
     XCTAssertEqual(calls, 1)
   }
 
