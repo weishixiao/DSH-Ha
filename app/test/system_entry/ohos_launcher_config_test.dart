@@ -83,7 +83,9 @@ void main() {
         expect(_pixel(background, 1023, 1023), _isNear(_lerp(art, 0.931)), reason: '${choice.name} bottom right');
         final foreground = await _decode('$_project/AppScope/resources/base/media/${choice.name}_foreground.png');
         expect(_pixel(foreground, 0, 0).a, 0, reason: 'the launcher masks a transparent layer');
-        expect(_pixel(foreground, 512, 720).a, greaterThan(0.9), reason: 'the body of the glyph');
+        // The whale body covers grid (54, 60); its eye at (33, 51) is negative space.
+        expect(_pixel(foreground, 512, 568).a, greaterThan(0.9), reason: 'the body of the glyph');
+        expect(_pixel(foreground, 313, 484).a, 0, reason: 'the eye is a transparent cutout');
       }
     });
   });
