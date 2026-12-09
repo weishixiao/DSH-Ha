@@ -30,8 +30,8 @@ def shift_left(data):
     return re.sub(r'-?\d+(?:\.\d+)?', coordinate, data)
 
 BODY, FIN_PATH, BELLY_PATH, SIGNAL = map(shift_left, (BODY, FIN_PATH, BELLY_PATH, SIGNAL))
-LIGHT = ('#4169F5', '#4169F5')
-DARK = ('#F7FAFF', '#F7FAFF')
+LIGHT = ('#235BD8', '#235BD8')
+DARK = ('#FFFFFF', '#FFFFFF')
 MONO = '#F5F7FB'
 NS = '{http://schemas.android.com/apk/res/android}'
 
@@ -53,7 +53,7 @@ def path(points):
 
 def defs(light=False):
     colors = LIGHT if light else DARK
-    return '<defs>'+''.join(f'<linearGradient id="{n}" gradientUnits="userSpaceOnUse" x1="29" y1="34" x2="84" y2="78"><stop offset="0" stop-color="{colors[0]}"/><stop offset="1" stop-color="{colors[1]}"/></linearGradient>' for n in ['tail','fin','belly','bubble'])+'<linearGradient id="tile-bg" gradientUnits="userSpaceOnUse" x1="7.57" y1="-5.87" x2="100.43" y2="113.87"><stop offset="0" stop-color="#9AB0E8"/><stop offset="1" stop-color="#405AAD"/></linearGradient></defs>'
+    return '<defs>'+''.join(f'<linearGradient id="{n}" gradientUnits="userSpaceOnUse" x1="29" y1="34" x2="84" y2="78"><stop offset="0" stop-color="{colors[0]}"/><stop offset="1" stop-color="{colors[1]}"/></linearGradient>' for n in ['tail','fin','belly','bubble'])+'<linearGradient id="tile-bg" gradientUnits="userSpaceOnUse" x1="7.57" y1="-5.87" x2="100.43" y2="113.87"><stop offset="0" stop-color="#357BFA"/><stop offset="1" stop-color="#214CCB"/></linearGradient></defs>'
 
 def glyph():
     return ''.join(f'<path id="{name}" fill="url(#{fill})" d="{d}"/>' for name,fill,d in [('body','tail',BODY),('fin-layer','fin',FIN_PATH),('belly-layer','belly',BELLY_PATH),('bubble-layer','bubble',SIGNAL)])

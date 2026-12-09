@@ -77,15 +77,15 @@ abstract final class BrandGlyph {
     ..cubicTo(18, 18, 18, 18, 18, 18)
     ..close();
 
-  static final Shader tileFill = ui.Gradient.linear(Offset(7.57, -5.87), Offset(100.43, 113.87), const [Color(0xFF9AB0E8), Color(0xFF405AAD)], const [0, 1]);
+  static final Shader tileFill = ui.Gradient.linear(Offset(7.57, -5.87), Offset(100.43, 113.87), const [Color(0xFF357BFA), Color(0xFF214CCB)], const [0, 1]);
 
   /// Gradients of the colour glyph: for light backgrounds, then for dark ones.
-  static final Shader tailLight = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFF4169F5), Color(0xFF4169F5)], const [0, 1]);
-  static final Shader finLight = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFF4169F5), Color(0xFF4169F5)], const [0, 1]);
-  static final Shader bellyLight = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFF4169F5), Color(0xFF4169F5)], const [0, 1]);
-  static final Shader bubbleLight = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFF4169F5), Color(0xFF4169F5)], const [0, 1]);
-  static final Shader tailDark = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFFF7FAFF), Color(0xFFF7FAFF)], const [0, 1]);
-  static final Shader finDark = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFFF7FAFF), Color(0xFFF7FAFF)], const [0, 1]);
-  static final Shader bellyDark = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFFF7FAFF), Color(0xFFF7FAFF)], const [0, 1]);
-  static final Shader bubbleDark = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFFF7FAFF), Color(0xFFF7FAFF)], const [0, 1]);
+  static final Shader tailLight = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFF235BD8), Color(0xFF235BD8)], const [0, 1]);
+  static final Shader finLight = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFF235BD8), Color(0xFF235BD8)], const [0, 1]);
+  static final Shader bellyLight = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFF235BD8), Color(0xFF235BD8)], const [0, 1]);
+  static final Shader bubbleLight = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFF235BD8), Color(0xFF235BD8)], const [0, 1]);
+  static final Shader tailDark = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFFFFFFFF), Color(0xFFFFFFFF)], const [0, 1]);
+  static final Shader finDark = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFFFFFFFF), Color(0xFFFFFFFF)], const [0, 1]);
+  static final Shader bellyDark = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFFFFFFFF), Color(0xFFFFFFFF)], const [0, 1]);
+  static final Shader bubbleDark = ui.Gradient.linear(Offset(29, 34), Offset(84, 78), const [Color(0xFFFFFFFF), Color(0xFFFFFFFF)], const [0, 1]);
 }

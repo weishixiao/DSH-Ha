@@ -217,10 +217,10 @@ class AppIconArt {
   static AppIconArt of(AppIcon icon) => switch (icon) {
     // The default icon; on the phone its glyph is the original art, here the
     // brand master's glass (the same fit).
-    AppIcon.mist => const AppIconArt._(Color(0xFF9AB0E8), Color(0xFF405AAD), AppIconGlyph.glassDark),
-    AppIcon.night => const AppIconArt._(Color(0xFF2C3D6C), Color(0xFF0C122D), AppIconGlyph.glassDark),
-    AppIcon.frost => const AppIconArt._(Color(0xFFFCFDFF), Color(0xFFDDE5F8), AppIconGlyph.glassLight),
-    AppIcon.ink => const AppIconArt._(Color(0xFF292B30), Color(0xFF0D0E11), AppIconGlyph.mono, Color(0xFFF5F7FB)),
+    AppIcon.mist => const AppIconArt._(Color(0xFF357BFA), Color(0xFF214CCB), AppIconGlyph.glassDark),
+    AppIcon.night => const AppIconArt._(Color(0xFF183B59), Color(0xFF081D32), AppIconGlyph.glassDark),
+    AppIcon.frost => const AppIconArt._(Color(0xFFF9FCFF), Color(0xFFE4F0FF), AppIconGlyph.glassLight),
+    AppIcon.ink => const AppIconArt._(Color(0xFF26313D), Color(0xFF101820), AppIconGlyph.mono, Color(0xFFF5F7FB)),
   };
 }
 

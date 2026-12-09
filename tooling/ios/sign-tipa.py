@@ -14,7 +14,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 POLICY = ROOT / 'tooling/ios/trollstore.entitlements'
-COMPANION_GROUP = 'TROLLTROLL.io.github.weishixiao.dshha.companion-widget'
+TEAM_IDENTIFIER = 'TROLLTROLL'
+COMPANION_GROUP = TEAM_IDENTIFIER + '.io.github.weishixiao.dshha.companion-widget'
+NESTED_SOURCES = {
+    'ShareExtension': 'app/ios/ShareExtension/ShareExtension.entitlements',
+    'CompanionWidget': 'app/ios/CompanionWidget/CompanionWidget.entitlements',
+    'PhoneRunner': 'app/ios/PhoneRunner/PhoneRunner.entitlements',
+}
 
 
 def align_companion_group(product):
@@ -56,8 +62,29 @@ def validate(actual, required):
 
 def resolved(source, identifier):
     text = source.read_text(encoding='utf-8')
-    return plistlib.loads(text.replace('$(AppIdentifierPrefix)', 'TROLLTROLL.')
-                         .replace('$(PRODUCT_BUNDLE_IDENTIFIER)', identifier).encode())
+    text = (text.replace('$(AppIdentifierPrefix)', TEAM_IDENTIFIER + '.')
+            .replace('$(TeamIdentifierPrefix)', TEAM_IDENTIFIER + '.')
+            .replace('$(DEVELOPMENT_TEAM)', TEAM_IDENTIFIER)
+            .replace('$(PRODUCT_BUNDLE_IDENTIFIER)', identifier))
+    if '$(' in text or '${' in text:
+        raise ValueError('Unresolved entitlement placeholder: ' + str(source))
+    entitlements = plistlib.loads(text.encode())
+    entitlements['application-identifier'] = TEAM_IDENTIFIER + '.' + identifier
+    entitlements['com.apple.developer.team-identifier'] = TEAM_IDENTIFIER
+    return entitlements
+
+
+def verify_packaged_process(archive, root, required, destination):
+    info = plistlib.loads(archive.read(root + 'Info.plist'))
+    executable = root + info['CFBundleExecutable']
+    destination.write_bytes(archive.read(executable))
+    actual_bytes = entitlement_bytes(destination)
+    actual = plistlib.loads(actual_bytes)
+    validate(actual, required)
+    validate(actual, {'application-identifier': TEAM_IDENTIFIER + '.' + info['CFBundleIdentifier'],
+                      'com.apple.developer.team-identifier': TEAM_IDENTIFIER})
+    return info, actual_bytes, {'bundleId': info['CFBundleIdentifier'],
+                                'executable': executable, 'entitlements': actual}
 
 
 def build(app, output):
@@ -79,18 +106,18 @@ def build(app, output):
         align_companion_group(widget)
         # Sign nested code first. Each process keeps its own entitlement policy.
         nested = [p for p in target.rglob('*') if p.suffix in ('.framework', '.appex', '.app', '.dylib')]
+        process_policies = {}
         for index, item in enumerate(sorted(nested, key=lambda p: len(p.parts), reverse=True)):
             command = ['/usr/bin/codesign', '--force', '--sign', '-', '--timestamp=none']
             if item.suffix in ('.appex', '.app'):
                 info = plistlib.loads((item / 'Info.plist').read_bytes())
-                sources = {'ShareExtension': 'app/ios/ShareExtension/ShareExtension.entitlements',
-                           'CompanionWidget': 'app/ios/CompanionWidget/CompanionWidget.entitlements',
-                           'PhoneRunner': 'app/ios/PhoneRunner/PhoneRunner.entitlements'}
-                source = sources.get(item.stem)
+                source = NESTED_SOURCES.get(item.stem)
                 if source is None:
                     raise ValueError('Unknown embedded application: ' + item.name)
+                required = resolved(ROOT / source, info['CFBundleIdentifier'])
+                process_policies[item.relative_to(payload).as_posix() + '/'] = required
                 ent = work / ('nested-%d.plist' % index)
-                ent.write_bytes(plistlib.dumps(resolved(ROOT / source, info['CFBundleIdentifier'])))
+                ent.write_bytes(plistlib.dumps(required))
                 command += ['--entitlements', str(ent), '--generate-entitlement-der']
             subprocess.run(command + [str(item)], check=True)
         info = plistlib.loads((target / 'Info.plist').read_bytes())
@@ -103,28 +130,25 @@ def build(app, output):
         subprocess.run(['/usr/bin/codesign', '--verify', '--deep', '--strict', str(target)], check=True)
         output.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(['/usr/bin/ditto', '-c', '-k', '--keepParent', str(payload), str(output)], check=True)
-        # Inspect the packaged main executable, not just the pre-packaging directory.
+        # Inspect every packaged process, not just the pre-packaging directory.
         executable = 'Payload/' + target.name + '/' + info['CFBundleExecutable']
         runtime = 'Payload/' + target.name + '/dsh-runtime/runtime.zip'
         with zipfile.ZipFile(output) as archive:
             if archive.testzip() is not None:
                 raise ValueError('TIPA archive CRC failed')
-            packaged = work / 'packaged-main'
-            packaged.write_bytes(archive.read(executable))
-            actual_bytes = entitlement_bytes(packaged)
-            actual = plistlib.loads(actual_bytes)
-            validate(actual, entitlements)
             root = 'Payload/' + target.name + '/'
-            packaged_info = plistlib.loads(archive.read(root + 'Info.plist'))
+            packaged_info, actual_bytes, main_process = verify_packaged_process(
+                archive, root, entitlements, work / 'packaged-main')
+            actual = main_process['entitlements']
             main_group = validate_companion_group(packaged_info, actual)
-            widget_root = root + 'PlugIns/CompanionWidget.appex/'
-            widget_info = plistlib.loads(archive.read(widget_root + 'Info.plist'))
-            packaged_widget = work / 'packaged-widget'
-            packaged_widget.write_bytes(archive.read(widget_root + widget_info['CFBundleExecutable']))
-            widget_entitlements = plistlib.loads(entitlement_bytes(packaged_widget))
-            widget_group = validate_companion_group(widget_info, widget_entitlements)
-            if main_group != widget_group:
-                raise ValueError('Main app and widget companion access groups differ')
+            processes = {root: main_process}
+            for index, (relative, required) in enumerate(process_policies.items()):
+                nested_root = 'Payload/' + relative
+                nested_info, _, process = verify_packaged_process(
+                    archive, nested_root, required, work / ('packaged-nested-%d' % index))
+                processes[nested_root] = process
+                if nested_root == root + 'PlugIns/CompanionWidget.appex/':
+                    validate_companion_group(nested_info, process['entitlements'])
             runtime_hash = hashlib.sha256(archive.read(runtime)).hexdigest()
             if runtime_hash != original_runtime:
                 raise ValueError('Signing changed the reviewed runtime')
@@ -133,6 +157,7 @@ def build(app, output):
                   'bundleId': info['CFBundleIdentifier'], 'executable': executable,
                   'runtimeSha256': runtime_hash, 'entitlements': actual,
                   'signatureVerified': True, 'packagedEntitlementsVerified': True,
+                  'packagedProcesses': processes,
                   'companionAccessGroupVerified': True, 'companionAccessGroup': main_group,
                   'signing': 'ad-hoc', 'installation': 'compatible TrollStore/jailbreak trust environment required',
                   'devicePermissionEffect': 'NOT_VERIFIED', 'rootUid': 'NOT_VERIFIED'}
