@@ -13,7 +13,19 @@ signer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(signer)
 
 
+GPU_USER_CLIENT_KEY = 'com.apple.security.exception.iokit-user-client-class'
+GPU_USER_CLIENT_CLASSES = ['AGXDeviceUserClient', 'IOSurfaceRootUserClient']
+
+
 class TipaPermissions(unittest.TestCase):
+    def test_runner_and_policy_have_exact_gpu_user_client_exceptions(self):
+        for source in (ROOT / 'app/ios/Runner/Runner.entitlements', signer.POLICY):
+            with self.subTest(source=source):
+                actual = plistlib.loads(source.read_bytes())
+                self.assertEqual(actual.get(GPU_USER_CLIENT_KEY), GPU_USER_CLIENT_CLASSES)
+                resolved = signer.resolved(source, 'example.app')
+                self.assertEqual(resolved[GPU_USER_CLIENT_KEY], GPU_USER_CLIENT_CLASSES)
+
     def test_real_permission_names_and_types(self):
         policy = plistlib.loads(signer.POLICY.read_bytes())
         signer.validate(policy, {'platform-application': True,
@@ -94,7 +106,7 @@ class TipaPermissions(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     signer.validate_companion_group(actual, {'keychain-access-groups': [old_group]})
 
-    def build_fixture(self, temporary, tamper=None, removed_key='application-identifier'):
+    def build_fixture(self, temporary, tamper=None, removed_key='application-identifier', removed_class=None):
         app = Path(temporary) / 'Runner.app'
         products = [('Runner.app', 'example.app')]
         products += [('Runner.app/PlugIns/' + name + '.appex', 'example.app.' + name)
@@ -127,7 +139,10 @@ class TipaPermissions(unittest.TestCase):
                             data = path.read_bytes()
                             if tamper and path.parent.name == tamper and path.name == 'executable':
                                 actual = plistlib.loads(data)
-                                actual.pop(removed_key)
+                                if removed_class is None:
+                                    actual.pop(removed_key)
+                                else:
+                                    actual[GPU_USER_CLIENT_KEY].remove(removed_class)
                                 data = plistlib.dumps(actual)
                             archive.writestr(path.relative_to(payload.parent).as_posix(), data)
             else:
@@ -155,8 +170,10 @@ class TipaPermissions(unittest.TestCase):
                 self.assertEqual(actual['application-identifier'], 'TROLLTROLL.' + process['bundleId'])
                 if root == 'Payload/Runner.app/':
                     signer.validate(actual, plistlib.loads(signer.POLICY.read_bytes()))
+                    self.assertEqual(actual[GPU_USER_CLIENT_KEY], GPU_USER_CLIENT_CLASSES)
                 else:
                     self.assertNotIn('com.apple.private.security.no-sandbox', actual)
+                    self.assertNotIn(GPU_USER_CLIENT_KEY, actual)
             self.assertEqual((Path(temporary) / 'Runner.app/executable').read_bytes(), b'unsigned fixture')
 
     def test_build_rejects_missing_identity_in_each_packaged_nested_process(self):
@@ -164,6 +181,14 @@ class TipaPermissions(unittest.TestCase):
             with self.subTest(process=name), tempfile.TemporaryDirectory() as temporary:
                 with self.assertRaisesRegex(ValueError, 'application-identifier'):
                     self.build_fixture(temporary, tamper=name)
+                self.assertFalse((Path(temporary) / 'output/DSH-Ha.report.json').exists())
+
+    def test_build_rejects_missing_packaged_gpu_permissions(self):
+        for removed_class in (None, *GPU_USER_CLIENT_CLASSES):
+            with self.subTest(removed_class=removed_class), tempfile.TemporaryDirectory() as temporary:
+                with self.assertRaisesRegex(ValueError, GPU_USER_CLIENT_KEY):
+                    self.build_fixture(temporary, tamper='Runner.app',
+                                       removed_key=GPU_USER_CLIENT_KEY, removed_class=removed_class)
                 self.assertFalse((Path(temporary) / 'output/DSH-Ha.report.json').exists())
 
     def test_build_rejects_missing_packaged_permissions(self):

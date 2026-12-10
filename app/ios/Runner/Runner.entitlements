@@ -11,6 +11,12 @@
 	     and application-groups is dropped by a TrollStore re-sign anyway. -->
 	<key>platform-application</key>
 	<true/>
+	<!-- Platform applications need explicit IOKit access for Flutter's Metal renderer. -->
+	<key>com.apple.security.exception.iokit-user-client-class</key>
+	<array>
+		<string>AGXDeviceUserClient</string>
+		<string>IOSurfaceRootUserClient</string>
+	</array>
 	<key>keychain-access-groups</key>
 	<array>
 		<string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)</string>

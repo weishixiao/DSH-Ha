@@ -3,6 +3,12 @@
 <plist version="1.0">
 <dict>
   <key>platform-application</key><true/>
+  <!-- Required by Metal under the tighter platform-application IOKit policy. -->
+  <key>com.apple.security.exception.iokit-user-client-class</key>
+  <array>
+    <string>AGXDeviceUserClient</string>
+    <string>IOSurfaceRootUserClient</string>
+  </array>
   <key>com.apple.private.security.no-sandbox</key><true/>
   <key>com.apple.private.security.no-container</key><true/>
   <key>com.apple.private.security.container-required</key><false/>
