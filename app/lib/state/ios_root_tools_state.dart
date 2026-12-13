@@ -19,7 +19,9 @@ final iosRootToolsApiProvider = Provider<IosRootToolsApi?>((ref) {
 final iosRootToolsProvider = NotifierProvider<IosRootToolsController, IosRootToolsView>(IosRootToolsController.new);
 
 final class IosRootToolsView {
-  const IosRootToolsView({this.status, this.loading = false, this.saving = false, this.failed = false});
+  const IosRootToolsView({this.status, this.loading = false, this.saving = false, this.failed = false, this.errorCode});
+
+  final String? errorCode;
 
   final IosRootToolsStatus? status;
   final bool loading;
@@ -43,17 +45,18 @@ class IosRootToolsController extends Notifier<IosRootToolsView> {
     final api = _api;
     if (api == null || state.saving) return;
     final revision = ++_revision;
+    state = IosRootToolsView(status: state.status, loading: true);
     try {
       final status = await api.getRootState();
       if (!ref.mounted || revision != _revision) return;
-      state = IosRootToolsView(status: status, failed: status == null, saving: state.saving);
-    } on PlatformException {
+      state = IosRootToolsView(status: status ?? state.status, failed: status == null);
+    } on PlatformException catch (error) {
       if (ref.mounted && revision == _revision) {
-        state = IosRootToolsView(status: state.status, failed: true, saving: state.saving);
+        state = IosRootToolsView(status: state.status, failed: true, errorCode: error.code);
       }
     } on MissingPluginException {
       if (ref.mounted && revision == _revision) {
-        state = IosRootToolsView(status: state.status, failed: true, saving: state.saving);
+        state = IosRootToolsView(status: state.status, failed: true);
       }
     }
   }
@@ -82,9 +85,9 @@ class IosRootToolsController extends Notifier<IosRootToolsView> {
       if (!ref.mounted) return ok;
       state = IosRootToolsView(status: status ?? state.status, failed: !ok);
       return ok;
-    } on PlatformException {
+    } on PlatformException catch (error) {
       if (ref.mounted) {
-        state = IosRootToolsView(status: state.status, failed: true);
+        state = IosRootToolsView(status: state.status, failed: true, errorCode: error.code);
       }
       return false;
     } on MissingPluginException {

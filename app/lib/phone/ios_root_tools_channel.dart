@@ -46,12 +46,14 @@ final class IosRootToolsStatus {
 
   /// Native helper's computed capability, separate from the user request.
   final bool available;
+
+  /// Native Keychain record present. Only helperAvailable confirms an identity response.
   final bool paired;
   final int? appUid;
   final int? helperUid;
   final bool helperAvailable;
 
-  /// True only when the native helper reports euid 0.
+  /// True only when the native helper reports both uid and euid 0.
   final bool elevated;
   final String? jailbreakRoot;
   final String reasonCode;

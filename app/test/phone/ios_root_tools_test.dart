@@ -232,6 +232,7 @@ void main() {
               status: IosRootToolsStatus(
                 requestedEnabled: true,
                 enabled: true,
+                paired: true,
                 helperAvailable: true,
                 helperUid: 501,
                 reasonCode: 'ios_root_helper_not_root',
@@ -299,6 +300,119 @@ void main() {
     expect(find.byKey(const ValueKey('ios-root-pairing-input')), findsNothing);
   });
 
+  testWidgets('saved key stays unverified until an identity response, even after editing', (tester) async {
+    usePhoneSurface(tester);
+    final api = _FakeRootApi(_root(requested: true, enabled: true, reasonCode: 'ERR_IOS_ROOT_AUTH')..['paired'] = true);
+    await tester.pumpWidget(
+      goldenApp(
+        brightness: Brightness.light,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Consumer(
+              builder: (_, ref, _) => IosRootToolsSection(view: ref.watch(iosRootToolsProvider), localHost: true),
+            ),
+          ),
+        ),
+        overrides: [
+          iosRootToolsApiProvider.overrideWithValue(api),
+          activeHostProvider.overrideWith(() => FixedActiveHost(HostRef.local)),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('已配对'), findsNothing);
+    expect(find.text('已保存 · 未验证'), findsOneWidget);
+    expect(find.text('清除配对密钥'), findsOneWidget);
+    expect(find.textContaining('Helper：不可用'), findsOneWidget);
+    expect(find.text('ERR_IOS_ROOT_AUTH'), findsOneWidget);
+    await tester.tap(find.text('编辑'));
+    await tester.pumpAndSettle();
+    final input = find.byKey(const ValueKey('ios-root-pairing-input'));
+    expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+    await tester.enterText(input, 'a' * 64);
+    await tester.pump();
+    await tester.tap(find.text('保存配对密钥'));
+    await tester.pumpAndSettle();
+    expect(api.pairingCalls, ['a' * 64]);
+    expect(find.text('已保存 · 未验证'), findsOneWidget);
+    expect(find.text('已配对'), findsNothing);
+    expect(find.text('ERR_IOS_ROOT_AUTH'), findsOneWidget);
+
+    Future<void> refresh() async {
+      final button = find.text('刷新状态');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    api.current.addAll(
+      _root(
+        requested: true,
+        enabled: true,
+        helperAvailable: true,
+        helperUid: 501,
+        reasonCode: 'ios_root_helper_not_root',
+      ),
+    );
+    await refresh();
+    expect(find.text('已配对'), findsOneWidget);
+    expect(find.text('已就绪'), findsNothing);
+    expect(find.text('ERR_IOS_ROOT_AUTH'), findsNothing);
+    api.current.addAll({'helperUid': 0, 'elevated': true, 'available': true, 'reasonCode': 'available'});
+    api.current.remove('paired');
+    await refresh();
+    expect(find.text('读取或更新 Root 状态失败'), findsOneWidget);
+    expect(find.textContaining('已提权：是'), findsNothing);
+    expect(find.text('已就绪'), findsNothing);
+    api.current['paired'] = true;
+    await refresh();
+    expect(find.text('已就绪'), findsOneWidget);
+    final pending = Completer<IosRootToolsStatus?>();
+    api.nextRead = pending.future;
+    await tester.tap(find.text('刷新状态'));
+    await tester.pump();
+    final control = find.byKey(const ValueKey('ios-root-tools-switch'));
+    expect(tester.widget<Switch>(control).value, isTrue);
+    expect(tester.widget<Switch>(control).onChanged, isNull);
+    expect(find.text('已配对'), findsNothing);
+    expect(find.text('已就绪'), findsNothing);
+    pending.complete(null);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(control).value, isTrue);
+    expect(find.text('读取或更新 Root 状态失败'), findsOneWidget);
+    await refresh();
+    expect(find.text('已就绪'), findsOneWidget);
+    api.readError = PlatformException(code: 'ios_root_ipc_denied');
+    await refresh();
+    expect(tester.widget<Switch>(control).value, isTrue);
+    expect(find.text('已配对'), findsNothing);
+    expect(find.text('已就绪'), findsNothing);
+    expect(find.textContaining('已提权：是'), findsNothing);
+    expect(find.text('ios_root_ipc_denied'), findsOneWidget);
+
+    api.readError = null;
+    await refresh();
+    expect(find.text('ios_root_ipc_denied'), findsNothing);
+    final clear = find.text('清除配对密钥');
+    api.pairingError = PlatformException(code: 'ios_root_pairing_unavailable', message: 'private details');
+    await tester.ensureVisible(clear);
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(find.text('ios_root_pairing_unavailable'), findsOneWidget);
+    expect(find.textContaining('private details'), findsNothing);
+    expect(find.text('已就绪'), findsNothing);
+    api.pairingError = null;
+    await refresh();
+    expect(find.text('ios_root_pairing_unavailable'), findsNothing);
+    await tester.ensureVisible(clear);
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(api.pairingCalls.last, isEmpty);
+    expect(clear, findsNothing);
+    expect(find.text('请先配对 Root Helper'), findsOneWidget);
+    expect(find.text('已就绪'), findsNothing);
+  });
+
   testWidgets('remote host disables the explicit switch', (tester) async {
     await tester.pumpWidget(
       goldenApp(
@@ -319,6 +433,7 @@ class _FakeRootApi implements IosRootToolsApi {
   final setCalls = <bool>[];
   final pairingCalls = <String>[];
   Object? readError;
+  PlatformException? pairingError;
   Future<IosRootToolsStatus?>? nextRead;
 
   @override
@@ -340,7 +455,18 @@ class _FakeRootApi implements IosRootToolsApi {
   @override
   Future<IosRootToolsStatus?> setRootPairingToken(String token) async {
     pairingCalls.add(token);
-    return IosRootToolsStatus.fromMap({...current, 'paired': token.isNotEmpty});
+    if (pairingError case final error?) throw error;
+    if (token.isEmpty) {
+      current.addAll(
+        _root(
+          requested: current['requestedEnabled'] == true,
+          enabled: current['enabled'] == true,
+          reasonCode: 'ios_root_pairing_required',
+        ),
+      );
+    }
+    current['paired'] = token.isNotEmpty;
+    return IosRootToolsStatus.fromMap(current);
   }
 }
 

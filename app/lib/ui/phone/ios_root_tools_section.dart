@@ -21,12 +21,25 @@ class IosRootToolsSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final status = view.status;
-    final ready = status?.enabled == true && status?.available == true && status?.elevated == true;
-    final subtitle = view.failed
-        ? l10n.iosRootFailed
+    // A failed refresh keeps the previous switch setting, not proof of identity.
+    final busy = view.loading || view.saving;
+    final snapshot = view.status;
+    final inconsistent = snapshot != null && !snapshot.paired && snapshot.helperAvailable;
+    final status = view.failed || busy || inconsistent ? null : snapshot;
+    final saved = status?.paired == true;
+    final ready = status != null && status.enabled && status.helperAvailable && status.available && status.elevated;
+    final pairingTitle = status == null
+        ? l10n.iosRootPairingTitle
+        : !saved
+        ? l10n.iosRootPairingRequired
+        : status.helperAvailable
+        ? l10n.iosRootPaired
+        : l10n.mediaConfigKeySaved;
+    final canEdit = localHost && !busy;
+    final subtitle = busy
+        ? l10n.phoneControlReadingEllipsis
         : status == null
-        ? (view.loading ? l10n.phoneControlReadingEllipsis : l10n.iosRootFailed)
+        ? l10n.iosRootFailed
         : ready
         ? l10n.iosRootReady
         : status.requestedEnabled
@@ -43,10 +56,10 @@ class IosRootToolsSection extends ConsumerWidget {
           subtitleMaxLines: 4,
           trailing: Switch.adaptive(
             key: const ValueKey('ios-root-tools-switch'),
-            value: status?.requestedEnabled ?? false,
-            onChanged: status == null || view.loading || view.saving || !localHost
-                ? null
-                : (enabled) => unawaited(_setEnabled(context, ref, enabled)),
+            value: view.status?.requestedEnabled ?? false,
+            onChanged: canEdit && view.status != null
+                ? (enabled) => unawaited(_setEnabled(context, ref, enabled))
+                : null,
           ),
         ),
         ListPageRow(
@@ -57,28 +70,28 @@ class IosRootToolsSection extends ConsumerWidget {
               ? null
               : AppLocale.isEnglish
               ? 'App UID: ${status.appUid ?? '—'} · Helper UID: ${status.helperUid ?? '—'} · '
-                    'helper: ${status.helperAvailable ? 'available' : 'missing'} · '
+                    'helper: ${status.helperAvailable ? 'available' : l10n.phoneDecisionUnavailable} · '
                     'elevated: ${status.elevated ? 'yes' : 'no'}'
               : 'App UID：${status.appUid ?? '—'} · Helper UID：${status.helperUid ?? '—'} · '
-                    'Helper：${status.helperAvailable ? '可用' : '缺失'} · 已提权：${status.elevated ? '是' : '否'}',
-          subtitleMaxLines: 2,
+                    'Helper：${status.helperAvailable ? '可用' : l10n.phoneDecisionUnavailable} · '
+                    '已提权：${status.elevated ? '是' : '否'}',
+          subtitleMaxLines: 3,
         ),
         ListPageRow(
           icon: AppIcons.apiKey,
-          title: status?.paired == true ? l10n.iosRootPaired : l10n.iosRootPairingRequired,
+          title: pairingTitle,
+          meta: canEdit && saved ? l10n.commonEdit : null,
           subtitle: l10n.iosRootPairingHint,
           subtitleMaxLines: 4,
-          onTap: !localHost || view.saving ? null : () => unawaited(_pair(context, ref)),
+          onTap: canEdit ? () => unawaited(_pair(context, ref)) : null,
         ),
-        if (status?.paired == true)
+        if (saved)
           ListPageRow(
             icon: AppIcons.delete,
             title: l10n.iosRootPairingClear,
-            onTap: !localHost || view.saving
-                ? null
-                : () => unawaited(ref.read(iosRootToolsProvider.notifier).setPairingToken('')),
+            onTap: canEdit ? () => unawaited(ref.read(iosRootToolsProvider.notifier).setPairingToken('')) : null,
           ),
-        if (view.loading || view.saving)
+        if (busy)
           const ListPageRow(
             leading: SizedBox.square(
               dimension: 18,
@@ -87,12 +100,16 @@ class IosRootToolsSection extends ConsumerWidget {
             title: '…',
           ),
         if (!localHost) ListPageRow(icon: AppIcons.remoteHost, title: l10n.iosRootDescription, subtitleMaxLines: 4),
-        if (status?.reason case final reason? when reason.isNotEmpty)
-          ListPageRow(icon: AppIcons.warning, title: reason, subtitle: status!.reasonCode, subtitleMaxLines: 2),
+        if (view.errorCode case final code? when code.isNotEmpty)
+          ListPageRow(icon: AppIcons.warning, title: code, titleMaxLines: 2)
+        else if (status?.reason case final reason? when reason.isNotEmpty)
+          ListPageRow(icon: AppIcons.warning, title: reason, subtitle: status!.reasonCode, subtitleMaxLines: 2)
+        else if (status != null && status.enabled && !ready && status.reasonCode.isNotEmpty)
+          ListPageRow(icon: AppIcons.warning, title: status.reasonCode, titleMaxLines: 2),
         ListPageRow(
           icon: AppIcons.refresh,
           title: l10n.iosRootRefresh,
-          onTap: view.saving ? null : () => unawaited(ref.read(iosRootToolsProvider.notifier).refresh()),
+          onTap: busy ? null : () => unawaited(ref.read(iosRootToolsProvider.notifier).refresh()),
         ),
       ],
     );
